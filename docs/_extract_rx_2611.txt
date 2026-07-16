@@ -1,0 +1,32 @@
+ 
+2.9 Test Parameters 
+LTE 2-369 
+2 
+ 
+LTE Parameters 
+TX_PCTREL_D TX3 - Relative Power(Sub-test D) (36) 
+TX_PCTREL_E TX3 - Relative Power(Sub-test E) (37) 
+TX_PCTREL_F TX3 - Relative Power(Sub-test F) (38) 
+TX_PCTREL_UP_A TX3 - Relative Power(Ramping Up A) (39) 
+TX_PCTREL_UP_B TX3 - Relative Power(Ramping Up B) (40) 
+TX_PCTREL_UP_C TX3 - Relative Power(Ramping Up C) (41) 
+TX_PCTREL_DOWN_A TX3 - Relative Power(Ramping Down A) (42) 
+TX_PCTREL_DOWN_B TX3 - Relative Power(Ramping Down B) (43) 
+TX_PCTREL_DOWN_C TX3 - Relative Power(Ramping Down C) (44) 
+TX_PCTREL_ALT TX3 - Relative Power(Alternating) (45) 
+TX_PCTREL_INC TX3 - Relative Power(SCC power increase) [21C only] (46) 
+TX_PCTREL_DEC TX3 - Relative Power(SCC power decrease) [21C only] (47) 
+TX_PCTREL_INCTOG TX3 - Relative Power(PCC/SCC power increase) [21C only] (48) 
+TX_PCTREL_DECTOG TX3 - Relative Power(PCC/SCC power decrease) [21C only] (49) 
+TX_PCTAGG_PUSCH TX3 - Aggregate Power(PUSCH Sub-test) (50) 
+TX_PCTAGG_PUCCH TX3 - Aggregate Power(PUCCH Sub-test) (51) 
+TX_EVMEXP_Q TX3 - EVM with Exclusion Period(QPSK) (52) 
+TX_EVMEXP_16 TX3 - EVM with Exclusion Period(16QAM) (53) 
+TX_SRS_TMASK TX3 - SRS Time Mask (54) 
+RX_SENS RX - Reference Sens./Freq. Error (55) 
+RX_MAX RX - Max. Input Level (56) 
+Initial value NORMAL 
+ Remarks 
+When not using test parameters, set test_prm to NORMAL. 
+ 
+ 

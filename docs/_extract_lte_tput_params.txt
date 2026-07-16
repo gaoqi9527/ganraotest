@@ -1,0 +1,2528 @@
+
+===== PDF_PAGE 2578 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-336 
+ UL Throughput 
+ 
+SCC UL Throughput Measurement [1xC] [21C only] 
+This sets whether to enable or disable the SCC Throughput measurement at UL CA on the 
+MT8821C. When the SCC UL Throughput measurement is enabled, Phone2 Input Level is set to 
+the same value as Phone1 Input Level. Additionally, the loss of Phone2 Main UL is displayed. 
+Refer to “External Loss - Main UL  (Phone 2) [21C only] ” in Section 2.1.3 “Level”. 
+ Command/Query Argument Response Stat 
+UL_TPUT_SCC_MEAS on_off ––––– 0 
+UL_TPUT_SCC_MEAS? ––––– on_off  
+on_off SCC UL Throughput measurement On/Off 
+ON Measure the SCC UL Throughput 
+OFF Does not measure the SCC UL Throughput 
+Initial value OFF 
+ Remarks 
+When the LTE measurement software is active both in Phone1 and Phone2 and the CA 
+configuration is UL CA, only Phone1 side can be set to On. 
+When the parameter is On, “SCC for Phone1” is displayed in the Phone2 selector. The settings 
+and control related to Phone 2 are allowed by control port in the Phone1 parameter area. 
+Synchronization is performed automatically if frame timings of Phone1 and Phone2 are not 
+synchronized when the parameter is set to On. 
+When CA configuration is not UL CA, this parameter is automatically OFF. 
+  
+ 
+  
+
+===== PDF_PAGE 2579 =====
+ 
+2.7 RX Measurement Parameters 
+LTE 2-337 
+2 
+ 
+LTE Parameters 
+2.7 RX Measurement Parameters 
+This section explains how to set Rx measurement setup parameters. These parameter 
+settings affect all measurement screens. 
+When the 12C/13C is not installed, the parameters enclosed in the dashed-line box [1xC] on 
+the RX Measurement Setup Parameter screen can be set but do not function. Additionally, 
+their corresponding remote commands can be set but do not function, as well.  
+ General 
+ 
+RX Measurement Timeout Length [1xC] 
+This sets the Rx measurement timeout. 
+ Command/Query Argument Response Stat 
+RX_TIMEOUT time ----- 0 
+RX_TIMEOUT? ----- time  
+time Rx measurement timeout 
+Range 1 to 60 s 
+Resolution 1 s 
+Initial value 10 s 
+Response unit s 
+ Remarks 
+----- 
+ 
+ 
+ 
+ Throughput 
+ 
+Number of Sample [1xC] 
+This sets the number of the sample for the throughput measurement. 
+ Command/Query Argument Response Stat 
+TPUT_SAMPLE sample ----- 0 
+TPUT_SAMPLE? ----- sample  
+sample Number of sample 
+Range 1 to 99999999 
+Resolution 1 
+Initial value 2000 
+ Remarks 
+----- 
+ 
+ 
+  
+
+===== PDF_PAGE 2580 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-338 
+Early Decision [1xC] 
+This sets the Early Decision On/Off. When setting to On, DL Throughput measurement stops at 
+reaching Early Decision. When setting to Off, the number of sample set at Throughput - Number 
+of Sample are measured.  
+The measurement defined by 3GPP TS36.521-1 G.2 is performed when the channel coding is set 
+to RMC or Packet. Also, The measurement defined by 3GPP TS36.521-1 G.2A is performed when 
+the channel coding is set to RMC (DL CA - PCC), Packet (DL CA - PCC) or RMC (DL/UL CA - 
+PCC). 
+ Command/Query Argument Response Stat 
+TPUT_EARLY on_off ----- 0 
+TPUT_EARLY? ----- on_off  
+on_off Early Decision On/Off 
+ON On Enables Early Decision 
+OFF Off Disables Early Decision 
+Initial value OFF 
+ Remarks 
+When not reaching Early Decision, the Number of Sample is regarded as the maximum value. 
+ 
+ 
+ 
+Early Decision - Target CC [1xC] 
+This sets Measurement target CC when Early Decision is On. Available only for Carrier 
+Aggregation. 
+ Command/Query Argument Response Stat 
+TPUT_EARLY_TARCC cc ----- 0 
+TPUT_EARLY_TARCC? ----- cc  
+cc Measurement target CC of Early Decision 
+PCC_SCC PCC and SCC 
+SCC SCC only 
+PCC PCC only [21C only] 
+EACH CC individual setting [21C only] 
+Initial value PCC_SCC 
+ Remarks 
+ This command is available on the MT8820C only for a phone or another MT8820C serving as 
+PCC in Carrier Aggregation. 
+When EACH is set, set Target CC referring to Early Decision - Target CC (Each). 
+ 
+
+===== PDF_PAGE 2581 =====
+ 
+2.7 RX Measurement Parameters 
+LTE 2-339 
+2 
+ 
+LTE Parameters 
+Early Decision - Target CC (Each) [1xC] [21C only] 
+This sets the measurement target CC when Target CC of Early Decision is set to Each. Available 
+only for Carrier Aggregation. 
+ Command/Query Argument Response Stat 
+TPUT_EARLY_EACH 
+on_off_pcc, 
+on_off_scc1, 
+on_off_scc2, 
+on_off_scc3, 
+on_off_scc4, 
+on_off_scc5, 
+on_off_scc6, 
+on_off_scc7 
+––––– 0 
+TPUT_EARLY_EACH? ––––– 
+on_off_pcc, 
+on_off_scc1, 
+on_off_scc2, 
+on_off_scc3, 
+on_off_scc4, 
+on_off_scc5, 
+on_off_scc6, 
+on_off_scc7 
+ 
+on_off_pcc Enables or disables Early Decision of PCC. 
+on_off_scc1 Enables or disables Early Decision of SCC1. 
+on_off_scc2 Enables or disables Early Decision of SCC2. 
+on_off_scc3 Enables or disables Early Decision of SCC3. 
+on_off_scc4 Enables or disables Early Decision of SCC4. 
+on_off_scc5 Enables or disables Early Decision of SCC5. 
+on_off_scc6 Enables or disables Early Decision of SCC6. 
+on_off_scc7 Enables or disables Early Decision of SCC7. 
+ON Enables Early Decision 
+OFF Disables Early Decision 
+Initial value ON 
+ Remarks 
+The arguments other than on_off_pcc can be omitted. 
+Early Decision is unavailable if Early Decisions of valid CCs are all Off, even when the function 
+is On and Target CC is Each. 
+ 
+ 
+  
+
+===== PDF_PAGE 2582 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-340 
+ CQI 
+ 
+Number of Sample [1xC] 
+This sets the number of the CQI measurement samples. 
+ Command/Query Argument Response Stat 
+CQI_SAMPLE sample ----- 0 
+CQI_SAMPLE? ----- sample  
+sample Number of sample 
+Range 1 to 9999 
+Resolution 1 
+Initial value 2000 
+ Remarks 
+----- 
+ 
+ 
+ 
+Range of Counting [1xC] 
+This sets the range counting CQI. 
+ Command/Query Argument Response Stat 
+CQI_RANGE range ----- 0 
+CQI_RANGE? ----- range  
+range Counting range 
+Range 0 to 15 
+Resolution 1 
+Initial value 3 
+ Remarks 
+----- 
+ 
+ 
+ 
+ 
+ 
+
+===== PDF_PAGE 2583 =====
+ 
+2.8 Fundamental Measurement Parameters 
+LTE 2-341 
+2 
+ 
+LTE Parameters 
+2.8 Fundamental Measurement Parameters 
+This section explains how to set fundamental measurement parameters. These parameter 
+settings affect all measurement screens. 
+ General 
+ 
+Measurement Mode 
+This sets the measurement mode of the fundamental measurement. If the Fast mode is set, the 
+view window cannot be displayed. 
+ Command/Query Argument Response Stat 
+MEASMODE mode ----- 0 
+MEASMODE? ----- mode  
+mode Measurement mode of fundamental measurement 
+NORM Normal Normal mode 
+FAST Fast High speed measurement mode (measurement 
+result only, no waveform display) 
+Initial value FAST 
+ Remarks 
+----- 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2584 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-342 
+ Measurement Item 
+ 
+Measurement Item 
+This sets the fundamental measurement item.  
+ Command/Query Argument Response Stat 
+MEASITEM item ----- 0 
+MEASITEM? ----- item  
+item Fundamental measurement item 
+NORMAL Normal Normal measurement 
+PWRTEMP Power Template 
+PCT Power Control Tolerance 
+EVMEXP EVM with Exclusion Period 
+SRS SRS 
+PRACH PRACH 
+MONITOR Power Monitor 
+Initial value NORMAL 
+ Remarks 
+Normal or Power Monitor can be selected only when TDD Uplink Downlink Configuration ≠ 1 at 
+Frame Structure = TDD. 
+When setting to SRS, set the PCC - SRS Configuration to On and set other PCC - SRS 
+parameters to the values defined by TS36.521-1 (see below table). 
+When Frame Structure is set to TDD and Special Subframe Configuration is set to 1 to 4, the 
+SRS parameter is not compatible to the below parameters. So, the SRS parameter cannot be set. 
+The settable measurement items vary depending on the parameter settings. 
+Refer to  Table 2.8.2-1 “Settable Measurement Items ”. 
+ 
+ 
+  
+
+===== PDF_PAGE 2585 =====
+ 
+2.8 Fundamental Measurement Parameters 
+LTE 2-343 
+2 
+ 
+LTE Parameters 
+TS36.521-1 Table 6.3.4.2.2.4.1-1: Test Configuration Table 
+SRS configuration 
+Frame Structure 
+FDD TDD 
+srs-BandwidthConfig  bw7 
+bw7 (for BW 1.4 MHz)  
+bw5 (for BW 3 MHz)  
+bw2 (for BW 5 MHz)  
+bw0 (for BW 10, 15, 20 MHz) 
+srs-SubframeConfig  sc3 sc0 
+ackNackSRS-SimultaneousTransmission FALSE FALSE 
+srsMaxUpPts N/A N/A 
+srs-Bandwidth  bw3 bw3 
+srs-HoppingBandwidth hbw3 hbw0 
+freqDomainPosition 0 0 
+Duration TRUE TRUE 
+srs-ConfigIndex 7 0 
+transmissionComb 0 0 
+cyclicShift cs0 cs0 
+ 
+Table 2.8.2-1  Settable Measurement Items 
+Parameter Setting 
+Settable 
+Measurement 
+Item 
+Frame Structure and 
+TDD Uplink Downlink 
+Configuration 
+IMS Service Type Channel Coding Antenna 
+Configuration 
+Frame Structure 
+ = FDD 
+or, 
+Frame Structure 
+ = TDD 
+ and  
+TDD Uplink Downlink 
+Configuration = 1 
+Off 
+IMS Registration 
+Only 
+RMC 
+Packet 
+Single Antenna 
+Receiver 
+Diversity 
+ALL 
+RMC  
+(DL CA) 
+Packet  
+(DL CA) 
+Normal 
+Power Template 
+SRS 
+Power Monitor 
+RMC  
+(DL/UL CA) 
+Normal 
+Power Template 
+Power Control 
+Torelance 
+Power Monitor 
+Other than above Normal 
+Power Monitor 
+ 
+  
+
+===== PDF_PAGE 2586 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-344 
+Power Measurement - Meas. Count 
+This sets the measurement count of the power measurement. 
+ Command/Query Argument Response Stat 
+PWR_AVG avg_count ----- 0 
+PWR_AVG? ----- avg_count  
+avg_count Measurement count of power measurement 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+Power Measurement 
+This sets whether to perform the power measurement. 
+ Command/Query Argument Response Stat 
+PWR_MEAS on_off ----- 0 
+PWR_MEAS? ----- on_off  
+on_off Power measurement On/Off 
+ON On Performs power measurement 
+OFF Off Does not perform power measurement 
+Initial value ON 
+ Remarks 
+This can be set only when Measurement Item is Normal. 
+ 
+ 
+ 
+Power Template - Meas.Count 
+This sets the power template measurement count. 
+ Command/Query Argument Response Stat 
+PWRTEMP_AVG avg_count ----- 0 
+PWRTEMP_AVG? ----- avg_count  
+avg_count Power template measurement count 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+When Measurement Item is PRACH, the count 1 is used regardless of this setting. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2587 =====
+ 
+2.8 Fundamental Measurement Parameters 
+LTE 2-345 
+2 
+ 
+LTE Parameters 
+Power Template 
+This sets the power template measurement On/Off. 
+ Command/Query Argument Response Stat 
+PWRTEMP_MEAS on_off ----- 0 
+PWRTEMP_MEAS? ----- on_off  
+on_off Power Template measurement On/Off 
+ON On Measure the power template 
+OFF Off Does not measure the power template 
+Initial value OFF 
+ Remarks 
+This can be set only when Measurement Item is PRACH. 
+ 
+ 
+ 
+Occupied Bandwidth - Meas.Count 
+This sets the measurement count for the occupied bandwidth measurement.  
+ Command/Query Argument Response Stat 
+OBW_AVG avg_count ----- 0 
+OBW_AVG? ----- avg_count  
+avg_count Measurement count of occupied bandwidth 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+Occupied Bandwidth 
+This sets whether to perform occupied bandwidth measurement. 
+ Command/Query Argument Response Stat 
+OBW_MEAS on_off ----- 0 
+OBW_MEAS? ----- on_off  
+on_off Occupied bandwidth measurement On/Off 
+ON On Performs occupied bandwidth measurement 
+OFF Off Does not perform occupied bandwidth 
+measurement 
+Initial value OFF 
+ Remarks 
+This can be set only when Measurement Item is Normal. 
+ 
+ 
+  
+
+===== PDF_PAGE 2588 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-346 
+Spectrum Emission Mask - Meas.Count 
+This sets the measurement count of the spectrum emission mask measurement.  
+ Command/Query Argument Response Stat 
+SEM_AVG avg_count ----- 0 
+SEM_AVG? ----- avg_count  
+avg_count Measurement count of SEM measurement 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+Spectrum Emission Mask 
+This sets whether to perform the spectrum emission mask. 
+ Command/Query Argument Response Stat 
+SEM_MEAS on_off ----- 0 
+SEM_MEAS? ----- on_off  
+on_off SEM measurement ON/OFF 
+ON On Performs SEM measurement 
+OFF Off Does not perform SEM measurement 
+Initial value OFF 
+ Remarks 
+This can be set only when Measurement Item is Normal. 
+ 
+ 
+ 
+Adjacent Channel Power - Meas.Count 
+This sets the measurement count of the adjacent channel leakage power measurement (ACLR 
+measurement). 
+ Command/Query Argument Response Stat 
+ACLR_AVG avg_count ----- 0 
+ACLR_AVG? ----- avg_count  
+avg_count Measurement count of ACLR measurement 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+----- 
+ 
+ 
+  
+
+===== PDF_PAGE 2589 =====
+ 
+2.8 Fundamental Measurement Parameters 
+LTE 2-347 
+2 
+ 
+LTE Parameters 
+Adjacent Channel Power 
+This sets whether to perform the adjacent channel leakage power measurement (ACLR 
+measurement). 
+ Command/Query Argument Response Stat 
+ACLR_MEAS on_off ----- 0 
+ACLR_MEAS? ----- on_off  
+on_off ACLR measurement ON/OFF 
+ON On Performs ACLR measurement 
+OFF Off Does not perform ACLR measurement 
+Initial value OFF 
+ Remarks 
+This can be set only when Measurement Item is Normal. 
+ 
+ 
+ 
+Modulation Analysis - Meas.Count 
+This sets the measurement count of the modulation analysis. 
+ Command/Query Argument Response Stat 
+MOD_AVG avg_count ----- 0 
+MOD_AVG? ----- avg_count  
+avg_count Measurement count of modulation analysis 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+Modulation Analysis 
+This sets whether to perform modulation analysis. 
+ Command/Query Argument Response Stat 
+MOD_MEAS on_off ----- 0 
+MOD_MEAS? ----- on_off  
+on_off Modulation analysis On/Off 
+ON On Performs modulation analysis 
+OFF Off Does not perform modulation analysis 
+Initial value ON 
+ Remarks 
+This can be set only when Measurement Item is Normal or PRACH. 
+ 
+ 
+  
+
+===== PDF_PAGE 2590 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-348 
+Throughput [1xC] 
+This sets whether to perform the throughput measurement. 
+ Command/Query Argument Response Stat 
+TPUT_MEAS on_off ----- 0 
+TPUT_MEAS? ----- on_off  
+on_off LTE throughput measurement On/Off 
+ON On Performs LTE throughput measurement 
+OFF Off Does not perform LTE throughput 
+measurement 
+Initial value OFF 
+ Remarks 
+This can be set only when Measurement Item is Normal. 
+ 
+ 
+ 
+CQI [1xC] 
+This sets whether to perform the CQI measurement. 
+ Command/Query Argument Response Stat 
+CQI_MEAS on_off ----- 0 
+CQI_MEAS? ----- on_off  
+on_off CQI measurement On/Off 
+ON On Performs CQI measurement 
+OFF Off Does not perform CQI measurement 
+Initial value OFF 
+ Remarks 
+This can be set only when Measurement Item is Normal. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2591 =====
+ 
+2.8 Fundamental Measurement Parameters 
+LTE 2-349 
+2 
+ 
+LTE Parameters 
+Setup Measurement All Items 
+This sets the fundamental measurement items as a batch.  
+It can only be used by remote control. 
+ Command/Query Argument Response Stat 
+ALLMEASITEMS 
+pwr,pwr_avg,obw,obw_a
+vg,sem,sem_avg,aclr,a
+clr_avg,mod,mod_avg,t
+pu,cqi 
+----- 0 
+ALLMEASITEMS? ----- 
+pwr,pwr_avg,obw, 
+obw_avg,sem,sem_avg,a
+clr,aclr_avg,mod,mod_
+avg,tpu,cqi 
+ 
+pwr Power measurement On/Off 
+obw Occupied bandwidth measurement On/Off 
+sem Spectrum emission mask measurement On/Off 
+aclr Adjacent leakage power measurement On/Off 
+mod Modulation analysis On/Off 
+tput LTE throughput measurement On/Off 
+cqi CQI measurement On/Off 
+ON Performs measurement 
+OFF Does not perform measurement 
+pwr_avg Measurement count of power measurement 
+obw_avg Measurement count of occupied bandwidth measurement 
+sem_avg Measurement count of spectrum emission mask measurement 
+aclr_avg Measurement count of adjacent channel leakage power 
+measurement 
+mod_avg Measurement count of modulation analysis 
+Range 1 to 1000 
+Resolution 1 
+Initial value 1 
+ Remarks 
+Remote control function only. 
+Command argument described as one line. 
+If a parameter is omitted, the default setting is not changed. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2592 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-350 
+All Measurement Items Off 
+This sets the fundamental measurement items to Off as a batch.  
+It can only be used by remote control. 
+ Command/Query Argument Response Stat 
+ALLMEASITEMS_OFF ----- ----- 0 
+    -----  
+ Remarks 
+Remote control function only 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2593 =====
+ 
+2.9 Test Parameters 
+LTE 2-351 
+2 
+ 
+LTE Parameters 
+2.9 Test Parameters 
+This section explains how to set the test parameters.  
+When changing the setting of the Test Parameter, the related parameters are changed 
+according to the 3GPP test items. This decreases the steps in the test procedure. In addition, 
+test Pass/Fail evaluation can be performed using test parameters. 
+Because the test conditions of LTE are complex, some tests require conditions other than 
+test parameters for the test conditions of 3GPP . 
+Compare the test conditions and Table 2.9.2-1 “Other Parameter Settings Changed by Test 
+Parameters”, and change the difference parameters individually. 
+Example: 
+• EVM in 1.4 MHz with 1RB needs to be tested. 
+• Note2 in 3GPP TS36.521 Table 6.2.2.5-1 needs to be set for Maximum Output Power 
+individually. 
+• Note1, 2, and 3 in 3GPP TS36.521-1 Table 7.3.3-2 need to be set for Reference Sensitivity 
+Level individually. 
+• The value of additionalSpectrumEmission (NS_*) needs to be set individually.  
+• DL Number of RB on a transmission test has been specified with N/A (0 RB), however, 
+when 0 RB is set, some UEs cannot perform handover normally. Therefore, DL Number of 
+RB on a transmission test is not set for the test parameter. 
+  
+
+===== PDF_PAGE 2594 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-352 
+ 3GPP 
+The relationship between 3GPP test items (TS26.521-1) and test parameters is shown in 
+Table 2.9.1-1. Set test parameters for each test item and execute the test.  
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.2.2 UE Maximum 
+Output Power 
+1RB 4 TX1 - Max. Power(QPSK/1RB) 
+Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+6.2.2_1 UE 
+Maximum Output 
+Power for HPUE 
+1RB 4 TX1 - Max. Power(QPSK/1RB) 
+Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+6.2.2A.1 UE 
+Maximum Output 
+Power for CA 
+(intra-band 
+contiguous DL CA 
+and UL CA) 
+1RB 4 TX1 - Max. Power(QPSK/1RB) 
+Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+6.2.2A.1_3 UE 
+Maximum Output 
+Power for CA and 
+HPUE (intra-band 
+contiguous DL CA and 
+UL CA) 
+1RB 4 TX1 - Max. Power(QPSK/1RB) 
+Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+6.2.2A.2 UE 
+Maximum Output 
+Power for CA 
+(inter-band DL CA 
+and UL CA) 
+1RB 4 TX1 - Max. Power(QPSK/1RB) 
+Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+6.2.3 Maximum 
+Power Reduction 
+(MPR) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.2.3_1 Maximum 
+Power Reduction 
+(MPR) for HPUE 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.2.3_2 Maximum 
+Power Reduction 
+(MPR) for 
+Multi-Cluster 
+PUSCH 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+6.2.3_3 Maximum 
+Power Reduction 
+(MPR) for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.2.3_4 Maximum 
+Power Reduction 
+(MPR) for 
+Multi-Cluster 
+PUSCH with UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+  
+
+===== PDF_PAGE 2595 =====
+ 
+2.9 Test Parameters 
+LTE 2-353 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.2.3_5 Maximum 
+Power Reduction 
+(MPR) for UL 256QAM 
+256QAM Full RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.2.3_6 Maximum 
+Power Reduction 
+(MPR) for 
+Multi-Cluster PUSCH 
+with UL 256QAM 
+256QAM Partial RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.2.3A.1 Maximum 
+Power Reduction 
+(MPR) for CA 
+(intra-band 
+contiguous DL CA 
+and UL CA) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.2.3A.1_1 
+Maximum Power 
+Reduction (MPR) for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.2.3A.1_2 Maximum 
+Power Reduction 
+(MPR) for CA 
+(intra-band contiguous 
+DL CA and UL CA) for 
+UL 256QAM 
+256QAM Full RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.2.3A.1_3 Maximum 
+Power Reduction 
+(MPR) for CA 
+(intra-band contiguous 
+DL CA and UL CA) for 
+HPUE 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.2.3A.2 Maximum 
+Power Reduction 
+(MPR) for CA 
+(inter-band DL CA 
+and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.2.3A.2_1 
+Maximum Power 
+Reduction (MPR) for 
+CA (inter-band DL 
+CA and UL CA) for 
+UL 64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.2.3A.2_2 Maximum 
+Power Reduction 
+(MPR) for CA 
+(inter-band DL CA and 
+UL CA) for UL 
+256QAM 
+256QAM Full RB 11 TX1 - Max. Power(256QAM/FullRB) 
+  
+
+===== PDF_PAGE 2596 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-354 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.2.3A.3 Maximum 
+Power Reduction 
+(MPR) for CA 
+(intra-band 
+non-contiguous DL 
+CA and UL CA) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.2.3A.3_1 Maximum 
+Power Reduction 
+(MPR) for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.2.3A.3_2 Maximum 
+Power Reduction 
+(MPR) for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) for UL 
+256QAM 
+256QAM Partial RB 
+256QAM Full RB 
+11 TX1 - Max. Power(256QAM/FullRB) 
+6.2.4 Additional Maximum Power 
+Reduction(A-MPR) 
+ *1 
+6.2.4_1 Additional Maximum Power Reduction 
+(A-MPR) for HPUE 
+ *1 
+6.2.4_2 Additional Maximum Power Reduction 
+(A-MPR) for UL 64QAM 
+ *1 
+6.2.4_4 Additional Maximum Power Reduction 
+(A-MPR) for UL 256QAM 
+ *1 
+6.2.4A.1 Additional Maximum Power Reduction 
+(A-MPR) for CA  
+(intra-band contiguous DL CA and UL CA) 
+ *1 
+6.2.4A.1_1 Additional Maximum Power Reduction 
+(A-MPR) for CA (intra-band contiguous DL CA 
+and UL CA) for UL 64QAM 
+ *1 
+6.2.4A.1_2 Additional Maximum Power Reduction 
+(A-MPR) for CA (intra-band contiguous DL CA and UL 
+CA) for UL 256QAM 
+ *1 
+6.2.4A.2 Additional Maximum Power Reduction 
+(A-MPR) for CA (inter-band DL CA and UL CA) 
+ *1 
+6.2.4A.2_2 Additional Maximum Power Reduction 
+(A-MPR) for CA (inter-band DL CA and UL CA) for UL 
+256QAM 
+ *1 
+6.2.5 Configured UE 
+transmitted Output 
+Power 
+Test Point1 23 TX2 - Configured Power(Test Point 1) 
+Test Point2 24 TX2 - Configured Power(Test Point 2) 
+Test Point3 25 TX2 - Configured Power(Test Point 3) 
+*1: After setting the test parameters corresponding to “6.2.3 Maximum Power Reduction 
+(MPR)” and changing the settings for each parameter according to the test conditions, 
+the test is performed.   
+
+===== PDF_PAGE 2597 =====
+ 
+2.9 Test Parameters 
+LTE 2-355 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.2.5_1 Configured 
+UE transmitted 
+Output Power for 
+HPUE 
+Test Point1 23 TX2 - Configured Power(Test Point 1) 
+Test Point2 24 TX2 - Configured Power(Test Point 2) 
+Test Point3 25 TX2 - Configured Power(Test Point 3) 
+6.2.5A.1 
+Configured UE 
+transmitted 
+Output Power for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) 
+Test Point1 23 TX2 - Configured Power(Test Point 1) 
+Test Point2 24 TX2 - Configured Power(Test Point 2) 
+Test Point3 25 TX2 - Configured Power(Test Point 3) 
+6.2.5A.3 
+Configured UE 
+transmitted 
+Output Power for 
+CA (inter-band DL 
+CA and UL CA) 
+Test Point1 23 TX2 - Configured Power(Test Point 1) 
+Test Point2 24 TX2 - Configured Power(Test Point 2) 
+Test Point3 25 TX2 - Configured Power(Test Point 3) 
+6.2.5A.4 
+Configured UE 
+transmitted 
+Output Power for 
+CA (intra-band 
+non-contiguous DL 
+CA and UL CA) 
+Test Point1 23 TX2 - Configured Power(Test Point 1) 
+Test Point2 24 TX2 - Configured Power(Test Point 2) 
+Test Point3 25 TX2 - Configured Power(Test Point 3) 
+6.3.2 Minimum Output Power 12 TX1 - Min. Power 
+6.3.2A.1 Minimum Output Power for CA 
+(intra-band contiguous DL CA and UL CA) 
+12 TX1 - Min. Power 
+6.3.3 Transmit OFF power  *2 
+6.3.4.1 General ON/OFF time mask 22 TX2 - General Time Mask 
+6.3.4A.1.1 General ON/OFF time mask for CA 
+(intra-band contiguous DL CA and UL CA) 
+22 TX2 - General Time Mask 
+6.3.4A.1.2 General ON/OFF time mask for CA 
+(inter-band DL CA and UL CA) 
+22 TX2 - General Time Mask 
+6.3.4A.1.3 General ON/OFF time mask for CA 
+(intra-band non-contiguous DL CA and UL CA) 
+22 TX2 - General Time Mask 
+6.3.4.2.1 PRACH time mask 1 Idle/Call - PRACH Time Mask 
+6.3.4.2.2 SRS time mask 54 TX3 - SRS time mask 
+6.3.5.1 Power 
+Control Absolute 
+power tolerance 
+Test Point1 31 TX3 - Absolute Power(Test Point1) 
+Test Point2 32 TX3 - Absolute Power(Test Point2) 
+6.3.5_1.1 Power 
+Control Absolute 
+power tolerance for 
+HPUE 
+Test Point1 31 TX3 - Absolute Power(Test Point1) 
+Test Point2 32 TX3 - Absolute Power(Test Point2) 
+*2: After setting the test parameters corresponding to “6.3.4.1 General ON/OFF time mask” 
+and “6.3.4.2 PRACH and SRS time mask”, the test is performed.  
+ 
+  
+
+===== PDF_PAGE 2598 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-356 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.3.5A.1.1  
+Power Control 
+Absolute power 
+tolerance for CA 
+(intra-band 
+contiguous DL CA 
+and UL CA) 
+Test Point1 31 TX3 - Absolute Power(Test Point1) 
+Test Point2 32 TX3 - Absolute Power(Test Point2) 
+6.3.5A.1.2 Power 
+Control Absolute 
+power tolerance for 
+CA (inter-band  
+DL CA and UL CA) 
+Test Point1 31 TX3 - Absolute Power(Test Point1) 
+Test Point2 32 TX3 - Absolute Power(Test Point2) 
+6.3.5A.1.3 Power 
+Control Absolute 
+power tolerance for 
+CA (intra-band  
+non-contiguous DL 
+CA and UL CA) 
+Test Point1 31 TX3 - Absolute Power(Test Point1) 
+Test Point2 32 TX3 - Absolute Power(Test Point2) 
+6.3.5.2 Power 
+Control Relative 
+power tolerance 
+Ramping Up A 39 TX3 - Relative Power(Ramping Up A) 
+Ramping Up B 40 TX3 - Relative Power(Ramping Up B) 
+Ramping Up C 41 TX3 - Relative Power(Ramping Up C) 
+Ramping Down A 42 TX3 - Relative Power(Ramping Down A) 
+Ramping Down B 43 TX3 - Relative Power(Ramping Down B) 
+Ramping Down C 44 TX3 - Relative Power(Ramping Down C) 
+Alternating 45 TX3 - Relative Power(Alternating) 
+  
+
+===== PDF_PAGE 2599 =====
+ 
+2.9 Test Parameters 
+LTE 2-357 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.3.5_1.2 Power 
+Control Relative 
+power tolerance for 
+HPUE 
+Ramping Up A 39 TX3 - Relative Power(Ramping Up A) 
+Ramping Up B 40 TX3 - Relative Power(Ramping Up B) 
+Ramping Up C 41 TX3 - Relative Power(Ramping Up C) 
+Ramping Down A 42 TX3 - Relative Power(Ramping Down A) 
+Ramping Down B 43 TX3 - Relative Power(Ramping Down B) 
+Ramping Down C 44 TX3 - Relative Power(Ramping Down C) 
+Alternating 45 TX3 - Relative Power(Alternating) 
+6.3.5A.2.1  
+Power Control 
+Relative power 
+tolerance for CA  
+(intra-band 
+contiguous DL CA 
+and UL CA) 
+SCC power increase 46 TX3 - Relative Power(SCC power increase) 
+SCC power decrease 47 TX3 - Relative Power(SCC power decrease) 
+PCC/SCC power increase 48 TX3 - Relative Power(PCC/SCC power 
+increase) 
+PCC/SCC power decrease 49 TX3 - Relative Power(PCC/SCC power 
+decrease) 
+6.3.5.3 Aggregate 
+power control 
+tolerance 
+PUSCH Sub-Test 50 TX3 - Aggregate Power(PUSCH Sub-test) 
+PUCCH Sub-Test 51 TX3 - Aggregate Power(PUCCH Sub-test) 
+6.3.5_1.3 Aggregate 
+power control 
+tolerance for HPUE 
+PUSCH Sub-Test 50 TX3 - Aggregate Power(PUSCH Sub-test) 
+PUCCH Sub-Test 51 TX3 - Aggregate Power(PUCCH Sub-test) 
+6.3.5A.3.1  
+Aggregate power 
+control tolerance for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) 
+PUSCH Sub-Test 50 TX3 - Aggregate Power(PUSCH Sub-test) 
+PUCCH Sub-Test 51 TX3 - Aggregate Power(PUCCH Sub-test) 
+6.3.5A.3.2 Aggregate 
+power control 
+tolerance for CA 
+(inter-band DL CA 
+and UL CA) 
+PUSCH Sub-Test 50 TX3 - Aggregate Power(PUSCH Sub-test) 
+6.3.5A.3.3 Aggregate 
+power control 
+tolerance for CA 
+(intra-band 
+non-contiguous DL 
+CA and UL CA) 
+PUSCH Sub-Test 50 TX3 - Aggregate Power(PUSCH Sub-test) 
+6.5.1 Frequency Error 55 RX - Reference Sens/Freq.Error 
+6.5.1A.1 Frequency Error for CA (intra-band 
+Contiguous DL CA and UL CA) 
+55 RX - Reference Sens/Freq.Error 
+6.5.1A.2 Frequency error for CA (inter-band DL 
+CA and UL CA) 
+55 RX - Reference Sens/Freq.Error 
+6.5.1A.3 Frequency error for CA (intra-band 
+non-contiguous DL CA and UL CA) 
+55 RX - Reference Sens/Freq.Error 
+  
+
+===== PDF_PAGE 2600 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-358 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.5.2.1 Error Vector 
+Magnitude (EVM) - 
+PUSCH 
+QPSK Partial RB @Max 
+Power 
+5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB @Max 
+Power 
+6 TX1 - Max. Power(QPSK/FullRB) 
+QPSK Partial RB @–
+40dBm 
+16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+QPSK Full RB @–40dBm 17 TX1 - EVM @ –40dBm(QPSK/Full RB) 
+16QAM Partial RB @Max 
+Power 
+7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB @Max 
+Power 
+8 TX1 - Max. Power(16QAM/FullRB) 
+16QAM Partial RB @–
+40dBm 
+18 TX1 - EVM @ –40dBm(16QAM/Partial 
+RB) 
+16QAM Full RB @–
+40dBm 
+19 TX1 - EVM @ –40dBm(16QAM/Full RB) 
+6.5.2.1 Error Vector 
+Magnitude (EVM) - 
+PUCCH 
+@Max Power 26 TX2 - PUCCH EVM @ Max. 
+@–40dBm 30 TX2 - PUCCH EVM/IBE @ –40dBm 
+6.5.2.1 Error Vector 
+Magnitude (EVM) - 
+PRACH 
+Test Point1 2 Idle/Call - PRACH EVM(Test Point1) 
+Test Point2 3 Idle/Call - PRACH EVM(Test Point2) 
+6.5.2.1_1 Error 
+Vector Magnitude 
+(EVM) for UL 
+64QAM 
+64QAM Partial RB @Max 
+Power 
+9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB @Max 
+Power 
+10 TX1 - Max. Power(64QAM/FullRB) 
+64QAM Partial RB @–
+40dBm 
+20 TX1 - EVM @ –40dBm(64QAM/Partial 
+RB) 
+64QAM Full RB @–
+40dBm 
+21 TX1 - EVM @ –40dBm(64QAM/Full RB) 
+6.5.2.1A 
+PUSCH-EVM with 
+exclusion period 
+QPSK 52 TX3 - EVM with Exclusion Period(QPSK) 
+16QAM 53 TX3 - EVM with Exclusion 
+Period(16QAM) 
+6.5.2.2 Carrier 
+Leakage 
+10 dBm 13 TX1 - IBE/LEAK @ 10dBm 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+  
+
+===== PDF_PAGE 2601 =====
+ 
+2.9 Test Parameters 
+LTE 2-359 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.5.2.3 In-band 
+emissions for non 
+allocated RB 
+General 10 dBm 13 TX1 - IBE/LEAK @ 10dBm 
+ 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+ –30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+ –40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+IQ Image 10 dBm 13 TX1 - IBE/LEAK @ 10dBm 
+ 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+ –30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+ –40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+ Carrier 
+Leakage 
+10 dBm 13 TX1 - IBE/LEAK @ 10dBm 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+ –40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+ General 10 dBm 27 TX2 - PUCCH IBE @ 10dBm 
+ 0 dBm 28 TX2 - PUCCH IBE @ 0dBm 
+ –30 dBm 29 TX2 - PUCCH IBE @ –30dBm 
+ –40 dBm 30 TX2 - PUCCH EVM/IBE @ –40dBm 
+IQ Image 10 dBm 27 TX2 - PUCCH IBE @ 10dBm 
+ 0 dBm 28 TX2 - PUCCH IBE @ 0dBm 
+ –30 dBm 29 TX2 - PUCCH IBE @ –30dBm 
+ –40 dBm 30 TX2 - PUCCH EVM/IBE @ –40dBm 
+Carrier 
+Leakage 
+10 dBm 27 TX2 - PUCCH IBE @ 10dBm 
+0 dBm 28 TX2 - PUCCH IBE @ 0dBm 
+–30 dBm 29 TX2 - PUCCH IBE @ –30dBm 
+ –40 dBm 30 TX2 - PUCCH EVM/IBE @ –40dBm 
+6.5.2.4 EVM equalizer spectrum flatness 6 TX1 - Max. Power(QPSK/FullRB) 
+6.5.2A.1.1  
+Error Vector 
+Magnitude (EVM) 
+for CA (intra-band 
+contiguous DL CA 
+and UL CA) 
+QPSK Partial RB @Max 
+Power 
+5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB @Max 
+Power 
+6 TX1 - Max. Power(QPSK/FullRB) 
+QPSK Partial RB @–
+40dBm 
+16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+QPSK Full RB @–40dBm 17 TX1 - EVM @ –40dBm(QPSK/Full RB) 
+16QAM Partial RB @Max 
+Power 
+7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB @Max 
+Power 
+8 TX1 - Max. Power(16QAM/FullRB) 
+16QAM Partial RB @–
+40dBm 
+18 TX1 - EVM @ –40dBm(16QAM/Partial RB) 
+16QAM Full RB @–
+40dBm 
+19 TX1 - EVM @ –40dBm(16QAM/Full RB) 
+  
+
+===== PDF_PAGE 2602 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-360 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.5.2A.1.1_1 EVM 
+for CA (intra-band 
+contiguous DL CA 
+and UL CA) with UL 
+64QAM 
+64QAM Partial RB @Max 
+Power 
+9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB @Max 
+Power 
+10 TX1 - Max. Power(64QAM/FullRB) 
+64QAM Partial RB @–
+40dBm 
+20 TX1 - EVM @ –40dBm(64QAM/Partial 
+RB) 
+6.5.2A.1.2 Error 
+Vector Magnitude 
+(EVM) for CA 
+(inter-band DL CA 
+and UL CA) 
+QPSK Partial RB @Max 
+Power 
+5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB @Max 
+Power 
+6 TX1 - Max. Power(QPSK/FullRB) 
+QPSK Partial RB @–
+40dBm 
+16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+QPSK Full RB @–40dBm 17 TX1 - EVM @ –40dBm(QPSK/Full RB) 
+16QAM Partial RB @Max 
+Power 
+7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB @Max 
+Power 
+8 TX1 - Max. Power(16QAM/FullRB) 
+16QAM Partial RB @–
+40dBm 
+18 TX1 - EVM @ –40dBm(16QAM/Partial 
+RB) 
+16QAM Full RB @–40dBm 19 TX1 - EVM @ –40dBm(16QAM/Full RB) 
+6.5.2A.1.2_1 Error 
+Vector Magnitude 
+(EVM) for CA 
+(inter-band DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB @Max 
+Power 
+9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB @Max 
+Power 
+10 TX1 - Max. Power(64QAM/FullRB) 
+64QAM Partial RB @–
+40dBm 
+20 TX1 - EVM @ –40dBm(64QAM/Partial 
+RB) 
+64QAM Full RB @–40dBm 21 TX1 - EVM @ –40dBm(64QAM/Full RB) 
+6.5.2A.1.3 Error 
+Vector Magnitude 
+(EVM) for CA 
+(intra-band  
+non-contiguous DL 
+CA and UL CA) 
+QPSK Partial RB @Max 
+Power 
+5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB @Max 
+Power 
+6 TX1 - Max. Power(QPSK/FullRB) 
+QPSK Partial RB @–
+40dBm 
+16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+QPSK Full RB @–40dBm 17 TX1 - EVM @ –40dBm(QPSK/Full RB) 
+16QAM Partial RB @Max 
+Power 
+7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB @Max 
+Power 
+8 TX1 - Max. Power(16QAM/FullRB) 
+16QAM Partial RB @–
+40dBm 
+18 TX1 - EVM @ –40dBm(16QAM/Partial 
+RB) 
+16QAM Full RB @–40dBm 19 TX1 - EVM @ –40dBm(16QAM/Full RB) 
+6.5.2A.1.3_1 Error 
+Vector Magnitude 
+(EVM) for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB @Max 
+Power 
+9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB @Max Power 10 TX1 - Max. Power(64QAM/FullRB) 
+64QAM Partial RB @–40dBm 20 TX1 - EVM @ –40dBm(64QAM/Partial RB) 
+64QAM Full RB @–40dBm 21 TX1 - EVM @ –40dBm(64QAM/Full RB) 
+  
+
+===== PDF_PAGE 2603 =====
+ 
+2.9 Test Parameters 
+LTE 2-361 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.5.2A.2.1  
+Carrier leakage for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+6.5.2A.2.2 Carrier 
+leakage for CA 
+(inter-band DL CA 
+and UL CA) 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+6.5.2A.2.3 Carrier 
+leakage for CA 
+(intra-band 
+non-contiguous DL 
+CA and UL CA) 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+6.5.2A.3.1  
+In-band emissions 
+for non allocated RB 
+for CA  
+(intra-band 
+contiguous DL CA 
+and UL CA) 
+General 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+ –30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+ –40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+IQ Image 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+ –30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+ –40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+Carrier 
+Leakage 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+6.5.2A.3.2 In-band 
+emissions for non 
+allocated RB for CA  
+(inter-band  DL CA 
+and UL CA) 
+General 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+IQ Image 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+Carrier 
+Leakage 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+  
+
+===== PDF_PAGE 2604 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-362 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.5.2A.3.3 In-band 
+emissions for non 
+allocated RB for CA  
+(intra-band 
+non-contiguous DL 
+CA and UL CA) 
+General 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+IQ Image 0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+Carrier 
+Leakage 
+0 dBm 14 TX1 - IBE/LEAK @ 0dBm 
+–30 dBm 15 TX1 - IBE/LEAK @ –30dBm 
+–40 dBm 16 TX1 - EVM/IBE/LEAK @ –
+40dBm(QPSK/PartialRB) 
+  
+
+===== PDF_PAGE 2605 =====
+ 
+2.9 Test Parameters 
+LTE 2-363 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.6.1 Occupied bandwidth 6 TX1 - Max. Power(QPSK/FullRB) 
+6.6.1A.1 Occupied bandwidth for CA  
+(intra-band contiguous DL CA and UL CA) 
+6 TX1 - Max. Power(QPSK/FullRB) 
+6.6.1A.2 Occupied bandwidth for CA (inter-band 
+DL CA and UL CA) 
+6 TX1 - Max. Power(QPSK/FullRB) 
+6.6.1A.3 Occupied bandwidth for CA (intra-band 
+non-contiguous DL CA and UL CA) 
+6 TX1 - Max. Power(QPSK/FullRB) 
+6.6.2.1 Spectrum 
+Emission Mask 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.1_1 Spectrum 
+Emission Mask for 
+Multi-Cluster 
+PUSCH 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+6.6.2.1A.1 Spectrum 
+Emission Mask for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.1A.2 Spectrum 
+Emission Mask for 
+CA (inter-band DL 
+CA and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.2 Additional 
+Spectrum Emission 
+Mask 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+6.6.2.2_1 Additional 
+Spectrum Emission 
+Mask for UL 64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.6.2.2_2 Additional 
+Spectrum Emission 
+Mask for UL 256QAM 
+256QAM Partial RB 
+256QAM Full RB 
+11 TX1 - Max. Power(256QAM/FullRB) 
+6.6.2.2A.1 
+Additional Spectrum 
+Emission Mask for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+6.6.2.2A.1_1 
+Additional Spectrum 
+Emission Mask for 
+CA (intra-band 
+contiguous DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+  
+
+===== PDF_PAGE 2606 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-364 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.6.2.2A.1_2 
+Additional Spectrum 
+Emission Mask for CA 
+(intra-band contiguous 
+DL CA and UL CA) for 
+UL 256QAM 
+256QAM Partial RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.6.2.2A.2 
+Additional Spectrum 
+Emission Mask for 
+CA (inter-band  DL 
+CA and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.2A.3 Additional 
+Spectrum Emission 
+Mask for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.2A.2_1 
+Additional Spectrum 
+Emission Mask for 
+CA (inter-band DL 
+CA and UL CA) for 
+UL 64QAM 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.6.2.2A.2_2 
+Additional Spectrum 
+Emission Mask for CA 
+(inter-band DL CA and 
+UL CA) for UL 
+256QAM 
+256QAM Partial RB 
+256QAM Full RB 
+11 TX1 - Max. Power(256QAM/FullRB) 
+6.6.2.3 Adjacent 
+Channel Leakage 
+power Ratio 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.3_1 Adjacent 
+Channel Leakage 
+power Ratio for 
+HPUE 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.3_2 Adjacent 
+Channel Leakage 
+power Ratio for 
+Multi-Cluster 
+PUSCH 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+6.6.2.3_3 Adjacent 
+Channel Leakage 
+power Ratio for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+  
+
+===== PDF_PAGE 2607 =====
+ 
+2.9 Test Parameters 
+LTE 2-365 
+2 
+ 
+LTE Parameters 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.6.2.3_4 Adjacent 
+Channel Leakage 
+power Ratio for 
+Multi cluster with 
+UL 64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+6.6.2.3_5 Adjacent 
+Channel Leakage 
+power Ratio for UL 
+256QAM 
+256QAM Full RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.6.2.3_6 Adjacent 
+Channel Leakage 
+power Ratio for 
+Multi-Cluster PUSCH 
+with UL 256QAM 
+256QAM Partial RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.6.2.3A.1 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(intra-band 
+contiguous DL CA 
+and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.3A.1_1 
+Adjacent Channel 
+Leakage power Ratio 
+for CA (intra-band 
+contiguous DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.6.2.3A.1_2 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(intra-band contiguous 
+DL CA and UL CA) for 
+UL 256QAM 
+256QAM Full RB 11 TX1 - Max. Power(256QAM/FullRB) 
+6.6.2.3A.2 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(inter-band DL CA 
+and UL CA) 
+QPSK Partial RB 5 TX1 - Max. Power(QPSK/PartialRB) 
+QPSK Full RB 6 TX1 - Max. Power(QPSK/FullRB) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.3A.2_1 
+Adjacent Channel 
+Leakage power Ratio 
+for CA (inter-band 
+DL CA and UL CA) 
+for UL 64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.6.2.3A.2_2 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(inter-band DL CA and 
+UL CA) for UL 
+256QAM 
+256QAM Full RB 11 TX1 - Max. Power(256QAM/FullRB) 
+  
+
+===== PDF_PAGE 2608 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-366 
+Table 2.9.1-1  Correspondence between 3GPP Test Items and Test Parameters  (Cont’d) 
+3GPP Test Items  
+(3GPP TS36.521-1) Test Condition Test 
+No. Corresponding Test Parameter 
+6.6.2.3A.3 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) 
+16QAM Partial RB 7 TX1 - Max. Power(16QAM/PartialRB) 
+16QAM Full RB 8 TX1 - Max. Power(16QAM/FullRB) 
+6.6.2.3A.3_1 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) for UL 
+64QAM 
+64QAM Partial RB 9 TX1 - Max. Power(64QAM/PartialRB) 
+64QAM Full RB 10 TX1 - Max. Power(64QAM/FullRB) 
+6.6.2.3A.3_2 Adjacent 
+Channel Leakage 
+power Ratio for CA 
+(intra-band 
+non-contiguous DL CA 
+and UL CA) for UL 
+256QAM 
+256QAM Partial RB 
+256QAM Full RB 
+11 TX1 - Max. Power(256QAM/FullRB) 
+7.3 Reference sensitivity level 55 RX - Reference Sens/Freq.Error 
+7.3A Reference sensitivity level for CA 55 RX - Reference Sens/Freq.Error 
+7.4 Maximum input level 56 RX - Max. Input Level 
+7.4A Maximum input level for CA 56 RX - Max. Input Level 
+ 
+ 
+  
+
+===== PDF_PAGE 2609 =====
+ 
+2.9 Test Parameters 
+LTE 2-367 
+2 
+ 
+LTE Parameters 
+ Test Parameters 
+This sets test parameters. When changing the setting of the Test Parameter, other 
+parameter settings are changed as shown in Table 2.9.2-1. 
+ 
+
+===== PDF_PAGE 2610 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-368 
+Test Parameters 
+This sets test parameters. When changing the setting of the Test Parameter, other parameter 
+settings are changed as shown in the Table 2.9.2-1. 
+ Command/Query Argument Response Stat 
+TESTPRM test_prm ----- 1 
+TESTPRM? ----- test_prm  
+test_prm Test parameter  Test No 
+NORMAL Normal 
+IDLE_PRACH_TMASK Idle/Call -PRACH Time Mask (1) 
+IDLE_PRACHEVM1 Idle/Call - PRACH EVM(Test Point1) (2) 
+IDLE_PRACHEVM2 Idle/Call -PRACH EVM(Test Point2) (3) 
+TX_MAXPWR_Q_1 TX1 - Max. Power(QPSK/1RB) (4) 
+TX_MAXPWR_Q_P TX1 - Max. Power(QPSK/PartialRB) (5) 
+TX_MAXPWR_Q_F TX1 - Max. Power(QPSK/FullRB) (6) 
+TX_MAXPWR_16_P TX1 - Max. Power(16QAM/PartialRB) (7) 
+TX_MAXPWR_16_F TX1 - Max. Power(16QAM/FullRB) (8) 
+TX_MAXPWR_64_P TX1 - Max. Power(64QAM/PartialRB) (9) 
+TX_MAXPWR_64_F TX1 - Max. Power(64QAM/FullRB) (10) 
+TX_MAXPWR_256_F TX1 - Max. Power(256QAM/FullRB) (11) 
+TX_MINPWR TX1 - Min. Power (12) 
+TX_10DBM TX1 - IBE/LEAK @ 10dBm (13) 
+TX_0DBM TX1 - IBE/LEAK @ 0dBm (14) 
+TX_M30DBM TX1 - IBE/LEAK @ –30dBm (15) 
+TX_M40DBM_Q_P TX1 - EVM/IBE/LEAK @ –40dBm (QPSK/PartialRB) (16) 
+TX_M40DBM_Q_F TX1 - EVM @ –40dBm(QPSK/Full RB) (17) 
+TX_M40DBM_16_P TX1 - EVM @ –40dBm(16QAM/Partial RB) (18) 
+TX_M40DBM_16_F TX1 - EVM @ –40dBm(16QAM/Full RB) (19) 
+TX_M40DBM_64_P TX1 - EVM @ –40dBm(64QAM/Partial RB) (20) 
+TX_M40DBM_64_F TX1 - EVM @ –40dBm(64QAM/Full RB) (21) 
+TX_GEN_TMASK TX2 - General Time Mask (22) 
+TX_CONF_PWR1 TX2 - Configured Power(Test Point 1) (23) 
+TX_CONF_PWR2 TX2 - Configured Power(Test Point 2) (24) 
+TX_CONF_PWR3 TX2 - Configured Power(Test Point 3) (25) 
+TX_PUCCH_MAX TX2 - PUCCH EVM @ MAX (26) 
+TX_PUCCH_10DBM TX2 - PUCCH IBE @ 10dBm (27) 
+TX_PUCCH_0DBM TX2 - PUCCH IBE @ 0dBm (28) 
+TX_PUCCH_M30DBM TX2 - PUCCH IBE @ –30dBm (29) 
+TX_PUCCH_M40DBM TX2 - PUCCH EVM/IBE @ –40dBm (30) 
+TX_PCTABS1 TX3 - Absolute Power(Test Point1) (31) 
+TX_PCTABS2 TX3 - Absolute Power(Test Point2) (32) 
+TX_PCTREL_A TX3 - Relative Power(Sub-test A) (33) 
+TX_PCTREL_B TX3 - Relative Power(Sub-test B) (34) 
+TX_PCTREL_C TX3 - Relative Power(Sub-test C) (35) 
+
+===== PDF_PAGE 2611 =====
+ 
+2.9 Test Parameters 
+LTE 2-369 
+2 
+ 
+LTE Parameters 
+TX_PCTREL_D TX3 - Relative Power(Sub-test D) (36) 
+TX_PCTREL_E TX3 - Relative Power(Sub-test E) (37) 
+TX_PCTREL_F TX3 - Relative Power(Sub-test F) (38) 
+TX_PCTREL_UP_A TX3 - Relative Power(Ramping Up A) (39) 
+TX_PCTREL_UP_B TX3 - Relative Power(Ramping Up B) (40) 
+TX_PCTREL_UP_C TX3 - Relative Power(Ramping Up C) (41) 
+TX_PCTREL_DOWN_A TX3 - Relative Power(Ramping Down A) (42) 
+TX_PCTREL_DOWN_B TX3 - Relative Power(Ramping Down B) (43) 
+TX_PCTREL_DOWN_C TX3 - Relative Power(Ramping Down C) (44) 
+TX_PCTREL_ALT TX3 - Relative Power(Alternating) (45) 
+TX_PCTREL_INC TX3 - Relative Power(SCC power increase) [21C only] (46) 
+TX_PCTREL_DEC TX3 - Relative Power(SCC power decrease) [21C only] (47) 
+TX_PCTREL_INCTOG TX3 - Relative Power(PCC/SCC power increase) [21C only] (48) 
+TX_PCTREL_DECTOG TX3 - Relative Power(PCC/SCC power decrease) [21C only] (49) 
+TX_PCTAGG_PUSCH TX3 - Aggregate Power(PUSCH Sub-test) (50) 
+TX_PCTAGG_PUCCH TX3 - Aggregate Power(PUCCH Sub-test) (51) 
+TX_EVMEXP_Q TX3 - EVM with Exclusion Period(QPSK) (52) 
+TX_EVMEXP_16 TX3 - EVM with Exclusion Period(16QAM) (53) 
+TX_SRS_TMASK TX3 - SRS Time Mask (54) 
+RX_SENS RX - Reference Sens./Freq. Error (55) 
+RX_MAX RX - Max. Input Level (56) 
+Initial value NORMAL 
+ Remarks 
+When not using test parameters, set test_prm to NORMAL. 
+ 
+ 
+
+===== PDF_PAGE 2612 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-370 
+Table 2.9.2-1  Other Parameter Settings Changed by Test Parameters  
+Test No 
+Test Parameter 
+PCC SCC-x (for DL CA and UL CA) Call Processing Parameter Tx Measurement Parameter Fundamental Measurement Parameter 
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+TPC Pattern 
+p-Max 
+p-Max On/Off 
+p0-NominalPUSCH 
+filterCoefficient 
+RAB Connection 
+powerRampingStep 
+preambleInitialReceivedTar
+getPower 
+preambleTransMax 
+ra-ResponseWindowSize 
+prach-ConfigIndex 
+nRB-CQI 
+Power Control Tolerance 
+Test Type 
+Measurement Method  
+Measurement Subframe  
+UL Number of RB 1 
+UL Number of RB 2 
+RB Change 
+Measurement Item 
+Power Measurement 
+Power Template 
+Power Control Tolerance 
+Occupied Bandwidth 
+Spectrum Emission Mask 
+Adjacent Channel Power 
+Modulation Analysis 
+Throughput 
+CQI 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+64QAM 
+256QAM 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+0 Normal (Initial value) PUSCH Full QPSK Disabl
+ed 
+Disabl
+ed Full TX 4 -1 -85 PUSCH Full QPSK Full TX 4 -1 -85 Auto 33 On -85 fc4 On dB2 -104 n6 sf10 3 (*9) 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+1 Idle/Call - PRACH 
+Time Mask N/A N/A N/A 
+Disabl
+ed 
+Disabl
+ed N/A TX 5 -1 –85 N/A N/A N/A N/A TX 5 N/A –85 Auto 33 N/A -85 fc4 (*15) dB0 
+-104, 
+-112 
+(*13) 
+n6 sf10 3,51 
+(*8) (*9) N/A N/A N/A N/A N/A N/A PRACH (Off) On (Off) (Off) (Off) (Off) Off (Off) (Off) 
+2 Idle/Call - PRACH 
+EVM (Test Point1) N/A N/A N/A Disabl
+ed 
+Disabl
+ed N/A TX 5 –23.5 –71 –63 
+(*6) N/A N/A N/A N/A TX 5 N/A –71 –63 
+(*6) Auto 33 N/A -85 fc4 (*15) dB0 –120 n10 sf10 4,53 
+(*8) (*9) N/A N/A N/A N/A N/A N/A PRACH (Off) On (Off) (Off) (Off) (Off) On (Off) (Off) 
+3 Idle/Call - PRACH 
+EVM (Test Point2) N/A N/A N/A 
+Disabl
+ed 
+Disabl
+ed N/A TX 5 21.5 –86, –78 
+(*6) N/A N/A N/A N/A TX 5 N/A 
+–86, –
+78 
+(*6) 
+Auto 33 N/A -85 fc4 (*15) dB0 –90 n10 sf10 4,53 
+(*8) (*9) N/A N/A N/A N/A N/A N/A PRACH (Off) On (Off) (Off) (Off) (Off) On (Off) (Off) 
+4 TX - Max. Power 
+(QPSK/1RB) PUSCH 1 QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 30 –85 PUSCH 1 QPSK N/A TX  4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off Off Off Off Off Off 
+5 TX - Max. Power 
+(QPSK/PartialRB) PUSCH Partial2 QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 30 –85 PUSCH Partial
+2 QPSK N/A TX  4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off On On On Off Off 
+6 TX - Max. Power 
+(QPSK/FullRB) PUSCH Full QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 30 –85 PUSCH Full QPSK N/A TX  4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) On On On On Off Off 
+7 TX - Max. Power 
+(16QAM/PartialRB) PUSCH Partial2 16QAM Disabl
+ed 
+Disabl
+ed N/A TX  4 30 –85 PUSCH Partial
+2 16QAM N/A TX  4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off On On On Off Off 
+8 TX - Max. Power 
+(16QAM/FullRB) PUSCH Full 16QAM Disabl
+ed 
+Disabl
+ed N/A TX  4 30 –85 PUSCH Full 16QAM N/A TX  4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off On On On Off Off 
+9 TX1 - Max. Power 
+(64QAM/PartialRB) PUSCH Partial
+2 
+64QA
+M 
+Enable
+d 
+Disabl
+ed N/A TX 4 30 –85 PUSCH Parti
+al2 
+64QA
+M N/A TX 4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off On On On Off Off 
+10 TX1 - Max. Power 
+(64QAM/FullRB) PUSCH Full 64QA
+M 
+Enable
+d 
+Disabl
+ed N/A TX 4 30 –85 PUSCH Full 64QA
+M N/A TX 4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off On On On Off Off 
+11 TX1 - Max. Power 
+(256QAM/FullRB) PUSCH Full 256QA
+M N/A Enable
+d N/A TX 4 30 –85 PUSCH Full 256Q
+AM N/A TX 4 30 –85 All 
++3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off On On On Off Off 
+12 TX - Min. Power PUSCH Full QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 –30 –85 PUSCH Full QPSK N/A TX 4 –30 –85 All 
+–1 dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off Off Off Off Off Off 
+13 TX1 - IBE/LEAK @ 
+10dBm PUSCH Partial
+1 QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 13.2 –85 PUSCH 0 QPSK N/A TX 4 13.2 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+14 TX1 - IBE/LEAK @ 
+0dBm PUSCH Partial1 QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 3.2 –85 PUSCH 0 QPSK N/A TX  4 3.2 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+15 TX1 - IBE/LEAK @ 
+-30dBm PUSCH Partial1 QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 –26.8 –85 PUSCH 0 QPSK N/A TX  4 –26.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+16 
+TX1 - EVM/IBE/LEAK 
+@ -40dBm 
+(QPSK/PartialRB) 
+PUSCH Partial1 QPSK 
+Disabl
+ed 
+Disabl
+ed N/A TX  4 –36.8 –85 PUSCH 0 QPSK N/A TX  4 –36.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+  
+
+===== PDF_PAGE 2613 =====
+ 
+2.9 Test Parameters 
+LTE 2-371 
+2 
+ 
+LTE Parameters 
+Table 2.9.2-1  Other Parameter Settings Changed by Test Parameters  (Cont’d) 
+Test No 
+Test Parameter 
+PCC SCC-x (for DL CA and UL CA) Call Processing Parameter Tx Measurement Parameter Fundamental Measurement Parameter 
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+TPC Pattern 
+p-Max 
+p-Max On/Off 
+p0-NominalPUSCH 
+filterCoefficient 
+RAB Connection 
+powerRampingStep 
+preambleInitialReceivedTar
+getPower 
+preambleTransMax 
+ra-ResponseWindowSize 
+prach-ConfigIndex 
+nRB-CQI 
+Power Control Tolerance 
+Test Type 
+Measurement Method  
+Measurement Subframe  
+UL Number of RB 1 
+UL Number of RB 2 
+RB Change 
+Measurement Item 
+Power Measurement 
+Power Template 
+Power Control Tolerance 
+Occupied Bandwidth 
+Spectrum Emission Mask 
+Adjacent Channel Power 
+Modulation Analysis 
+Throughput 
+CQI 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+64QAM 
+256QAM 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+17 TX1 - EVM @ -40dBm 
+(QPSK/Full RB) PUSCH Full QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 –36.8 –85 PUSCH 0 QPSK N/A TX  4 –36.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+18 TX1 - EVM @ -40dBm 
+(16QAM/Partial RB) PUSCH Partial1 16QAM Disabl
+ed 
+Disabl
+ed N/A TX  4 –36.8 –85 PUSCH 0 16QAM N/A TX  4 –36.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+19 TX1 - EVM @ -40dBm 
+(16QAM/Full RB) PUSCH Full 16QAM Disabl
+ed 
+Disabl
+ed N/A TX  4 –36.8 –85 PUSCH 0 16QAM N/A TX  4 –36.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+20 TX1 - EVM @ –40dBm 
+(64QAM/Partial RB) PUSCH Partial
+1 
+64QA
+M 
+Enable
+d 
+Enable
+d N/A TX 4 –36.8 –85 PUSCH 0 64QA
+M N/A TX 4 –36.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+21 TX1 - EVM @ –40dBm 
+(64QAM/Full RB) PUSCH Full 64QA
+M 
+Enable
+d 
+Enable
+d N/A TX 4 –36.8 –85 PUSCH 0 64QA
+M N/A TX 4 –36.8 –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+22 TX2 - General Time 
+Mask PUSCH Full QPSK Enable
+d 
+Disabl
+ed N/A TX  5 Gtm –85 PUSCH Full QPSK N/A TX  5 Gtm –85 All  
+0dB 33 N/A –105 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A PT (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) (Off) 
+23 TX2 - Configured 
+Power(Test Point 1) PUSCH Partial
+2(*16) QPSK 
+Disabl
+ed 
+Disabl
+ed N/A  TX  4 
+–
+2.3(*1
+7) 
+–85 PUSCH 
+Parti
+al2(*
+16) 
+QPSK N/A  TX  4 
+–
+2.3(*1
+7) 
+–85 
+All 
++3dB –
+10(*17) On –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off Off Off Off Off Off 
+24 TX2 - Configured 
+Power(Test Point 2) PUSCH Partial
+2(*16) QPSK 
+Disabl
+ed 
+Disabl
+ed N/A  TX  4 16.7(*
+17) –85 PUSCH 
+Parti
+al2(*
+16) 
+QPSK N/A  TX  4 16.7(*
+17) –85 
+All 
++3dB 10(*1
+7) On –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off Off Off Off Off Off 
+25 TX2 - Configured 
+Power(Test Point 3) PUSCH Partial
+2(*16) QPSK 
+Disabl
+ed 
+Disabl
+ed N/A  TX  4 20.7(*
+17) –85 PUSCH 
+Parti
+al2(*
+6) 
+QPSK N/A  TX  4 20.7(*
+17) –85 
+All 
++3dB 15(*1
+7) On –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal On (Off) (Off) Off Off Off Off Off Off 
+26 TX2 - PUCCH EVM @ 
+Max. PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX 4 30 –85 PUCCH N/A N/A TX TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+27 TX2 - PUCCH IBE @ 
+10dBm PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX 4 13.2 –85 PUCC
+H N/A N/A TX TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 0 N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+28 TX2 - PUCCH IBE @ 
+0dBm PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX 4 3.2 –85 PUCCH N/A N/A TX TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 0 N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+29 TX2 - PUCCH IBE @ 
+-30dBm PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX 4 –26.8 –85 PUCCH N/A N/A TX TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 0 N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+30 TX2 - PUCCH EVM/IBE 
+@ -40dBm PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX 4 –36.8 –85 PUCCH N/A N/A TX TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 0 N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On Off Off 
+31 TX3 - Absolute 
+Power(Test Point1) PUSCH Full QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 Abs-1 –85 PUSCH Full QPSK N/A TX  4 Abs-1 –85 All  
+0dB 33 N/A –105 fc4 On dB2 –104 n6 sf10 3 (*9) ABS N/A N/A N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+32 TX3 - Absolute 
+Power(Test Point2) PUSCH Full QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 Abs-2 –85 PUSCH Full QPSK N/A TX  4 Abs-2 –85 All  
+0dB 33 N/A –93 fc4 On dB2 –104 n6 sf10 3 (*9) ABS N/A N/A N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+ 
+  
+
+===== PDF_PAGE 2614 =====
+ 
+Chapter 2  LTE Parameters 
+LTE 2-372 
+Table 2.9.2-1  Other Parameter Settings Changed by Test Parameters  (Cont’d) 
+Test No 
+Test Parameter 
+PCC SCC-x (for DL CA and UL CA) Call Processing Parameter Tx Measurement Parameter Fundamental Measurement Parameter 
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+TPC Pattern 
+p-Max 
+p-Max On/Off 
+p0-NominalPUSCH 
+filterCoefficient 
+RAB Connection 
+powerRampingStep 
+preambleInitialReceivedTar
+getPower 
+preambleTransMax 
+ra-ResponseWindowSize 
+prach-ConfigIndex 
+nRB-CQI 
+Power Control Tolerance 
+Test Type 
+Measurement Method  
+Measurement Subframe  
+UL Number of RB 1 
+UL Number of RB 2 
+RB Change 
+Measurement Item 
+Power Measurement 
+Power Template 
+Power Control Tolerance 
+Occupied Bandwidth 
+Spectrum Emission Mask 
+Adjacent Channel Power 
+Modulation Analysis 
+Throughput 
+CQI 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+64QAM 
+256QAM 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+33 TX3 - Relative 
+Power(Sub-test A) PUSCH Rel_A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 –10 –85 PUSCH Rel_A QPSK N/A TX 4 –10 –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+A N/A 10 N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+34 TX3 - Relative 
+Power(Sub-test B) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+35 TX3 - Relative 
+Power(Sub-test C) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+36 TX3 - Relative 
+Power(Sub-test D) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+37 TX3 - Relative 
+Power(Sub-test E) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+38 TX3 - Relative 
+Power(Sub-test F) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+39 TX3 - Relative 
+Power(Ramping Up A) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 23.2 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+UP Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+40 TX3 - Relative 
+Power(Ramping Up B) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 23.2 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+UP Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+41 TX3 - Relative 
+Power(Ramping Up C) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 23.2 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+UP Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+42 TX3 - Relative 
+Power(Ramping Down A) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 18 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DN Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+43 TX3 - Relative 
+Power(Ramping Down B) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 18 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DN Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+44 TX3 - Relative 
+Power(Ramping Down C) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 18 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DN Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+45 TX3 - Relative 
+Power(Alternating) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+AL Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+46 TX3 - Relative Power  
+(SCC power increase) PUSCH Rel_IN QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 23.2 –85 PUSCH Rel_I
+N QPSK N/A TX 4 N/A –85 All 0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_I
+N Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+47 TX3 - Relative Power  
+(SCC power decrease) PUSCH Rel_D
+E QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 18 –85 PUSCH Rel_
+DE QPSK N/A TX 4 N/A –85 All  
+0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DE Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+48 
+TX3 - Relative Power  
+(PCC/SCC power 
+increase) 
+PUSCH Rel_IT QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 23.2 –85 PUSCH Rel_I
+T QPSK N/A TX 4 N/A –85 All 0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_I
+T Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+49 
+TX3 - Relative Power  
+(PCC/SCC power 
+decrease) 
+PUSCH Rel_D
+T QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 18 –85 PUSCH Rel_
+DT QPSK N/A TX 4 N/A –85 All  
+0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DT Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+50 TX3 - Aggregate 
+Power(PUSCH Sub-test) PUSCH Partial1 QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 0 –85 PUSCH Partial
+1 QPSK N/A TX 4 0 –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Agg N/A N/A N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+51 TX3 - Aggregate 
+Power(PUCCH Sub-test) PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX  4 0 –85 PUCCH N/A N/A TX TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Agg N/A N/A N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+52 TX3 - EVM with Exclusion 
+Period(QPSK) PUSCH EvmEx
+p QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 0 -85 PUSCH EvmE
+xp QPSK N/A TX 4 0 –85 Auto 
+(*12) 33 N/A -85 fc4 On dB2 -104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A EVM (Off) (Off) (Off) (Off) (Off) (Off) (On) (Off) (Off) 
+53 TX3 - EVM with Exclusion 
+Period(16QAM) PUSCH EvmEx
+p 16QAM Disabl
+ed 
+Disabl
+ed N/A TX  4 0 -85 PUSCH EvmE
+xp 16QAM N/A TX 4 0 –85 Auto 
+(*12) 33 N/A -85 fc4 On dB2 -104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A EVM (Off) (Off) (Off) (Off) (Off) (Off) (On) (Off) (Off) 
+54 TX3 - SRS Time Mask N/A N/A N/A Disabl
+ed 
+Disabl
+ed N/A TX 5 4.9 –85 N/A N/A N/A N/A TX 5 N/A –85 All 0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A SRS (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) (Off) 
+55 RX - Reference Sensitivity PUSCH Ref. QPSK Disabl
+ed 
+Disabl
+ed Ref. Ref. 4 30 Ref. 
+(*14) PUSCH Ref. QPSK Ref. Ref. 4 30 Ref. 
+(*14) All +3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On On Off 
+56 RX - Max. Input Level PUSCH Ref. QPSK Disabl
+ed 
+Disabl
+ed Max Max 4 17.3 Max. 
+(*14) PUSCH Ref. QPSK Max. Max. 4 17.3 Max. 
+(*14) Auto 33 N/A –85 fc8 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off Off On Off 
+ 
+  
+
+===== PDF_PAGE 2615 =====
+ 
+2.9 Test Parameters 
+LTE 2-373 
+2 
+ 
+LTE Parameters 
+Abbreviation 
+PT:   Power Template 
+PCT:   Power Control Tolerance 
+ABS:   Absolute Power  
+Rel_A:  Relative Power-Sub test A 
+Rel_B:  Relative Power-Sub test B to F 
+ 
+ 
+Rel_UP:  Relative Power-Ramping Up 
+Rel_DN:  Relative Power-Ramping Down  
+Rel_AL:  Relative Power-Alternating 
+Rel_IN: Relative Power-SCC power increase 
+Rel_DE: Relative Power-SCC power decrease 
+ 
+Rel_IT:  Relative Power-PCC/SCC power increase 
+Rel_DT:  Relative Power-PCC/SCC power decrease 
+Agg:   Aggregate Power 
+EVM:   EVM with Exclusion Period 
+  

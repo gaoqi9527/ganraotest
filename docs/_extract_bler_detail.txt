@@ -1,0 +1,28 @@
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-88 
+DL Block Error Rate [1xC] 
+This displays the measurement result for the block error rate. 
+ Command/Query Argument Response Stat 
+TPUT_BLER? unit,cc bler - 
+    unit Storage mode 
+Omitted Error/Transmitted real number display 
+EXP exp (Error/Transmitted)  index display 
+cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+bler Measurement result 
+Resolution 0.0001 
+ 0.01×10–08 
+ Remarks 
+----- 
+ 
+ 
+ 

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desense 自动化测试平台架构图</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      padding: 32px 24px 48px;
+      line-height: 1.5;
+    }
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 12px;
+      padding: 40px 44px 48px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.08);
+    }
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+      padding-bottom: 24px;
+      border-bottom: 2px solid #e8eaed;
+    }
+    header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: #0d1b2a;
+      letter-spacing: 1px;
+    }
+    header p {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #5c6778;
+    }
+    .legend {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 32px;
+      font-size: 13px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .legend-dot {
+      width: 14px; height: 14px; border-radius: 4px;
+    }
+    .dot-done { background: #2d6a4f; }
+    .dot-doing { background: #e9a319; }
+    .dot-todo { background: #6c757d; }
+
+    /* 三层架构 */
+    .layers { display: flex; flex-direction: column; gap: 0; }
+    .layer {
+      border-radius: 10px;
+      padding: 20px 24px 22px;
+      position: relative;
+    }
+    .layer-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .layer-title .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      color: #fff;
+    }
+    .layer-pc {
+      background: #eef4fb;
+      border: 2px solid #4a90d9;
+    }
+    .layer-pc .badge { background: #2563eb; }
+    .layer-phone {
+      background: #edf7f0;
+      border: 2px solid #52b788;
+    }
+    .layer-phone .badge { background: #2d6a4f; }
+    .layer-inst {
+      background: #fdf6ec;
+      border: 2px solid #e9a319;
+    }
+    .layer-inst .badge { background: #d97706; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 12px 14px;
+      border: 1px solid rgba(0,0,0,.08);
+      font-size: 13px;
+    }
+    .card strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 4px;
+      color: #0d1b2a;
+    }
+    .card span { color: #5c6778; font-size: 12px; }
+    .card.done { border-left: 4px solid #2d6a4f; }
+    .card.doing { border-left: 4px solid #e9a319; }
+    .card.todo { border-left: 4px solid #adb5bd; }
+
+    /* 连接箭头 */
+    .connector {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0;
+      color: #5c6778;
+      font-size: 12px;
+      gap: 4px;
+    }
+    .connector .arrow {
+      font-size: 22px;
+      color: #4a90d9;
+      line-height: 1;
+    }
+    .connector .label {
+      background: #f8f9fa;
+      padding: 4px 14px;
+      border-radius: 20px;
+      border: 1px dashed #adb5bd;
+    }
+
+    /* 流程区 */
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0d1b2a;
+      margin: 36px 0 16px;
+      padding-left: 12px;
+      border-left: 4px solid #2563eb;
+    }
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .flow-step {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 10px 14px;
+      text-align: center;
+      min-width: 100px;
+    }
+    .flow-step.highlight {
+      background: #eef4fb;
+      border-color: #4a90d9;
+      font-weight: 600;
+    }
+    .flow-arrow { color: #4a90d9; font-size: 18px; font-weight: bold; }
+
+    /* 进度表 */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid #dee2e6;
+      padding: 10px 14px;
+      text-align: left;
+    }
+    th {
+      background: #0d1b2a;
+      color: #fff;
+      font-weight: 600;
+    }
+    tr:nth-child(even) { background: #f8f9fa; }
+    .status-done { color: #2d6a4f; font-weight: 600; }
+    .status-doing { color: #d97706; font-weight: 600; }
+    .status-todo { color: #6c757d; }
+
+    footer {
+      margin-top: 32px;
+      text-align: center;
+      font-size: 12px;
+      color: #adb5bd;
+    }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .page { box-shadow: none; padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>Desense 自动化测试平台 · 系统架构图</h1>
+      <p>适用机型：Nothing 全系 · 目标：手机干扰场景 + PC 编排 + 仪表测量 三端协同</p>
+      <p style="margin-top:6px;font-size:13px;">EMC Test Tool · 更新日期：2026-07-03</p>
+    </header>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot dot-done"></div> 已完成</div>
+      <div class="legend-item"><div class="legend-dot dot-doing"></div> 进行中</div>
+      <div class="legend-item"><div class="legend-dot dot-todo"></div> 待开发</div>
+    </div>
+
+    <!-- 三层架构 -->
+    <div class="layers">
+
+      <!-- PC 测试工具端 -->
+      <div class="layer layer-pc">
+        <div class="layer-title">
+          <span class="badge">测试工具端</span>
+          PC 中控台 · 编排测试 · 汇聚数据 · 生成报告
+        </div>
+        <div class="cards">
+          <div class="card todo">
+            <strong>测试计划编辑</strong>
+            <span>场景顺序、时长、限值</span>
+          </div>
+          <div class="card todo">
+            <strong>场景调度引擎</strong>
+            <span>基准 → 逐场景执行</span>
+          </div>
+          <div class="card todo">
+            <strong>设备管理</strong>
+            <span>ADB / MQTT 多机</span>
+          </div>
+          <div class="card doing">
+            <strong>老化监控脚本</strong>
+            <span>aging_watch.ps1</span>
+          </div>
+          <div class="card todo">
+            <strong>仪表驱动</strong>
+            <span>SCPI / VISA</span>
+          </div>
+          <div class="card todo">
+            <strong>Desense 分析</strong>
+            <span>干扰态 − 基准</span>
+          </div>
+          <div class="card todo">
+            <strong>报告导出</strong>
+            <span>Excel / HTML</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="connector">
+        <div class="arrow">⇅</div>
+        <div class="label">ADB 广播 / MQTT 消息 · 状态心跳 · CSV 日志</div>
+      </div>
+
+      <!-- 手机端 -->
+      <div class="layer layer-phone">
+        <div class="layer-title">
+          <span class="badge">手机端</span>
+          DUT 执行器 · EMC Test Tool APK · 制造并控制干扰场景
+        </div>
+        <div class="cards">
+          <div class="card done">
+            <strong>TestModule 插件</strong>
+            <span>11 个 Desense 场景</span>
+          </div>
+          <div class="card done">
+            <strong>场景调度器</strong>
+            <span>ScenarioRunner</span>
+          </div>
+          <div class="card done">
+            <strong>ADB 遥控</strong>
+            <span>START / STOP / SCENARIO</span>
+          </div>
+          <div class="card done">
+            <strong>CSV 日志</strong>
+            <span>EmcLogger</span>
+          </div>
+          <div class="card done">
+            <strong>系统监控</strong>
+            <span>CPU / 温度 / 电流</span>
+          </div>
+          <div class="card doing">
+            <strong>稳定性老化</strong>
+            <span>10 模块 × 45s 轮换</span>
+          </div>
+          <div class="card todo">
+            <strong>MQTT Agent</strong>
+            <span>实时双向通信</span>
+          </div>
+          <div class="card todo">
+            <strong>外置测试计划</strong>
+            <span>PC 下发 JSON</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="connector">
+        <div class="arrow">⇅</div>
+        <div class="label">SCPI 指令 · LAN / USB / GPIB · 测量 trace 回传</div>
+      </div>
+
+      <!-- 仪表端 -->
+      <div class="layer layer-inst">
+        <div class="layer-title">
+          <span class="badge">仪表端</span>
+          测量层 · 客观量化 Desense 结果
+        </div>
+        <div class="cards">
+          <div class="card todo">
+            <strong>频谱分析仪</strong>
+            <span>底噪 / 灵敏度 / Spur</span>
+          </div>
+          <div class="card todo">
+            <strong>综测仪</strong>
+            <span>接收指标测量</span>
+          </div>
+          <div class="card todo">
+            <strong>SCPI 驱动层</strong>
+            <span>统一仪器接口</span>
+          </div>
+          <div class="card todo">
+            <strong>Trace 采集</strong>
+            <span>频谱数据存档</span>
+          </div>
+          <div class="card todo">
+            <strong>时间对齐</strong>
+            <span>与手机事件同轴</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 单次测点流程 -->
+    <div class="section-title">单次 Desense 测点 · 三端协作流程</div>
+    <div class="flow">
+      <div class="flow-step">① PC 配置仪表</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">② 测基准值<br><small>手机 IDLE</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step highlight">③ PC 启动场景<br><small>如：前摄录像</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">④ 等待稳定</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step highlight">⑤ 仪表测量</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">⑥ PC 停止场景</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">⑦ 计算 Δ<br><small>干扰态−基准</small></div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">⑧ 判定 & 存档</div>
+    </div>
+
+    <!-- 手机端场景清单 -->
+    <div class="section-title">手机端 · 已实现测试场景（Nothing 全系）</div>
+    <table>
+      <thead>
+        <tr>
+          <th>场景</th>
+          <th>模块 ID</th>
+          <th>状态</th>
+          <th>说明</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>亮屏</td><td>screen_on</td><td class="status-done">✅ 已完成</td><td>最大亮度 + 常亮</td></tr>
+        <tr><td>灭屏</td><td>screen_off</td><td class="status-done">✅ 已完成</td><td>需 ADB keyevent 26</td></tr>
+        <tr><td>CPU 满载</td><td>cpu_stress</td><td class="status-done">✅ 已完成</td><td>多线程压力</td></tr>
+        <tr><td>音乐播放</td><td>music</td><td class="status-done">✅ 已完成</td><td>外部 mp3 / 蜂鸣降级</td></tr>
+        <tr><td>前摄录像</td><td>front_camera</td><td class="status-done">✅ 已完成</td><td>CameraX + 预览页</td></tr>
+        <tr><td>后摄录像</td><td>rear_camera</td><td class="status-done">✅ 已完成</td><td>循环覆盖录像</td></tr>
+        <tr><td>广角预览</td><td>wide_preview</td><td class="status-done">✅ 已完成</td><td>minZoom 切广角</td></tr>
+        <tr><td>长焦预览</td><td>tele_preview</td><td class="status-done">✅ 已完成</td><td>无长焦自动跳过</td></tr>
+        <tr><td>闪光灯</td><td>flashlight</td><td class="status-done">✅ 已完成</td><td>Torch 常亮</td></tr>
+        <tr><td>灯带常亮</td><td>glyph_torch</td><td class="status-done">✅ 已完成</td><td>Nothing 专用 · adb grant</td></tr>
+        <tr><td>振动</td><td>vibrator</td><td class="status-done">✅ 已完成</td><td>长振 + cancel</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 开发阶段 -->
+    <div class="section-title">开发阶段 · 路线图</div>
+    <table>
+      <thead>
+        <tr>
+          <th>阶段</th>
+          <th>内容</th>
+          <th>状态</th>
+          <th>里程碑</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Phase 0~2</td>
+          <td>工程基础 + 手机端 V1 场景 + ADB/日志/监控</td>
+          <td class="status-done">✅ 已完成</td>
+          <td>APK 可手动 / ADB 控制</td>
+        </tr>
+        <tr>
+          <td>Phase 3</td>
+          <td>APK 稳定性老化（10 模块短周期轮换）</td>
+          <td class="status-doing">🔄 进行中</td>
+          <td>长跑无 crash / 无 ERROR</td>
+        </tr>
+        <tr>
+          <td>Phase 4</td>
+          <td>PC 半自动 POC + 首台仪表 SCPI 驱动</td>
+          <td class="status-todo">⬜ 待开发</td>
+          <td>M1：单机 Desense 自动报告</td>
+        </tr>
+        <tr>
+          <td>Phase 5</td>
+          <td>手机 MQTT Agent + 外置 TestPlan + ACK</td>
+          <td class="status-todo">⬜ 待开发</td>
+          <td>M2：PC 下发计划、手机回执</td>
+        </tr>
+        <tr>
+          <td>Phase 6</td>
+          <td>PC 完整 UI + 限值判定 + 多仪表</td>
+          <td class="status-todo">⬜ 待开发</td>
+          <td>M3：可配置测试平台</td>
+        </tr>
+        <tr>
+          <td>Phase 7</td>
+          <td>多机 MQTT + 产线批量部署</td>
+          <td class="status-todo">⬜ 待开发</td>
+          <td>M4：实验室批量 Desense</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer>
+      Nothing Desense 实验室 · EMC Test Tool · 保存方式：浏览器打开 → Ctrl+P 打印为 PDF，或截图
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,761 @@
+
+===== PDF_PAGE 132 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-6 
+5.2 Status Area 
+5.2.1 Phone selection 
+In the phone selection area, select a Phone (Phone 1/2) by touching it, touch , and then in 
+the standard list, select a standard. 
+The selected Phone is indicated by a blue underline (  ). 
+■ Phone Selection 
+SPM (Single Phone Mode) PPM (Parallel Phone Mode) 
+ 
+Standard Selection    
+ 
+Phone selection Standard selection  
+Figure 5.2.1-1  Phone Selection 
+ 
+■ Standard Selection 
+Touch  on the right of the selected Phone. Then, in the measurement software options 
+(standards) list, touch and select the standard you want to use. The list contains only the 
+standards supported by the installed measurement software. “●” appears on the left of the 
+selected standard. 
+“L” on the right of the standard name indicates its measurement software is not loaded.  
+Touching the standard indicated by “L” loads the measurement software and selects it. The 
+measurement software can be changed quickly by loading the measurement software in 
+advance. More than one measurement software can be selected for each Phone.  
+  
+
+
+===== PDF_PAGE 133 =====
+ 
+5.2 Status Area 
+Main 5-7 
+5 
+ 
+Main Display Configuration and Functions 
+Neither of the standard combinations below can be loaded together. 
+If either of the combinations is loaded together, one of the loaded standards is unloaded 
+automatically and indicated by “L”. In this case, standard switching takes about 30 seconds.  
+ 
+ 
+Unavailable Standard Combinations 
+W-CDMA and TD-SCDMA 
+LTE, HSPA, Cat-M1, NB-IoT, NTN NB-IoT 
+ 
+Figure 5.2.1-2  Standard Selection  
+ 
+■ Phone 2 display for MIMO 
+If the Antenna Configuration of Phone 1 (LTE) is other than Single Antenna, the RF port of 
+Phone 2 is used as the 2nd Antenna of Phone 1. The settings and control related to Phone 2 
+are allowed by control port in the Phone1 parameter area. Additionally, the Phone 2 
+measurement software is not available in this case. 
+ 
+Figure 5.2.1-3  Phone 2 Display for MIMO 
+ 
+■ Phone 2 display for CA 
+If at least one of the following conditions is met for Phone 1 LTE, the RF port of Phone 2 is 
+used as the SCC Port of Phone 1. The settings and control related to Phone 2 are allowed by 
+control port in the Phone1 parameter area. Additionally, the Phone 2 measurement software 
+is not available in this case. 
+• Number of DL SCC is 2 or more. 
+• SCC UL Throughput Measurement is On. 
+ 
+Figure 5.2.1-4  Phone 2 Display for CA 
+L mark 
+Selected 
+Mark 
+
+===== PDF_PAGE 134 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-8 
+ 
+■ Phone 2 display for Primary  
+The Phone 2 measurement software is not available in the following condition for Phone 1 
+LTE. 
+• Primary-Secondary operating mode is Primary 
+ 
+Figure 5.2.1-5  Phone 2 display for Primary 
+ 
+5.2.1.1 Selecting the Phone 
+Select the Phone displayed on the display.  
+<Procedure> 
+In the Status area, touch Phone 1 or Phone 2.  
+ 
+5.2.1.2 Load and selecting the measurement software 
+<Procedure> 
+1. Touch  on the right of the selected Phone. 
+2. In the measurement software options list, touch the measurement software you want 
+to use. (Not-yet-loaded measurement software is indicated by L.) 
+Notes: 
+• When the measurement software with L on the right is selected, the measurement 
+software is loaded and switched successively. 
+• When the measurement software without L on the right is selected, the 
+measurement software is switched only. 
+3. The selected measurement software is displayed under Phone. 
+ 
+
+
+===== PDF_PAGE 135 =====
+ 
+5.2 Status Area 
+Main 5-9 
+5 
+ 
+Main Display Configuration and Functions 
+Select Standard 
+Selects the measurement software. Measurement software is optional. To use this command, 
+measurement software must be loaded in advance.  
+ Command/Query Argument Response Stat 
+STDSEL std ––––– – 
+STDSEL? ––––– std  
+std Measurement software (Communication standard) 
+WCDMA MX882100C W-CDMA Measurement Software, 
+or MX882170C W-CDMA Ciphering Software 
+GSM MX882101C GSM Measurement Software 
+CDMA2K MX882102C CDMA2000 Measurement Software, 
+MX882106C 1xEV-DO Measurement Software, 
+MX882132C CDMA2000 Measurement Software Lite,  
+or MX882136C 1xEV-DO Measurement Software Lite 
+TDSCDMA MX882107C TD-SCDMA Measurement Software 
+LTE MX882112C LTE FDD Measurement Software,  
+MX882113C LTE TDD Measurement Software,  
+MX882142C LTE FDD Measurement Software Lite,  
+or MX882143C LTE TDD Measurement Software Lite 
+HSPA MX882115C W-CDMA HSPA Evolution IP Data Transfer 
+SEQ MX882120C Sequence Measurement Software 
+CATM1 MX882116C LTE Category M1 Measurement Software 
+NBIOT MX882117C NB-IoT Measurement Software 
+NTNNBIOT MX882118C NTN NB-IoT Measurement Software 
+ Remarks 
+––––– 
+  
+ 
+
+===== PDF_PAGE 136 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-10 
+Load Standard 
+Loads the installed measurement software option. 
+ Command/Query Argument Response Stat 
+STDLOAD2 std ––––– – 
+    std Measurement Software (Communication standard) 
+WCDMA MX882100C W-CDMA Measurement Software,  
+or MX882170C W-CDMA Ciphering Software 
+GSM MX882101C GSM Measurement Software 
+CDMA2K MX882102C CDMA2000 Measurement Software, 
+MX882106C 1xEV-DO Measurement Software, 
+MX882132C CDMA2000 Measurement Software Lite,  
+or MX882136C 1xEV-DO Measurement software Lite 
+TDSCDMA MX882107C TD-SCDMA Measurement Software 
+LTE MX882112C LTE FDD Measurement Software,  
+MX882113C LTE TDD Measurement Software,  
+MX882142C LTE FDD Measurement Software Lite,  
+or MX882143C LTE TDD Measurement Software Lite 
+HSPA MX882115C W-CDMA HSPA Evolution IP Data Transfer 
+SEQ MX882120C Sequence Measurement Software 
+CATM1 MX882116C LTE Category M1 Measurement Software 
+NBIOT MX882117C NB-IoT Measurement Software 
+NTNNBIOT MX882118C NTN NB-IoT Measurement Software 
+ Remarks 
+An error occurs if the software to be loaded to MT882 1C has already been loaded in the target 
+Phone.  
+  
+ 
+  
+
+===== PDF_PAGE 137 =====
+ 
+5.2 Status Area 
+Main 5-11 
+5 
+ 
+Main Display Configuration and Functions 
+5.2.1.3 Unload the measurement software 
+<Procedure> 
+1. Touch  on the right of the Phone. 
+2. In the standard options list, Press and hold the standard of the measurement software 
+you want to unload until “○” appears. 
+3. In the Standard Select dialog box, touch Yes. 
+ 
+Unload Standard 
+Unloads the loaded measurement software option. 
+ Command/Query Argument Response Stat 
+STDUNLOAD2 std ––––– – 
+    std Measurement Software (Communication standard) 
+WCDMA MX882100C W-CDMA Measurement Software,  
+or MX882170C W-CDMA Ciphering Software 
+GSM MX882101C GSM Measurement Software 
+CDMA2K MX882102C CDMA2000 Measurement Software, 
+MX882106C 1xEV-DO Measurement Software, 
+MX882132C CDMA2000 Measurement Software Lite,  
+or MX882136C 1xEV-DO Measurement software Lite 
+TDSCDMA MX882107C TD-SCDMA Measurement Software 
+LTE MX882112C LTE FDD Measurement Software,  
+MX882113C LTE TDD Measurement Software,  
+MX882142C LTE FDD Measurement Software Lite,  
+or MX882143C LTE TDD Measurement Software Lite 
+HSPA MX882115C W-CDMA HSPA Evolution IP Data Transfer 
+SEQ MX882120C Sequence Measurement Software 
+CATM1 MX882116C LTE Category M1 Measurement Software 
+NBIOT MX882117C NB-IoT Measurement Software 
+NTNNBIOT MX882118C NTN NB-IoT Measurement Software 
+ Remarks 
+----- 
+  
+  
+
+
+===== PDF_PAGE 138 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-12 
+5.2.2 Parameter Direct Entry 
+The parameters often used are entered directly. 
+Touch an item in Parameter Direct Entry to display the ten keys. Enter a value directly. 
+  
+Figure 5.2.2-1  Parameter Direct Entry 
+ 
+ 
+Figure 5.2.2-2  Use Parameter Direct Entry  
+ 
+ 
+  
+
+
+===== PDF_PAGE 139 =====
+ 
+5.2 Status Area 
+Main 5-13 
+5 
+ 
+Main Display Configuration and Functions 
+5.2.3 Help 
+In the Help area, you can view the description of the selected parameter button or numeric 
+measurement item. 
+The Help area can be expanded by touching . 
+The explanation can be scrolled by rotary control. 
+When the Help area is expanded, the sentence can be selected by dragging and can be copied 
+by holding down the selected section. 
+ 
+Normal view 
+You can view the name, remote command 
+and description of the selected item. 
+Expanded view 
+You can view all the information of the 
+selected item. 
+ 
+ 
+ 
+ 
+Figure 5.2.3-1  Help display  
+ 
+ 
+ 
+  
+
+
+===== PDF_PAGE 140 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-14 
+5.2.4 General information 
+You can view the current date and time, RF output status, LTE status and error status. 
+ 
+Figure 5.2.4-1  General Information Display  
+ 
+■ General information 
+Table 5.2.4-1  General I nformation 
+Indication example Description 
+MT8821C Model name 
+2015/03/20 10:32 Time or Title 
+RF Output:  Displays the output status of the RF connector. (The LED on 
+the front panel indicates the output port.)  
+On: Output on* 
+CW: Modulation Off 
+*: For LTE, the status is On when at least one of PCC, 
+SCC-1, -2, and -3 is On. 
+DL 2CCs 2x2 Displays the LTE status of DL CA only when the selected 
+standard is LTE. 
+Refer to Table 5.2.4-2 "LTE Status (DL CA)”. 
+UL 2CCs Cont. Displays the LTE status of UL CA only when the selected 
+standard is LTE. 
+Refer to Table 5.2.4-3 "LTE Status (UL CA)”. 
+ Two error statuses in the highest priority are displayed. 
+Refer to Table 5.2.4-4 “Error Status”. 
+ 
+  
+
+
+===== PDF_PAGE 141 =====
+ 
+5.2 Status Area 
+Main 5-15 
+5 
+ 
+Main Display Configuration and Functions 
+■ LTE Status 
+Table 5.2.4-2  LTE Status (DL CA) 
+Left side 
+indication 
+Channel 
+Coding 
+Number of 
+DL SCC 
+Right side 
+indication 
+Antenna 
+Configuration 
+Antenna 
+Combination 
+off ≠ DL CA 
+or DL/UL CA 
+- off Single Antenna Common 
+DL 2CCs = DL CA 
+or DL/UL CA 
+1 2x2 Receiver Diversity 
+Transmit Diversity 
+2x2 MIMO 
+Common 
+DL 3CCs = DL CA 
+or DL/UL CA 
+2 4x2 4x2 MIMO (TM3) 
+4x2 MIMO (TM4) 
+Common 
+DL 4CCs = DL CA 
+or DL/UL CA 
+3 4x4 4x4 MIMO (TM3) 
+4x4 MIMO (TM4) 
+4x4 MIMO (TM9) 
+Common 
+DL 5CCs = DL CA 
+or DL/UL CA 
+4 2x2/4x4 - Individual  
+DL 6CCs = DL CA 
+or DL/UL CA 
+5    
+ 
+Table 5.2.4-3  LTE Status (UL CA) 
+Left side indication Channel Coding Right side indication Contiguous CC* 
+off ≠ DL/UL CA off = Off 
+UL 2CCs = DL/UL CA Cont. = On 
+*: The two CC bandwidths that configure CA are contiguous. 
+  
+
+===== PDF_PAGE 142 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-16 
+■ Error Status 
+MT8821C’s errors are categorized into two error-status types: Alert and Warning. In case of 
+an Error-type Alert, you will be prompted to turn off the power.  
+• According to the prompt, turn off the power within one minute. 
+• Otherwise, the power is turned off automatically and the auto power off operation is 
+logged. 
+Table 5.2.4-4  Error Status 
+Priority Type Error Status Description 
+High Alert  
+An AC/DC power supply abnormality has 
+occurred. 
+ Alert  The fan is not running. 
+ Alert  
+MT8821C’s internal temperature is too 
+high. 
+ Warning  
+Synchronization with the reference signal 
+failed. 
+ Warning  
+After performing Band Calibration, the 
+internal temperature change of MT8821C 
+exceeds the specified temperature range. 
+Low Warning  
+The output level is outside the accuracy 
+guaranteed range. 
+Note: 
+ and  will not appear when MT8821C is operated 
+in remote control mode. 
+■ Primary Mode/Secondary Mode 
+When the Primary–Secondary operating mode is set to other than Off, the mode is displayed 
+in the Error Status area as the following table. 
+Table 5.2.4-5  Mode Display 
+Priority Type Error Status Description 
+Low 
+Mode 
+  Being operated in Primary mode. 
+Mode 
+  Being operated in Secondary1 mode. 
+Mode 
+  Being operated in Secondary2 mode. 
+Mode 
+  Being operated in Secondary3 mode. 
+Mode  Being operated in NSA mode. 
+ 
+Note: 
+When there are two or more alerts or warnings, the error status (see Table 5.2.4-4) is 
+displayed in priority. 
+  
+
+
+===== PDF_PAGE 143 =====
+ 
+5.2 Status Area 
+Main 5-17 
+5 
+ 
+Main Display Configuration and Functions 
+■ Config Warning 
+When the current parameter configuration is not supported by the measurement software or 
+a necessary option is absent, the warning is displayed in the Error Status area as the 
+following table. 
+Table 5.2.4-6  Mode Display  
+Priority Type Error Status Description 
+Low Warning  A configuration warning has occurred. 
+ 
+Note: 
+When there are two or more alerts or warnings, the error status (see Table 5.2.4-4) is 
+displayed in priority. 
+ 
+Additionally, if a configuration warning occurs, the following balloon is displayed. Touch 
+Config Warning in the Error Status area to display the details. 
+ 
+ 
+Figure 5.2.4-2  Config Warning Balloon  
+ 
+Refer to Section 2.11 “Config Warning” of “LTE”. 
+  
+
+
+===== PDF_PAGE 144 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-18 
+5.2.5 UE Power 
+You can view the monitored value of the UE’s Tx power measurement. More accurate 
+measurement result is available in the Result area. 
+Table 5.2.5-1  UE Power  
+Indication Description 
+UE Power UE Power, MS Power, AT Power: Indication vary depending 
+on the measurement software 
+ 
+ 
+  
+Figure 5.2.5-1  UE Power Display  
+ 
+  
+
+===== PDF_PAGE 145 =====
+ 
+5.2 Status Area 
+Main 5-19 
+5 
+ 
+Main Display Configuration and Functions 
+5.2.6 Measurement status 
+You can view the measurement status (Measuring...,Stop, End), TX/RX status bars, and 
+measurement error content. 
+Measurement Status Measurement Error 
+with Status Bar/without Status Bar 
+ 
+  
+ 
+ 
+ 
+ 
+  
+ 
+  
+Figure 5.2.6-1  Example of Measurement Status 
+ 
+Table 5.2.6-1  Example of Measurement Status 
+Displayed Character String Measurement Status 
+Refer to Table 5.2.6-2. A measurement error occurs. 
+Measuring... The measurement is in progress.  
+Stop The measurement stops. (Stop/Parameter change) 
+End  The measurement ends normally (no 
+measurement error). 
+(Non-display) The measurement has not been performed. 
+(Default) 
+ 
+Table 5.2.6-2  Example of Measurement Error 
+Displayed Character String Measurement Error 
+Level over The input level exceeds the specified range. 
+Measurement Fail The measurement failed. 
+Time out The synchronization has not been established 
+within the specified time. 
+Under Synchronous Establishment The synchronization is being established. 
+Sync loss The synchronization is lost. 
+ 
+For details on measurement status and measurement errors, refer to Section 4.1.1 in the 
+operation manual of each application part. 
+ 
+ 
+
+===== PDF_PAGE 146 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-20 
+5.2.7 Call processing status 
+You can view the call processing status that is the communication status between MT8821C 
+and UE. 
+   
+Figure 5.2.7-1  Call processing status  
+ 
+Table 5.2.7-1  Call processing status  
+Item Indication Description 
+Call Status Idle, Idle(Regist), Connected etc. Depending on the measurement 
+software. 
+UE Report RSSI, RSRP etc. Depending on the measurement 
+software. 
+Displayed only when UE report is On.  
+ 
+ 
+ 
+ 
+  
+
+
+===== PDF_PAGE 147 =====
+ 
+5.3 Parameter Area 
+Main 5-21 
+5 
+ 
+Main Display Configuration and Functions 
+5.3 Parameter Area 
+In the Parameter area, you can set the parameters for measurement software.  
+5.3.1 Tab area 
+When LTE is selected on the Standard Selection, the parameter tabs appear above the 
+parameter area. 
+ 
+Figure 5.3.1-1  Parameter Tabs (1) 
+ 
+ 
+Figure 5.3.1-2  Parameter Tabs (2) 
+ 
+A blue circular indicator in the tab means the component carrier has been configured.  
+A green circular indicator in the tab means the component carrier has been activated.  
+  
+
+
+===== PDF_PAGE 148 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-22 
+5.3.2 Parameters 
+The color of the characters varies depending on the parameter setting status. 
+The color of the character: Blue (Default) Setting change:  valid 
+ Yellow  changed 
+ Grey  invalid 
+ 
+ 
+Figure 5.3.2-1  Parameter Area 
+  
+Scroll bar 
+(Display only) 
+L2 
+L3 
+L1 
+Expand/collapse 
+toggle for L2 
+Holding down this 
+button can expand 
+or collapse all L2 
+parameters of all L1 
+parameters. 
+ 
+Search button 
+History/Bookmark 
+button 
+ 
+L2 
+All View button 
+Expand/collapse 
+toggle for L3 
+
+===== PDF_PAGE 149 =====
+ 
+5.3 Parameter Area 
+Main 5-23 
+5 
+ 
+Main Display Configuration and Functions 
+5.3.3 Search button 
+Touch the Search button  to display the Parameter Search dialog box. 
+Each time a letter is typed in the search box, the parameters including the already input 
+text are searched. On the right of the search box, the number of searched parameters is 
+displayed, and in the search result list, the searched parameters are displayed. 
+In the search result list, select and touch the parameter, and the selected parameter is 
+displayed in the parameter area. 
+ 
+ 
+Search box Number of searched parameters Search Result List 
+When this button is selected, 
+the changed parameter in 
+yellow is displayed in the 
+search result list. 
+When you select a 
+parameter in the search 
+result list, you can see it 
+in the viewing area of the 
+parameter area. 
+ 
+Figure 5.3.3-1  Parameter Search Dialog Box  
+ 
+  
+
+
+===== PDF_PAGE 150 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-24 
+5.3.4 All View button 
+Touch the All View button  to switch the view to All View Setting mode. 
+The parameter list is expanded to the right. The parameters can be displayed in order by  
+scrolling. Similarly, the Test Parameter tab can be expanded and scrolled.   
+ 
+Figure 5.3.4-1  All View Setting Mode  
+ 
+  
+When Expanded 
+
+
+===== PDF_PAGE 151 =====
+ 
+5.3 Parameter Area 
+Main 5-25 
+5 
+ 
+Main Display Configuration and Functions 
+Also, when multiple component carriers are used in LTE, touching the All View button 
+displays the parameter lists of all component carriers arranged side by side.  
+ 
+Figure 5.3.4-2  All View  Setting Mode (Multiple Component Carriers) 
+ 
+  
+When Expanded 
+ 
+
+
+===== PDF_PAGE 152 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-26 
+5.3.5 History/Bookmark button 
+Touch the History/Bookmark button  to toggle the view between History mode and 
+Bookmark mode. 
+To exit the History/Bookmark mode, touch the History/Bookmark button again or touch the 
+space between the History and Edit buttons. 
+Bookmark-Default: Displays the parameters bookmarked by default. 
+Bookmark-User: Displays the parameters bookmarked by user. 
+History: Displays parameter setting records in chronological order. 
+The bookmarked parameters and L1 selection status are held even if the following is 
+performed: 
+• Preset 
+• Power Off 
+• Parameter Recall 
+• Software Update 
+ 
+ 
+L1/L2 Indication 
+Parameter 
+ 
+Setting 
+ 
+Figure 5.3.5-1  History/Bookmark Mode  
+ 
+  
+
+
+===== PDF_PAGE 153 =====
+ 
+5.3 Parameter Area 
+Main 5-27 
+5 
+ 
+Main Display Configuration and Functions 
+■ Edit mode 
+To place MT8821C in Edit mode, touch the Edit button at the lower left or press and hold a 
+parameter in the Bookmark-User or History list. In the Edit mode, the following actions are 
+available: 
+• Changing order 
+• Deleting item(s) 
+• Adding item(s) from the History list to the Bookmark-User list 
+These operations can be performed by dragging the item(s).At the operation, the following 
+guides* are displayed. There is no guide for changing order. 
+*:  Guide 
+(2) Delete: Drag the item(s) you want to delete to the right, out of the 
+History list. 
+(3) Add to Bookmark: Drag the item(s) you want to add to the Bookmark-User list 
+from the History list onto Bookmark-User. 
+ 
+ (1) Order change (2) Delete (3) Add to Bookmark 
+(Available at History) 
+Operation Guide Operation Guide 
+ 
+Figure 5.3.5-2  Operation on History/Bookmark Mode  
+ 
+  
+
+===== PDF_PAGE 154 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-28 
+Table 5.3.5-1 shows actions that are available on each of the L1 tabs. 
+Table 5.3.5-1  History/Bookmark Tab Menu  
+Action Bookmark-Default Bookmark-User History 
+Order change    
+Delete    
+Register on 
+Bookmark-User    
+: Can be set 
+■ Bookmark-User registration from parameter area 
+Hold down the parameter button in the parameter area until “Add to ” is displayed. Touch 
+“Add to ” to add the parameter to the Bookmark-User. 
+ 
+Figure 5.3.5-3  Adding Parameter to Bookmark-User  
+ 
+  
+
+
+===== PDF_PAGE 155 =====
+ 
+5.3 Parameter Area 
+Main 5-29 
+5 
+ 
+Main Display Configuration and Functions 
+5.3.6 Test Parameter tab 
+On the Test Parameter tab, the following Test Parameter buttons are displayed. 
+“Select  ↓” is displayed when a parameter has selections on L4 and further. 
+Touching a parameter with “Select  ↓” displays the list box. 
+Refer to LTE Part for Details. 
+ 
+Indicates the 
+parameter has 
+options. 
+ 
+Figure 5.3.6-1  Test Parameter Tab  
+ 
+  
+
+===== PDF_PAGE 156 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-30 
+5.4 Band Definition 
+The Band Definition window is displayed by touching the Band Definition tab in the 
+parameter area. The Band Definition window allows you to set an arbitrary channel and 
+frequency for a band that is not defined in 3GPP . The band defined in the window can be 
+used in the same way as the bands defined in 3GPP by setting the parameters such as 
+Operation Band or DL Channel for measurement software. 
+ 
+Figure 5.4-1  Band Definition  
+ 
+Notes: 
+• Available only for LTE, Cat-M1, NB-IoT, and NTN NB-IoT. 
+• Only Frequency Separation can be edited for Band 70. 
+  
+

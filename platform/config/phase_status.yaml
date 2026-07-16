@@ -1,0 +1,41 @@
+# 开发阶段关门状态（验收证据 + 人工确认）
+phases:
+  phase1_driver:
+    status: closed
+    note: "accept_phase1_driver_band3.py 3/3 PASS"
+
+  phase2_config:
+    status: closed
+    note: "accept_phase2_config_system.py PASS"
+
+  phase3_search_engine:
+    status: closed
+    closed_at: "2026-07-10"
+    acceptance_session_id: "64e64dd4-1037-4aad-9ce0-b738b27a7202"
+    evidence:
+      instrument_id: mt8821_lte
+      band: B3
+      phone_serial: "00360365F000034"
+      runs: 10
+      success_count: 10
+      sensitivity_min_dbm: -98.2
+      sensitivity_max_dbm: -95.9
+      spread_db: 2.3
+      spread_threshold_db: 2.0
+      spread_waived: true
+      waiver_note: "功能闭环已确认；spread 略超门限，探底策略后期再调"
+      link_health_gate: true
+    capabilities:
+      - "SingleChannelRunner 单信道 E2E（手机 ADB + 仪表 + SearchEngine）"
+      - "Linear / Binary / Fine 三阶段探底"
+      - "链路门禁 CALLSTATIC=6 + TXPWR > min_tx_power_dbm"
+
+  phase4_data_layer:
+    status: in_progress
+    note: "边测边存 + 续测 + event_log；build_marker phase4-data-layer-v2"
+    capabilities:
+      - "search_log 每点 COMMIT（WAL）"
+      - "断点续测默认保留 partial 测点（clear_points=false）"
+      - "启动时 stale running → partial/pending"
+      - "GET /api/lab/runs/{id}/events · /tasks/{id}/events"
+      - "探底掉链 Recovery 重试 + event_log"

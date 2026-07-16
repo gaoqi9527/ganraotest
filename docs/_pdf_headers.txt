@@ -1,0 +1,566 @@
+
+##### main_ch5 120-200 #####
+122: Chapter 4  Main Software Install | Main 4-6
+124: Chapter 4  Main Software Install | Main 4-8 | 7. When all the software is installed successfully, touch the Reboot button to reboot the
+126: Chapter 4  Main Software Install | Main 4-10.
+128: Chapter 5  Main Display Configuration and Functions | Main 5-2
+129: 5.1 Display Area | Main 5-3 | 5
+130: Chapter 5  Main Display Configuration and Functions | Main 5-4 | Table 5.1-1  Display Area
+131: 5.1 Display Area | Main 5-5 | 5
+132: Chapter 5  Main Display Configuration and Functions | Main 5-6 | 5.2 Status Area
+133: 5.2 Status Area | Main 5-7 | 5
+134: Chapter 5  Main Display Configuration and Functions | Main 5-8
+135: 5.2 Status Area | Main 5-9 | 5
+136: Chapter 5  Main Display Configuration and Functions | Main 5-10 | Load Standard
+137: 5.2 Status Area | Main 5-11 | 5
+138: Chapter 5  Main Display Configuration and Functions | Main 5-12 | 5.2.2 Parameter Direct Entry
+139: 5.2 Status Area | Main 5-13 | 5
+140: Chapter 5  Main Display Configuration and Functions | Main 5-14 | 5.2.4 General information
+141: 5.2 Status Area | Main 5-15 | 5
+142: Chapter 5  Main Display Configuration and Functions | Main 5-16 | ■ Error Status
+143: 5.2 Status Area | Main 5-17 | 5
+144: Chapter 5  Main Display Configuration and Functions | Main 5-18 | 5.2.5 UE Power
+145: 5.2 Status Area | Main 5-19 | 5
+146: Chapter 5  Main Display Configuration and Functions | Main 5-20 | 5.2.7 Call processing status
+148: Chapter 5  Main Display Configuration and Functions | Main 5-22 | 5.3.2 Parameters
+150: Chapter 5  Main Display Configuration and Functions | Main 5-24 | 5.3.4 All View button
+152: Chapter 5  Main Display Configuration and Functions | Main 5-26 | 5.3.5 History/Bookmark button
+154: Chapter 5  Main Display Configuration and Functions | Main 5-28 | Table 5.3.5-1 shows actions that are available on each of the L1 tabs.
+156: Chapter 5  Main Display Configuration and Functions | Main 5-30 | 5.4 Band Definition
+158: Chapter 5  Main Display Configuration and Functions | Main 5-32 | Band Definition – Frequency
+160: Chapter 5  Main Display Configuration and Functions | Main 5-34 | Band Definition – Save List
+162: Chapter 5  Main Display Configuration and Functions | Main 5-36 | 7. Touch the Frequency Separation cell in Band 15 row to display the numeric keypad of
+164: Chapter 5  Main Display Configuration and Functions | Main 5-38 | Table 5.5.1-1  Display and Operation of Common External Loss
+166: Chapter 5  Main Display Configuration and Functions | Main 5-40 | 5.5.2 Setting Common External Loss List
+168: Chapter 5  Main Display Configuration and Functions | Main 5-42 | Downlink (AUX 1 to 4) Common External Loss Setting
+170: Chapter 5  Main Display Configuration and Functions | Main 5-44 | 5.5.4 Editing Common External Loss List
+172: Chapter 5  Main Display Configuration and Functions | Main 5-46 | 5.5.6 Recalling Common External Loss List
+174: Chapter 5  Main Display Configuration and Functions | Main 5-48 | Number of External Loss Common Table
+176: Chapter 5  Main Display Configuration and Functions | Main 5-50
+178: Chapter 5  Main Display Configuration and Functions | Main 5-52 | Regist Loss into List (Phone 2/3/4/5/6/7/8)
+180: Chapter 5  Main Display Configuration and Functions | Main 5-54 | Uplink (Main 1/2) Common External Loss Setting (Phone 2/3/4/5/6/7/8)
+182: Chapter 5  Main Display Configuration and Functions | Main 5-56 | Number of External Loss Common Table (Phone 2/3/4/5/6/7/8)
+184: Chapter 5  Main Display Configuration and Functions | Main 5-58 | ■ Result of Command Example 3
+186: Chapter 5  Main Display Configuration and Functions | Main 5-60 | 5.6 System Config Tab
+188: Chapter 5  Main Display Configuration and Functions | Main 5-62 | 5.6.2 Routing (Phone 1/2/3/4/5/6/7/8)
+190: Chapter 5  Main Display Configuration and Functions | Main 5-64 | ■Routing Setting
+192: Chapter 5  Main Display Configuration and Functions | Main 5-66 | UL Test Port
+194: Chapter 5  Main Display Configuration and Functions | Main 5-68 | UL Test Port (Phone 2)
+196: Chapter 5  Main Display Configuration and Functions | Main 5-70 | DL Test Port (Phone 3/5/7)
+198: Chapter 5  Main Display Configuration and Functions | Main 5-72 | 5.6.2.4 Phone 4/6/8
+200: Chapter 5  Main Display Configuration and Functions | Main 5-74 | 5.6.3 Common
+
+##### main_ch7 320-400 #####
+322: Chapter 7  Main Remote Control | Main 7-2 | 7.1 Remote Control
+323: 7.1 Remote Control | Main 7-3 | 7
+324: Chapter 7  Main Remote Control | Main 7-4 | 7.1.6 Switching between control modes
+325: 7.1 Remote Control | Main 7-5 | 7
+326: Chapter 7  Main Remote Control | Main 7-6 | 7.2 GPIB Interface
+328: Chapter 7  Main Remote Control | Main 7-8 | Identification Query
+330: Chapter 7  Main Remote Control | Main 7-10 | The communication with MT8821C is data communication via the TCP connection. For
+332: Chapter 7  Main Remote Control | Main 7-12 | 7.4 Command Syntax
+334: Chapter 7  Main Remote Control | Main 7-14 | 7.4.3 Setting parameters with unit specified
+336: Chapter 7  Main Remote Control | Main 7-16 | 7.5 Command Programming Guide
+337: 7.6 Status Report | Main 7-17 | 7
+338: Chapter 7  Main Remote Control | Main 7-18 | 7.6.1 Standard status model
+339: 7.6 Status Report | Main 7-19 | 7
+340: Chapter 7  Main Remote Control | Main 7-20 | Table 7.6.2-1  Description of each bit of standard event status register
+341: 7.6 Status Report | Main 7-21 | 7
+342: Chapter 7  Main Remote Control | Main 7-22 | 7.6.3 Standard event status enable register
+343: 7.6 Status Report | Main 7-23 | 7
+344: Chapter 7  Main Remote Control | Main 7-24 | Table 7.6.4-1  Description of each bit of status byte register
+345: 7.6 Status Report | Main 7-25 | 7
+346: Chapter 7  Main Remote Control | Main 7-26 | Service Request Enable Command
+347: 7.6 Status Report | Main 7-27 | 7
+348: Chapter 7  Main Remote Control | Main 7-28 | Table 7.6.6-2  Description of each bit of END event status register
+349: 7.6 Status Report | Main 7-29 | 7
+350: Chapter 7  Main Remote Control | Main 7-30 |  Clear
+351: 7.6 Status Report | Main 7-31 | 7
+352: Chapter 7  Main Remote Control | Main 7-32 |  Query
+353: 7.6 Status Report | Main 7-33 | 7
+354: Chapter 7  Main Remote Control | Main 7-34 | Table 7.6.8-2  Description of each bit of ERR event status register
+355: 7.6 Status Report | Main 7-35 | 7
+356: Chapter 7  Main Remote Control | Main 7-36 | • Send the *CLS command
+357: 7.6 Status Report | Main 7-37 | 7
+358: Chapter 7  Main Remote Control | Main 7-38 |  Clear
+360: Chapter 7  Main Remote Control | Main 7-40. | Wait to Continue
+363: 8 | Main Remote Commands
+365: 8 | Main Remote Commands
+367: 8 | Main Remote Commands
+369: 8 | Main Remote Commands
+371: 8 | Main Remote Commands
+373: 8 | Main Remote Commands
+375: 8 | Main Remote Commands
+377: 8 | Main Remote Commands
+379: 8 | Main Remote Commands
+381: 8 | Main Remote Commands
+383: 8 | Main Remote Commands
+385: 8 | Main Remote Commands
+387: 8 | Main Remote Commands
+389: 8 | Main Remote Commands
+391: 8 | Main Remote Commands
+393: 8 | Main Remote Commands
+394: Chapter 8
+398: W-CDMA 4 | 4.7 Adjacent Channel Power Measurement .................................................. 4-41
+
+##### main_ch8 360-450 #####
+363: 8 | Main Remote Commands
+365: 8 | Main Remote Commands
+367: 8 | Main Remote Commands
+369: 8 | Main Remote Commands
+371: 8 | Main Remote Commands
+373: 8 | Main Remote Commands
+375: 8 | Main Remote Commands
+377: 8 | Main Remote Commands
+379: 8 | Main Remote Commands
+381: 8 | Main Remote Commands
+383: 8 | Main Remote Commands
+385: 8 | Main Remote Commands
+387: 8 | Main Remote Commands
+389: 8 | Main Remote Commands
+391: 8 | Main Remote Commands
+393: 8 | Main Remote Commands
+394: Chapter 8
+398: W-CDMA 4 | 4.7 Adjacent Channel Power Measurement .................................................. 4-41
+402: Chapter 1  W-CDMA Overview | W-CDMA 1-2 | 1.1 Product Overview
+404: Chapter 1  W-CDMA Overview | W-CDMA 1-4 | 1.3 Product Configuration
+406: Chapter 1  W-CDMA Overview | W-CDMA 1-6 | 1.4 Specifications
+408: Chapter 1  W-CDMA Overview | W-CDMA 1-8 | Table 1.4-2  Specifications for MX882100C-001 W-CDMA Voice Codec
+410: Chapter 1  W-CDMA Overview | W-CDMA 1-10 | Table 1.4-6  Specifications for MX882100C-019 HSPA Measurement Software
+412: Chapter 1  W-CDMA Overview | W-CDMA 1-12. | 1.5 Parameter Setting Condition
+414: Chapter 2  W-CDMA Parameters | W-CDMA 2-2
+416: Chapter 2  W-CDMA Parameters | W-CDMA 2-4 | 2.1.2 Frequency
+418: Chapter 2  W-CDMA Parameters | W-CDMA 2-6 | Table 2.1.2-3  UARFCN Definition (Additional Channels)
+420: Chapter 2  W-CDMA Parameters | W-CDMA 2-8 | Table 2.1.2-4  UTRA Absolute Radio Frequency Channel Number
+422: Chapter 2  W-CDMA Parameters | W-CDMA 2-10 | Downlink Channel
+424: Chapter 2  W-CDMA Parameters | W-CDMA 2-12 | Band Indicator
+426: Chapter 2  W-CDMA Parameters | W-CDMA 2-14 | SIB5 Type
+428: Chapter 2  W-CDMA Parameters | W-CDMA 2-16 | Output Level (Total)
+430: Chapter 2  W-CDMA Parameters | W-CDMA 2-18 | Sequential Output On/Off
+432: Chapter 2  W-CDMA Parameters | W-CDMA 2-20 | External Loss (Main DL)
+434: Chapter 2  W-CDMA Parameters | W-CDMA 2-22 | External Loss (Main UL)
+436: Chapter 2  W-CDMA Parameters | W-CDMA 2-24 | External Loss (AUX)
+438: Chapter 2  W-CDMA Parameters | W-CDMA 2-26 | 2.1.4 Signal
+440: Chapter 2  W-CDMA Parameters | W-CDMA 2-28 | HSDPA Set of Parameters
+442: Chapter 2  W-CDMA Parameters | W-CDMA 2-30 | HSUPA Set of Parameters
+444: Chapter 2  W-CDMA Parameters | W-CDMA 2-32 | HSDPA Set of Parameters with HSUPA
+446: Chapter 2  W-CDMA Parameters | W-CDMA 2-34 | DC-HSDPA Set of Parameters
+448: Chapter 2  W-CDMA Parameters | W-CDMA 2-36 | MC-HSDPA Set of Parameters
+450: Chapter 2  W-CDMA Parameters | W-CDMA 2-38 | Status
+
+##### lte_ch3 2660-2740 #####
+2662: Chapter 2  LTE Parameters | LTE 2-420 | Table 2.9.4-1  Remote Commands for Setting Pass/Fail Evaluation Limits (Cont’d)
+2664: Chapter 2  LTE Parameters | LTE 2-422 | Table 2.9.4-2  Setting Values for additionalSpectrumEmission and Specifications for
+2666: Chapter 2  LTE Parameters | LTE 2-424 | Table 2.9.4-3  Setting Values for additionalSpectrumEmission and Specifications for
+2668: Chapter 2  LTE Parameters | LTE 2-426 | Other
+2670: Chapter 2  LTE Parameters | LTE 2-428 | PING
+2672: Chapter 2  LTE Parameters | LTE 2-430 | Buffer Size [1xC] [21C only]
+2674: Chapter 2  LTE Parameters | LTE 2-432 | IP Protocol [1xC] [21C only]
+2676: Chapter 2  LTE Parameters | LTE 2-434 | Bandwidth Unit [1xC] [21C only]
+2678: Chapter 2  LTE Parameters | LTE 2-436 | Frame Length [1xC] [21C only]
+2680: Chapter 2  LTE Parameters | LTE 2-438 | Config Warning List
+2682: Chapter 2  LTE Parameters | LTE 2-440 | Table 2.11.1-1  Config Warning List (Cont’d)
+2684: Chapter 2  LTE Parameters | LTE 2-442. | Config Warning Query Command
+2686: Chapter 3  LTE Call Processing | LTE 3-2 | 3.1 UE Report
+2688: Chapter 3  LTE Call Processing | LTE 3-4 | 16. ARFCN
+2690: Chapter 3  LTE Call Processing | LTE 3-6 | UE Category [1xC]
+2692: Chapter 3  LTE Call Processing | LTE 3-8 | RSRQ [1xC]
+2694: Chapter 3  LTE Call Processing | LTE 3-10 | Table 3.1.3-1  RSSI measurement report mapping (Extract from 3GPP TS36.133)
+2696: Chapter 3  LTE Call Processing | LTE 3-12 | W-CDMA [1xC]
+2698: Chapter 3  LTE Call Processing | LTE 3-14 | 1xEV-DO [1xC]
+2700: Chapter 3  LTE Call Processing | LTE 3-16 | Table 3.1.4-2  SS-RSRP measurement report mapping (Extract 3GPP TS38.133)
+2702: Chapter 3  LTE Call Processing | LTE 3-18 | RSAP [1xC] [21C only]
+2704: Chapter 3  LTE Call Processing | LTE 3-20 | 3.2 Sequence Monitor [21C only]
+2706: Chapter 3  LTE Call Processing | LTE 3-22 | Signaling Trace
+2708: Chapter 3  LTE Call Processing | LTE 3-24 | Table 3.3-2  Message (Cont’d)
+2710: Chapter 3  LTE Call Processing | LTE 3-26 | Table 3.3-3  Description  (Cont’d)
+2712: Chapter 3  LTE Call Processing | LTE 3-28 | Table 3.3-3  Description  (Cont’d)
+2714: Chapter 3  LTE Call Processing | LTE 3-30 | Trace Type [1xC] [20C only]
+2716: Chapter 3  LTE Call Processing | LTE 3-32
+2718: Chapter 3  LTE Call Processing | LTE 3-34 | Table 3.4.1-2  Band Combination for Examples in Table 3.4.1-1
+2720: Chapter 3  LTE Call Processing | LTE 3-36 | 3.6 Call Processing
+2721: 3.6 Call Processing | LTE 3-37 | 3
+2722: Chapter 3  LTE Call Processing | LTE 3-38 | CS Fallback / Redirection [1xC]
+2723: 3.6 Call Processing | LTE 3-39 | 3
+2724: Chapter 3  LTE Call Processing | LTE 3-40 | Read SMS Message [1xC] [21C only]
+2725: 3.6 Call Processing | LTE 3-41 | 3
+2726: Chapter 3  LTE Call Processing | LTE 3-42. | IMS Status [1xC] [21C only]
+2728: Chapter 4  LTE Fundamental Measurements | LTE 4-2
+2729: 4.1 Starting Measurement | LTE 4-3 | 4
+2730: Chapter 4  LTE Fundamental Measurements | LTE 4-4 | Status and Error Messages
+2731: 4.1 Starting Measurement | LTE 4-5 | 4
+2732: Chapter 4  LTE Fundamental Measurements | LTE 4-6 | Measure Status
+2733: 4.1 Starting Measurement | LTE 4-7 | 4
+2734: Chapter 4  LTE Fundamental Measurements | LTE 4-8 | 4.2 Power Measurement
+2735: 4.2 Power Measurement | LTE 4-9 | 4
+2736: Chapter 4  LTE Fundamental Measurements | LTE 4-10 | Tx Power Monitoring
+2737: 4.2 Power Measurement | LTE 4-11 | 4
+2738: Chapter 4  LTE Fundamental Measurements | LTE 4-12 | TX Power Limit / Judgment
+2739: 4.2 Power Measurement | LTE 4-13 | 4
+2740: Chapter 4  LTE Fundamental Measurements | LTE 4-14 | Channel Power Limit / Judgment
+
+##### lte_ch4 2720-2850 #####
+2721: 3.6 Call Processing | LTE 3-37 | 3
+2722: Chapter 3  LTE Call Processing | LTE 3-38 | CS Fallback / Redirection [1xC]
+2723: 3.6 Call Processing | LTE 3-39 | 3
+2724: Chapter 3  LTE Call Processing | LTE 3-40 | Read SMS Message [1xC] [21C only]
+2725: 3.6 Call Processing | LTE 3-41 | 3
+2726: Chapter 3  LTE Call Processing | LTE 3-42. | IMS Status [1xC] [21C only]
+2728: Chapter 4  LTE Fundamental Measurements | LTE 4-2
+2729: 4.1 Starting Measurement | LTE 4-3 | 4
+2730: Chapter 4  LTE Fundamental Measurements | LTE 4-4 | Status and Error Messages
+2731: 4.1 Starting Measurement | LTE 4-5 | 4
+2732: Chapter 4  LTE Fundamental Measurements | LTE 4-6 | Measure Status
+2733: 4.1 Starting Measurement | LTE 4-7 | 4
+2734: Chapter 4  LTE Fundamental Measurements | LTE 4-8 | 4.2 Power Measurement
+2735: 4.2 Power Measurement | LTE 4-9 | 4
+2736: Chapter 4  LTE Fundamental Measurements | LTE 4-10 | Tx Power Monitoring
+2737: 4.2 Power Measurement | LTE 4-11 | 4
+2738: Chapter 4  LTE Fundamental Measurements | LTE 4-12 | TX Power Limit / Judgment
+2739: 4.2 Power Measurement | LTE 4-13 | 4
+2740: Chapter 4  LTE Fundamental Measurements | LTE 4-14 | Channel Power Limit / Judgment
+2742: Chapter 4  LTE Fundamental Measurements | LTE 4-16 | 4.3.1.2 UL CA [20C]
+2744: Chapter 4  LTE Fundamental Measurements | LTE 4-18 | Occupied Bandwidth
+2746: Chapter 4  LTE Fundamental Measurements | LTE 4-20 | 4.4 Spectrum Emission Mask
+2748: Chapter 4  LTE Fundamental Measurements | LTE 4-22 | Table 4.4.1.1-1  Frequency Range Corresponding to Frequency Range 1 through Frequency Range 4
+2750: Chapter 4  LTE Fundamental Measurements | LTE 4-24 | Table 4.4.1.3-1  Conditions Where Spectrum Emission Mask Measurement Results Are
+2752: Chapter 4  LTE Fundamental Measurements | LTE 4-26 | Table 4.4.1.3-3  Values Selected for additionalSpectrumEmission and Bandwidth
+2754: Chapter 4  LTE Fundamental Measurements | LTE 4-28 | Mask Margin
+2756: Chapter 4  LTE Fundamental Measurements | LTE 4-30 | Refer to Table 4.4.2-8 “Frequency Range 3 Where Results Are Obtainable (CA_NS_04) (Contiguous UL CA)”.
+2758: Chapter 4  LTE Fundamental Measurements | LTE 4-32 | Refer to Table 4.4.2-6 “Frequency Range 1 Where the Results Are Obtainable (other than CA_NS_04)
+2760: Chapter 4  LTE Fundamental Measurements | LTE 4-34 | Table 4.4.2-3  Result Obtainable Frequency Range  3 (non CA/DL CA/non Contiguous UL CA)
+2762: Chapter 4  LTE Fundamental Measurements | LTE 4-36 | Table 4.4.2-8  Frequency Range 3  Where Results Are Obtainable
+2764: Chapter 4  LTE Fundamental Measurements | LTE 4-38 | 4.5 Measuring Adjacent Channel Leakage Ratio (ACLR)
+2766: Chapter 4  LTE Fundamental Measurements | LTE 4-40 | 4.5.1.2 UL CA [20C]
+2768: Chapter 4  LTE Fundamental Measurements | LTE 4-42 | Adjacent Channel Power
+2770: Chapter 4  LTE Fundamental Measurements | LTE 4-44 | Adjacent Channel Power Judgment
+2772: Chapter 4  LTE Fundamental Measurements | LTE 4-46
+2774: Chapter 4  LTE Fundamental Measurements | LTE 4-48 | 4.6.1.2 UL CA [20C]
+2776: Chapter 4  LTE Fundamental Measurements | LTE 4-50 | Table 4.6.1.3-1  Conditions Where Modulation Analysis Results Are Displayed (PCC)
+2778: Chapter 4  LTE Fundamental Measurements | LTE 4-52 | Table 4.6.1.3-3  Measurement Conditions of In-Band Emissions (at Each CC Center)
+2780: Chapter 4  LTE Fundamental Measurements | LTE 4-54 | Carrier Frequency Error
+2782: Chapter 4  LTE Fundamental Measurements | LTE 4-56 | EVM
+2784: Chapter 4  LTE Fundamental Measurements | LTE 4-58 | Reference Signal EVM
+2786: Chapter 4  LTE Fundamental Measurements | LTE 4-60 | Peak Vector Error
+2788: Chapter 4  LTE Fundamental Measurements | LTE 4-62 | Magnitude Error
+2790: Chapter 4  LTE Fundamental Measurements | LTE 4-64 | Carrier Leakage
+2792: Chapter 4  LTE Fundamental Measurements | LTE 4-66 | IQ Imbalance
+2794: Chapter 4  LTE Fundamental Measurements | LTE 4-68 | IQ Image
+2796: Chapter 4  LTE Fundamental Measurements | LTE 4-70 | Worst General RB
+2798: Chapter 4  LTE Fundamental Measurements | LTE 4-72 | In-Band Emissions Margin
+2800: Chapter 4  LTE Fundamental Measurements | LTE 4-74 | Spectrum Flatness
+2802: Chapter 4  LTE Fundamental Measurements | LTE 4-76 | Table 4.6.5-1  Measurement Frequency Range of Spectrum Flatness  (from 3GPP TS36.521-1 6.5.2.4)
+2804: Chapter 4  LTE Fundamental Measurements | LTE 4-78 | level21 Measurement result for Spectrum Flatness (RP21) corresponding to
+2806: Chapter 4  LTE Fundamental Measurements | LTE 4-80 | 4.7 Throughput
+2807: 4.7 Throughput | LTE 4-81 | 4
+2808: Chapter 4  LTE Fundamental Measurements | LTE 4-82 | 4.7.1.2 DL CA
+2809: 4.7 Throughput | LTE 4-83 | 4
+2810: Chapter 4  LTE Fundamental Measurements | LTE 4-84
+2811: 4.7 Throughput | LTE 4-85 | 4
+2812: Chapter 4  LTE Fundamental Measurements | LTE 4-86 | All DL Throughput [1xC]
+2813: 4.7 Throughput | LTE 4-87 | 4
+2814: Chapter 4  LTE Fundamental Measurements | LTE 4-88 | DL Block Error Rate [1xC]
+2815: 4.7 Throughput | LTE 4-89 | 4
+2816: Chapter 4  LTE Fundamental Measurements | LTE 4-90 | DL Error Counts - DTX [1xC]
+2817: 4.7 Throughput | LTE 4-91 | 4
+2818: Chapter 4  LTE Fundamental Measurements | LTE 4-92 | DL Throughput Judgment [1xC]
+2819: 4.7 Throughput | LTE 4-93 | 4
+2820: Chapter 4  LTE Fundamental Measurements | LTE 4-94 | UL Throughput
+2821: 4.7 Throughput | LTE 4-95 | 4
+2822: Chapter 4  LTE Fundamental Measurements | LTE 4-96 | Throughput Monitor
+2823: 4.7 Throughput | LTE 4-97 | 4
+2824: Chapter 4  LTE Fundamental Measurements | LTE 4-98 | 4.8 CQI
+2826: Chapter 4  LTE Fundamental Measurements | LTE 4-100 | CQI
+2828: Chapter 4  LTE Fundamental Measurements | LTE 4-102 | Received [1xC]
+2830: Chapter 4  LTE Fundamental Measurements | LTE 4-104
+2832: Chapter 4  LTE Fundamental Measurements | LTE 4-106 | The measurement target changes according to the set values of Measurement Item  and
+2834: Chapter 4  LTE Fundamental Measurements | LTE 4-108 | Power Template
+2836: Chapter 4  LTE Fundamental Measurements | LTE 4-110 | Off Power (After)
+2838: Chapter 4  LTE Fundamental Measurements | LTE 4-112 | 4.10 Power Control Tolerance
+2840: Chapter 4  LTE Fundamental Measurements | LTE 4-114 | Absolute Power
+2842: Chapter 4  LTE Fundamental Measurements | LTE 4-116 | (b) When Test Type is Relative Power - Sub-testA/Sub-testB to F/
+2844: Chapter 4  LTE Fundamental Measurements | LTE 4-118 | 4.10.1.3 UL CA [21C]
+2846: Chapter 4  LTE Fundamental Measurements | LTE 4-120 | Before RB Change [1xC]
+2848: Chapter 4  LTE Fundamental Measurements | LTE 4-122 | Exception 1 [1xC]
+2850: Chapter 4  LTE Fundamental Measurements | LTE 4-124 | Exception Counter [1xC]
+
+##### lte_ch6_start 2880-2950 #####
+2882: Chapter 4  LTE Fundamental Measurements | LTE 4-156 | Marker Level [1xC]
+2884: Chapter 4  LTE Fundamental Measurements | LTE 4-158 | Power Control Tolerance
+2886: Chapter 4  LTE Fundamental Measurements | LTE 4-160 | Marker Level [1xC]
+2888: Chapter 4  LTE Fundamental Measurements | LTE 4-162 | Throughput Monitor [21C only]
+2890: Chapter 4  LTE Fundamental Measurements | LTE 4-164.
+2892: Chapter 5  LTE IP Data Application | LTE 5-2 | 5.1 IP Data Application
+2894: Chapter 5  LTE IP Data Application | LTE 5-4. | Iperf
+2896: Chapter 6
+2897: 6 | LTE Remote Commands
+2898: Chapter 6
+2899: 6 | LTE Remote Commands
+2900: Chapter 6
+2901: 6 | LTE Remote Commands
+2902: Chapter 6
+2903: 6 | LTE Remote Commands
+2904: Chapter 6
+2905: 6 | LTE Remote Commands
+2906: Chapter 6
+2907: 6 | LTE Remote Commands
+2908: Chapter 6
+2909: 6 | LTE Remote Commands
+2910: Chapter 6
+2911: 6 | LTE Remote Commands
+2912: Chapter 6
+2913: 6 | LTE Remote Commands
+2914: Chapter 6
+2915: 6 | LTE Remote Commands
+2916: Chapter 6
+2917: 6 | LTE Remote Commands
+2918: Chapter 6
+2919: 6 | LTE Remote Commands
+2920: Chapter 6
+2921: 6 | LTE Remote Commands
+2922: Chapter 6
+2923: 6 | LTE Remote Commands
+2924: Chapter 6
+2925: 6 | LTE Remote Commands
+2926: Chapter 6
+2927: 6 | LTE Remote Commands
+2928: Chapter 6
+2929: 6 | LTE Remote Commands
+2930: Chapter 6
+2931: 6 | LTE Remote Commands
+2932: Chapter 6
+2933: 6 | LTE Remote Commands
+2934: Chapter 6
+2935: 6 | LTE Remote Commands
+2936: Chapter 6
+2937: 6 | LTE Remote Commands
+2938: Chapter 6
+2939: 6 | LTE Remote Commands
+2940: Chapter 6
+2941: 6 | LTE Remote Commands
+2942: Chapter 6
+2943: 6 | LTE Remote Commands
+2944: Chapter 6
+2945: 6 | LTE Remote Commands
+2946: Chapter 6
+2947: 6 | LTE Remote Commands
+2948: Chapter 6
+2949: 6 | LTE Remote Commands
+2950: Chapter 6
+
+##### lte_call 2980-3070 #####
+2981: 6 | LTE Remote Commands
+2982: Chapter 6
+2983: 6 | LTE Remote Commands
+2984: Chapter 6
+2985: 6 | LTE Remote Commands
+2986: Chapter 6
+2987: 6 | LTE Remote Commands
+2988: Chapter 6
+2989: 6 | LTE Remote Commands
+2990: Chapter 6
+2991: 6 | LTE Remote Commands
+2992: Chapter 6
+2993: 6 | LTE Remote Commands
+2994: Chapter 6
+2995: 6 | LTE Remote Commands
+2996: Chapter 6
+2997: 6 | LTE Remote Commands
+2998: Chapter 6
+2999: 6 | LTE Remote Commands
+3000: Chapter 6
+3001: 6 | LTE Remote Commands
+3002: Chapter 6
+3003: 6 | LTE Remote Commands
+3004: Chapter 6
+3005: 6 | LTE Remote Commands
+3006: Chapter 6
+3007: 6 | LTE Remote Commands
+3008: Chapter 6
+3009: 6 | LTE Remote Commands
+3010: Chapter 6
+3011: 6 | LTE Remote Commands
+3012: Chapter 6
+3013: 6 | LTE Remote Commands
+3014: Chapter 6
+3015: 6 | LTE Remote Commands
+3016: Chapter 6
+3017: 6 | LTE Remote Commands
+3018: Chapter 6
+3019: 6 | LTE Remote Commands
+3020: Chapter 6
+3021: 6 | LTE Remote Commands
+3022: Chapter 6
+3023: 6 | LTE Remote Commands
+3024: Chapter 6
+3025: 6 | LTE Remote Commands
+3026: Chapter 6
+3027: 6 | LTE Remote Commands
+3028: Chapter 6
+3029: 6 | LTE Remote Commands
+3030: Chapter 6
+3031: 6 | LTE Remote Commands
+3032: Chapter 6
+3033: 6 | LTE Remote Commands
+3034: Chapter 6
+3035: 6 | LTE Remote Commands
+3036: Chapter 6
+3037: 6 | LTE Remote Commands
+3038: Chapter 6
+3039: 6 | LTE Remote Commands
+3040: Chapter 6
+3041: 6 | LTE Remote Commands
+3042: Chapter 6
+3043: 6 | LTE Remote Commands
+3044: Chapter 6
+3045: 6 | LTE Remote Commands
+3046: Chapter 6
+3047: 6 | LTE Remote Commands
+3048: Chapter 6
+3049: 6 | LTE Remote Commands
+3050: Chapter 6
+3051: 6 | LTE Remote Commands
+3052: Chapter 6
+3053: 6 | LTE Remote Commands
+3054: Chapter 6
+3055: 6 | LTE Remote Commands
+3056: Chapter 6
+3057: 6 | LTE Remote Commands
+3058: Chapter 6
+3059: 6 | LTE Remote Commands
+3060: Chapter 6
+3061: 6 | LTE Remote Commands
+3062: Chapter 6
+3063: 6 | LTE Remote Commands
+3064: Chapter 6
+3065: 6 | LTE Remote Commands
+3066: Chapter 6
+3067: 6 | LTE Remote Commands
+3068: Chapter 6
+3069: 6 | LTE Remote Commands
+3070: Chapter 6
+
+##### lte_tput 3030-3120 #####
+3031: 6 | LTE Remote Commands
+3032: Chapter 6
+3033: 6 | LTE Remote Commands
+3034: Chapter 6
+3035: 6 | LTE Remote Commands
+3036: Chapter 6
+3037: 6 | LTE Remote Commands
+3038: Chapter 6
+3039: 6 | LTE Remote Commands
+3040: Chapter 6
+3041: 6 | LTE Remote Commands
+3042: Chapter 6
+3043: 6 | LTE Remote Commands
+3044: Chapter 6
+3045: 6 | LTE Remote Commands
+3046: Chapter 6
+3047: 6 | LTE Remote Commands
+3048: Chapter 6
+3049: 6 | LTE Remote Commands
+3050: Chapter 6
+3051: 6 | LTE Remote Commands
+3052: Chapter 6
+3053: 6 | LTE Remote Commands
+3054: Chapter 6
+3055: 6 | LTE Remote Commands
+3056: Chapter 6
+3057: 6 | LTE Remote Commands
+3058: Chapter 6
+3059: 6 | LTE Remote Commands
+3060: Chapter 6
+3061: 6 | LTE Remote Commands
+3062: Chapter 6
+3063: 6 | LTE Remote Commands
+3064: Chapter 6
+3065: 6 | LTE Remote Commands
+3066: Chapter 6
+3067: 6 | LTE Remote Commands
+3068: Chapter 6
+3069: 6 | LTE Remote Commands
+3070: Chapter 6
+3071: 6 | LTE Remote Commands
+3072: Chapter 6
+3076: HSPA 4. | Transmission Power Measurement Commands ...................................... 5-13
+3078: Chapter 1  HSPA Overview | HSPA 1-2 | 1.1 Product Overview
+3080: Chapter 1  HSPA Overview | HSPA 1-4 | 1.3 Product Configuration
+3082: Chapter 1  HSPA Overview | HSPA 1-6 | Table 1.4-2  Specifications for MX8821 15C-001 DC-HSDPA IP Data Transfer
+3084: Chapter 1  HSPA Overview | HSPA 1-8.
+3086: Chapter 2  HSPA Parameters | HSPA 2-2 | 2.1 Common Parameters
+3088: Chapter 2  HSPA Parameters | HSPA 2-4 | Table 2.1.2-1  UARFCN definition (general)
+3090: Chapter 2  HSPA Parameters | HSPA 2-6 | DL Frequency
+3092: Chapter 2  HSPA Parameters | HSPA 2-8 | Current Band Indicator
+3094: Chapter 2  HSPA Parameters | HSPA 2-10 | Table 2.1.3-2  UTRA Absolute Radio Frequency Channel Number
+3096: Chapter 2  HSPA Parameters | HSPA 2-12 | Output Level (Total)
+3098: Chapter 2  HSPA Parameters | HSPA 2-14 | External Loss - Main UL
+3100: Chapter 2  HSPA Parameters | HSPA 2-16 | UL RAB Type
+3102: Chapter 2  HSPA Parameters | HSPA 2-18 | Modulation
+3104: Chapter 2  HSPA Parameters | HSPA 2-20 | HS-DSCH Codes
+3106: Chapter 2  HSPA Parameters | HSPA 2-22 | 2.2 Call Processing Parameters
+3107: 2.2 Call Processing Parameters | HSPA 2-23 | 2
+3108: Chapter 2  HSPA Parameters | HSPA 2-24 | Paging IMSI
+3109: 2.2 Call Processing Parameters | HSPA 2-25 | 2
+3110: Chapter 2  HSPA Parameters | HSPA 2-26 | AMF
+3111: 2.2 Call Processing Parameters | HSPA 2-27 | 2
+3112: Chapter 2  HSPA Parameters | HSPA 2-28 | Downlink SCH (Connected)
+3113: 2.2 Call Processing Parameters | HSPA 2-29 | 2
+3114: Chapter 2  HSPA Parameters | HSPA 2-30 | Packet Parameter 2.2.6
+3115: 2.2 Call Processing Parameters | HSPA 2-31 | 2
+3116: Chapter 2  HSPA Parameters | HSPA 2-32 | IPv6 Server Address
+3117: 2.3 RX Measurement Parameters | HSPA 2-33 | 2
+3118: Chapter 2  HSPA Parameters | HSPA 2-34 | 2.4 Fundamental Measurement Parameters
+3119: 2.4 Fundamental Measurement Parameters | HSPA 2-35 | 2
+3120: Chapter 2  HSPA Parameters | HSPA 2-36.
+
+##### maint 5040-5130 #####
+5041: 12.5 MX882120C-003 CDMA2000 Measurement Software | Maintenance 12-49
+5042: Chapter 12  SEQ Performance Test | Maintenance 12-50 | • Trigger Source: Freerun
+5043: 12.5 MX882120C-003 CDMA2000 Measurement Software | Maintenance 12-51
+5044: Chapter 12  SEQ Performance Test | Maintenance 12-52 | 12.6 MX882120C-004 LTE Measurement Software
+5045: 12.6 MX882120C-004 LTE Measurement Software | Maintenance 12-53
+5046: Chapter 12  SEQ Performance Test | Maintenance 12-54 | (3) Test procedure
+5047: 12.6 MX882120C-004 LTE Measurement Software | Maintenance 12-55
+5048: Chapter 12  SEQ Performance Test | Maintenance 12-56 | Adjacent channel leakage power measurement
+5049: 12.6 MX882120C-004 LTE Measurement Software | Maintenance 12-57
+5050: Chapter 12  SEQ Performance Test | Maintenance 12-58 | Evaluation signal
+5051: 12.6 MX882120C-004 LTE Measurement Software | Maintenance 12-59
+5052: Chapter 12  SEQ Performance Test | Maintenance 12-60 | ■ Adjacent channel leakage power measurement
+5053: 12.7 MX882120C-005 TD-SCDMA Measurement Software | Maintenance 12-61
+5054: Chapter 12  SEQ Performance Test | Maintenance 12-62 | Frequency/modulation measurement
+5055: 12.7 MX882120C-005 TD-SCDMA Measurement Software | Maintenance 12-63
+5056: Chapter 12  SEQ Performance Test | Maintenance 12-64 | Adjacent channel leakage power measurement
+5057: 12.7 MX882120C-005 TD-SCDMA Measurement Software | Maintenance 12-65
+5058: Chapter 12  SEQ Performance Test | Maintenance 12-66 | Data form examples for performance tests
+5059: 12.7 MX882120C-005 TD-SCDMA Measurement Software | Maintenance 12-67
+5060: Chapter 12  SEQ Performance Test | Maintenance 12-68.
+5062: Chapter 13  Maintenance | Maintenance 13-2 | 13.1 Calibration
+5063: 13.1 Calibration | Maintenance 13-3 | 13
+5064: Chapter 13  Maintenance | Maintenance 13-4 | (3) Calibration method
+5066: Chapter 13  Maintenance | Maintenance 13-6 | 13.3 Storage and Transportation
+5068: Chapter 13  Maintenance | Maintenance 13-8 | 13.4 Final Disposal
+5070: Chapter 13  Maintenance | Maintenance 13-10 | 4. In the System Recovery Options dialog box, select US in Select a keyboard input
+5072: Chapter 13  Maintenance | Maintenance 13-12 | 9. When the computer has restarted, you will be prompted to create new entries for user
+5074: Chapter 13  Maintenance | Maintenance 13-14 | 13. When the window below appears, select Public network.
+5076: Chapter 13  Maintenance | Maintenance 13-16 | When the command prompt appears automatically
+5078: Chapter 13  Maintenance | Maintenance 13-18 | 2. Press and hold the Power switch on the front panel for 6 seconds. The MT8821C will be
+5080: Chapter 13  Maintenance | Maintenance 13-20 | 10. Enter the command “fbwfmgr” on the Command Prompt window.
+5082: Chapter 13  Maintenance | Maintenance 13-22 | 6. Check that the set values are correct (see below).
+5084: Chapter 13  Maintenance | Maintenance 13-24 | 12. Click OK.
+5086: Chapter 13  Maintenance | Maintenance 13-26 | 3. Click Change... in Computer Name tab.
+5088: Chapter 13  Maintenance | Maintenance 13-28 | Graphic Driver Check and Install
+5090: Chapter 13  Maintenance | Maintenance 13-30 | 4. Click Next >.
+5092: Chapter 13  Maintenance | Maintenance 13-32 | 8. Check No, I will restart this computer later. and click Finish.
+5094: Chapter 13  Maintenance | Maintenance 13-34 | 13.5.4.2 Preparing for Installation
+5096: Chapter 13  Maintenance | Maintenance 13-36 | 13.5.4.4 Confirming Update after Installation
+5098: Chapter 13  Maintenance | Maintenance 13-38 | 13.6 Software Recovery (Windows 10)
+5100: Chapter 13  Maintenance | Maintenance 13-40 | 6. In the Advanced options screen, click System Image Recovery.
+5102: Chapter 13  Maintenance | Maintenance 13-42 | 10. Check the following settings, and then click Next.
+5104: Chapter 13  Maintenance | Maintenance 13-44 | 15. Desktop page will be displayed again without user name and password after restart. OS
+5106: Chapter 13  Maintenance | Maintenance 13-46 | 13.7 Windows Security Measures
+5108: Chapter 13  Maintenance | Maintenance 13-48 | Confirmation and setting of allowed programs through Windows firewall:
+5110: Chapter 13  Maintenance | Maintenance 13-50 | 5. To check for newly available update programs (manual update), click Check for updates
+5112: Chapter 13  Maintenance | Maintenance 13-52 | 13.8 Troubleshooting
+5113: 13.8 Troubleshooting | Maintenance 13-53 | 13
+5114: Chapter 13  Maintenance | Maintenance 13-54. | Table 13.8-1  Troubleshooting  (Cont’d)

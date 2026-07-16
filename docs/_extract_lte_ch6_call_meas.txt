@@ -1,0 +1,222 @@
+
+===== PDF_PAGE 2996 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-102
+ 
+ Call Processing Commands 
+Commands for connecting a call, terminating a call or querying the call processing status. 
+Table 6.14-1  Call Processing Commands 
+Function Command Query Response Remarks 
+Start Call CALLSA ----- -----  
+End Call CALLSO ----- -----  
+Refresh Call Status CALLRFR ----- -----  
+Call Processing Status ----- CALLSTAT? seq_code seq_code:Sequence Code 
+Call Processing Static Status ----- CALLSTATIC? seq_code seq_code:Sequence Code 
+CS Fallback W-CDMA / GSM / CDMA2000 / 
+TD-SCDMA CSFB ----- -----  
+Swap Handover [21C only] SWAPHO ----- -----  
+VoLTE Start CALL [1xC] [21C only] IMS_CALLSA ----- -----  
+VoLTE End CALL [1xC] [21C only] IMS_CALLSO ----- -----  
+IMS Status [1xC] [21C only] ----- IMS_CALLSTAT? seq_code seq_code:Sequence Code 
+IMS Static Status [1xC] [21C only] ----- IMS_CALLSTATIC? seq_code seq_code:Sequence Code 
+Send SMS Message SENDSMS ----- -----  
+Send SMS Message (User Defined) [1xC] [21C 
+only] 
+SENDSMS_USER string ----- -----  
+Read SMS Message [1xC] [21C only] ----- SMS_MSG? string  
+SMS_MSG? FLAG receive receive = 
+0 (Not received) 
+1 (Received) 
+SMS Message Clear [1xC] [21C only] SMSCLR ----- -----  
+  
+
+===== PDF_PAGE 2997 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.15
+ 
+Measurement Commands
+ 
+LTE
+ 6-103
+  
+ Measurement Commands 
+Commands for starting measurement or querying measurement status, available on all measurement screens. 
+Table 6.15-1  Measurement Commands 
+Function Command Query Response Remarks 
+Single Meas. & Start Call SWPANDPG ----- -----  
+Measure Status ----- MSTAT? m_status m_status = 0, 2, 4, 5, 6, 7, 9, 12, 13 
+Tx Measure Status ----- TXMSTAT? m_status m_status = 0, 2, 4, 5, 9, 12 
+Rx Measure Status ----- RXMSTAT? m_status m_status = 0, 6, 7, 9, 13 
+Total Pass Fail ----- TOTALPASS? judge judge = PASS, FAIL, -, * 
+ 
+ Transmission Power Monitor Value Query Command 
+Command for querying monitor value for transmission power, available for all measurement screens. 
+Table 6.16-1  Transmission Power Monitor Value Query Command 
+Function Command Query Response Remarks 
+Tx Power Monitor ----- TXPWR? unit level  
+ 
+  
+
+===== PDF_PAGE 2998 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-104
+ 
+ Transmission Power Measurement Commands 
+Commands for querying the transmission power measurement results. These commands are available for all measurement screens. 
+When performing UL CA on the MT8821C, the PCC and SCC-1 measurement results can be queried by the remote command 
+argument cc. The total measurement results can be queried by omitting the argument cc. The operation that omits the argument cc 
+is the same as that for non CA/DL CA. The argument cc. can be specified only on the MT8821C. 
+Table 6.17-1  Transmission Power Measurement Commands 
+Function Command Query Response Remarks 
+TX Power 
+Current ----- POWER? CUR level level dBm 
+avg dBm 
+max dBm 
+min dBm 
+If the argument cc is omitted at non 
+Contiguous UL CA, the PCC result 
+is queried. 
+Average 
+POWER? AVG 
+avg POWER? 
+Max POWER? MAX max 
+Min POWER? MIN min 
+Avg, Max, Min POWER? TTL avg,max,min 
+TX Power Judgment 
+----- 
+POWERPASS? judge 
+judge = PASS, FAIL, -, * 
+If the argument cc is omitted, the 
+AND of PCC and SCC-1 is queried. 
+TP_PWR_LL? lower_limit Lower Limit 
+TP_PWR_UL? upper_limit Upper Limit 
+Channel Power 
+Current ----- CHPWR? CUR level 
+level dBm 
+avg dBm 
+max dBm 
+min dBm 
+Average 
+CHPWR? AVG avg 
+CHPWR? 
+Max CHPWR? MAX max 
+Min CHPWR? MIN min 
+Avg, Max, Min CHPWR? TTL avg,max,min 
+Channel Power Judgment 
+----- CHPWRPASS? judge judge = PASS, FAIL, -, * 
+TP_CHPWR_UL? upper_limit Upper Limit 
+ 
+  
+
+===== PDF_PAGE 2999 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.17
+ 
+Transmission Power Measurement Commands
+ 
+LTE
+ 6-105
+  
+Table 6.17-1  Transmission Power Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+PCC [21C only] 
+ TX Power 
+Current ----- POWER? CUR,PCC level 
+level dBm 
+avg dBm 
+max dBm 
+min dBm 
+Average 
+POWER? AVG,PCC avg POWER? PCC 
+Max POWER? MAX,PCC max 
+Min POWER? MIN,PCC min 
+Avg, Max, Min POWER? TTL,PCC avg,max,min 
+ TX Power Judgment 
+----- POWERPASS? PCC judge judge = PASS, FAIL, -, * 
+TP_PWR_LL? PCC lower_limit Lower Limit 
+TP_PWR_UL? PCC upper_limit Upper Limit 
+ Channel Power 
+Current ----- CHPWR? CUR,PCC level 
+level dBm 
+avg dBm 
+max dBm 
+min dBm 
+Average 
+CHPWR? AVG,PCC avg CHPWR? PCC 
+Max CHPWR? MAX,PCC max 
+Min CHPWR? MIN,PCC min 
+Avg, Max, Min CHPWR? TTL,PCC avg,max,min 
+ Channel Power Judgment 
+----- CHPWRPASS? PCC judge judge = PASS, FAIL, -, * 
+TP_CHPWR_UL? PCC upper_limit Upper Limit 
+ 
+  
+
+===== PDF_PAGE 3000 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-106
+ 
+Table 6.17-1  Transmission Power Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+SCC-1 [21C only] 
+ TX Power 
+Current ----- POWER? CUR,SCC1 level 
+level dBm 
+avg dBm 
+max dBm 
+min dBm 
+Average 
+POWER? AVG,SCC1 avg POWER? SCC1 
+Max POWER? MAX,SCC1 max 
+Min POWER? MIN,SCC1 min 
+Avg, Max, Min POWER? TTL,SCC1 avg,max,min 
+ TX Power Judgment 
+----- POWERPASS? SCC1 judge judge = PASS, FAIL, -, * 
+TP_PWR_LL? SCC1 lower_limit Lower Limit 
+TP_PWR_UL? SCC1 upper_limit Upper Limit 
+ Channel Power 
+Current ----- CHPWR? CUR,SCC1 level 
+level dBm 
+avg dBm 
+max dBm 
+min dBm 
+Average 
+CHPWR? AVG,SCC1 avg CHPWR? SCC1 
+Max CHPWR? MAX,SCC1 max 
+Min CHPWR? MIN,SCC1 min 
+Avg, Max, Min CHPWR? TTL,SCC1 avg,max,min 
+ Channel Power Judgment 
+----- CHPWRPASS? SCC1 judge judge = PASS, FAIL, -, * 
+TP_CHPWR_UL? SCC1 upper_limit Upper Limit 
+ 
+ 
+ 
+  

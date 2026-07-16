@@ -1,0 +1,130 @@
+ 
+Chapter 7  Main Remote Control 
+Main 7-2 
+7.1 Remote Control 
+Remote control refers to controlling the MT8821C with a PC connected. Most of the 
+functions of the MT8821C can be controlled from a PC, except some functions such as the 
+standby switch. 
+7.1.1 What remote control can do 
+The following operation can be performed by remote control. 
+(1) Computer-based operation implements automatic measurement and automatic 
+analysis of measurement data. 
+(2) A measurement system can be configured in combination with a computer and other 
+measuring instruments. 
+ 
+7.1.2 Operation in remote control mode 
+While the Remote lamp on the front panel is on, MT8821C is operating in the remote control 
+mode.  
+All the panel keys except for the power switch and 
+  are disabled. 
+ 
+Figure 7.1.2-1  Remote lamp on  
+ 
+Note: 
+The display for Phone 1 and Phone 2 can be switched by pressing the Phone selection 
+even if the MT8821C is operating in the remote control mode. 
+ 
+7.1.3 Operation in manual operation mode 
+While the Remote lamp on the front panel is Off, MT8821C is operating in the manual 
+operation (local control) mode. In the manual operation mode, MT8821C is operated by 
+pressing keys arranged on the front/rear panels. 
+ 
+  
+Figure 7.1.3-1  Remote lamp Off  
+ 
+  
+ 
+7.1 Remote Control 
+Main 7-3 
+7 
+ 
+Main Remote Control 
+7.1.4 Interface 
+MT8821C uses the IEEE488.2-compliant GPIB, 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP) for remote control. However, GPIB, 10/100/1000Base-T (Raw 
+socket) and 10/100/1000Base-T (HiSLIP) cannot be used at the same time.  
+When using the GPIB interface, variety of measurement systems may be configured by 
+using other GPIB devices in combination. The GPIB connectors are located on the rear panel 
+of the MT8821C. Furthermore, even when using 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP), multiple measurement systems can be set up by connecting 
+multiple devices and the computer via network hubs.  
+7.1.5 Difference between manual operation and remote control 
+Differences between manual operation (local control) and remote control are described 
+below. 
+(1) Single functions of the following panel keys cannot be used in the remote control mode: 
+• Power switch 
+• Rotary control 
+(2) While parameters to be set are selected using the rotary control to start changing the 
+parameters in the local control mode, commands are sent to directly change the 
+parameters in the remote control mode. 
+(3) To read set values and measurement results on the screen, a query command is sent 
+and read the responded value. 
+(4) Cursor movement, screen scroll, page expansion of menu, etc. are available only in the 
+local control mode. 
+(5) Setting and reading of GPIB address, IP address and gateway of 10/100/1000Base-T 
+port are available only in the local control mode. 
+(6) Setting of the interface (settings of status byte, IEEE488.2, etc.) is available only in the 
+remote control mode. 
+(7) Displayed unit on the screen may differ from the response unit for remote control. In 
+the remote control mode, a value is always returned in a predetermined remote control 
+unit. 
+ 
+ 
+ 
+Chapter 7  Main Remote Control 
+Main 7-4 
+7.1.6 Switching between control modes 
+(1) Switching from the remote control mode to the local control mode 
+To switch MT8821C from the remote control mode to the local control mode, press  
+on the front panel. Pressing  turns the Remote lamp Off, and switches MT8821C 
+into the local control mode. Send the GTL command for the Remote control.  
+Note: 
+Pressing  switches only the displayed Phone into the local control mode.  
+For Remote control,  
+When the remote control interface is GPIB:  
+Sending a GTL command to GPIB-1 changes Phone 1 into the local control mode, 
+and sending a GTL command to GPIB-2 changes Phone 2 into the local control 
+mode. 
+When the remote control interface is 10/100/1000Base-T (Raw socket):  
+Sending a GTL command from Remote 1 to Port No.56001 changes Phone 1 into 
+the local control mode, and sending a GTL command to Port No.56002 changes 
+Phone 2 into the local control mode.  
+Sending a GTL command from Remote 2 to Port No.56001 changes Phone 2 into 
+the local control mode. It cannot be sent to Port No. 56002. 
+When the remote control interface is 10/100/1000Base-T (HiSLIP): 
+Sending a GTL command from Remote 1 to the subaddress hislip0 changes  
+Phone 1 into the local control mode, and sending a GTL command from Remote 2 
+to the subaddress hislip1 changes Phone 2 into the local control mode.  
+Sending a GTL command from Remote 2 to the subaddress hislip0 changes  
+Phone 2 into the local control mode. It cannot be sent to the subaddress hislip1. 
+(2) Switching from the local control mode to the remote control mode 
+To switch MT8821C from the local control mode to the remote control mode, send a 
+remote control command via GPIB or 10/100/1000Base-T port. Sending a command 
+turns the Remote lamp On and switches MT8821C into the remote control mode. 
+Note: 
+When the remote control interface is GPIB:  
+Sending a remote control command to GPIB-1 turns the Remote lamp On while 
+Phone 1 is displayed. Sending a remote control command to GPIB-2 turns the 
+Remote lamp On while Phone 2 is displayed. 
+When the remote control interface is 10/100/1000Base-T (Raw socket):  
+Sending a remote control command from Remote 1 to Port No.56001 turns the 
+Remote lamp On while Phone 1 is displayed, and sending a remote control command 
+to Port No.56002 turns the Remote lamp On while Phone 2 is displayed. Sending a 
+remote control command from Remote 2 to Port No.56001 turns the Remote lamp 
+On while Phone 2 is displayed. It cannot be sent to Port No. 56002. 
+
+ 
+7.1 Remote Control 
+Main 7-5 
+7 
+ 
+Main Remote Control 
+When the remote control interface is 10/100/1000Base-T (HiSLIP):  
+Sending a remote control command from Remote 1 to the subaddress hislip0 turns 
+the Remote lamp On while Phone 1 is displayed, and sending a remote control 
+command to the subaddress hislip1 turns the Remote lamp On while Phone 2 is 
+displayed.  
+Sending a remote control command from Remote 2 to the subaddress hislip0 turns 
+the Remote lamp On while Phone 2 is displayed. It cannot be sent to the 
+subaddress hislip1. 
+  

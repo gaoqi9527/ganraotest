@@ -1,0 +1,135 @@
+# NT Desense 测试标准 — LTE T0/EVT（MT8821C）
+# 场景对应 de-sense测试标准 表；频段/带宽对应 de-sense功耗测试方案
+name: "【NT标准】LTE T0 (MT8821C)"
+description: "NT Desense Checklist：T0 LTE 频段 + 标准干扰场景"
+
+settings:
+  target_bler: 0.05
+  stabilisation_delay_s: 5.0
+  iterations: 1
+  attach_timeout_s: 30
+  attach_retry_count: 2
+  floor_margin_db: 0.5
+  auto_configure_instrument: true
+  power_sweep:
+    start_dbm: -85.0
+    stop_dbm: -105.0
+    step_db: 2.0
+    measurements_per_step: 100
+
+# 线损/功率（用例级）；带宽按 band_checklist_nt.yaml 每频段自动选取（B3=5MHz）
+instrument:
+  output_level_dbm: -85.0
+  ext_loss:
+    ul_db: 25.0
+    dl_db: 25.0
+
+technologies:
+  - name: LTE
+    bands:
+      - B3
+      # T0 全量频段（按需取消注释）:
+      # - B1
+      # - B2
+      # - B5
+      # - B8
+      # - B40
+      # - B41
+
+scenarios:
+  - name: reference
+    display_name: "基准-LCD灭屏"
+    reference: true
+    phone_state:
+      emc_module: screen_off
+      screen: off
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: lcd_on
+    display_name: "LCD亮屏"
+    phone_state:
+      emc_module: screen_on
+      screen: on
+      brightness: 100
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: front_camera
+    display_name: "前摄录像"
+    phone_state:
+      emc_module: front_camera
+      screen: on
+      brightness: 50
+      camera: preview
+      charging: false
+      usb_data: false
+
+  - name: rear_camera
+    display_name: "后摄录像"
+    phone_state:
+      emc_module: rear_camera
+      screen: on
+      brightness: 50
+      camera: preview
+      charging: false
+      usb_data: false
+
+  - name: wide_preview
+    display_name: "后摄UW广角预览"
+    phone_state:
+      emc_module: wide_preview
+      screen: on
+      brightness: 50
+      camera: preview
+      charging: false
+      usb_data: false
+
+  - name: tele_preview
+    display_name: "后摄Tele长焦预览"
+    phone_state:
+      emc_module: tele_preview
+      screen: on
+      brightness: 50
+      camera: preview
+      charging: false
+      usb_data: false
+
+  - name: cpu_stress
+    display_name: "游戏/CPU满负荷"
+    phone_state:
+      emc_module: cpu_stress
+      screen: on
+      brightness: 100
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: vibrator
+    display_name: "振动马达"
+    phone_state:
+      emc_module: vibrator
+      screen: off
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: glyph_torch
+    display_name: "灯带常亮"
+    phone_state:
+      emc_module: glyph_torch
+      screen: off
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: charging
+    display_name: "无线充电"
+    phone_state:
+      emc_module: charging
+      screen: off
+      camera: off
+      charging: true
+      usb_data: false

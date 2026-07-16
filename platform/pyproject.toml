@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "desense-platform"
+version = "0.1.0"
+description = "Nothing Desense 自动化测试 PC 中控台（Phase 4）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pyyaml>=6.0",
+    "flask>=3.0",
+]
+
+[project.optional-dependencies]
+instrument = ["pyvisa>=1.13", "pyvisa-py>=0.7"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+desense = "desense_platform.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

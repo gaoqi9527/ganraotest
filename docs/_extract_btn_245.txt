@@ -1,0 +1,39 @@
+ 
+5.8 Button Area 
+Main 5-119 
+5 
+ 
+Main Display Configuration and Functions 
+5.8.3 Start Call, End Call buttons 
+Touch the Start Call or End Call to perform the starting or ending the call between 
+MT8821C and UE. MT8821C can realize pseudo network function in the mobile 
+communication system. By physically connecting MT8821C to UE with RF cable and 
+connecting a call, establish the communication between the network and UE  to control UE.  
+Call processing status to connect/release a call is different depending on the specifications of 
+mobile communication systems. Refer to the descriptions for the measurement software.  
+This section describes the basic operations using a touch panel.  
+5.8.3.1 Connecting Call  
+Connecting a call means establishing communication status between MT8821C and UE 
+being tested. To connect a call, call from MT8821C (network) or from UE being tested to 
+MT8821C.  
+Note: 
+To connect a call, the call processing status must be in idle (wait).  
+ 
+(1) Calling from MT8821C  
+<Procedure> 
+1. Connect MT8821C to the phone with RF cable.  
+Refer to Section 2.3.3 “Connecting to UE”. 
+2. Set a parameter required for connecting a call. Then put MT8821C into idle status.  
+3. Put UE into idle status. The location or phone number of UE must be registered to 
+MT8821C.  
+4. Touch Start Call in Button Area. 
+ 
+(2) Calling from UE  
+<Procedure> 
+1. Connect MT8821C to the phone with RF cable.  
+Refer to Section 2.3.3 “Connecting to UE”. 
+2. Set a parameter required for connecting a call. Then put MT8821C into idle status. 
+3. Put UE into idle status. The location or phone number of UE must be registered to 
+MT8821C.  
+4. Call from UE using any phone number (emergency call, etc.).  
+  

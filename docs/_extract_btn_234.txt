@@ -1,0 +1,51 @@
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-108 
+5.8 Button Area 
+The button area consists of the buttons shown in Table 5.8-1. On receiving the remote 
+command, the mode changes to remote control, and the buttons in Table 5.8-2 will be 
+displayed. 
+Table 5.8-1  Operation Buttons  
+Button Description 
+ 
+Sets the parameter area to the default position. 
+Example: Sets PCC Common Tab for LTE. 
+Sets the Measurement tab to the default display status. 
+Example: Sets the Fundamental list screen on the Measurement tab for 
+LTE. (It is the same when Measurement Item or Screen has 
+been changed.) 
+ 
+Displays the Preset menu where you can perform the initialization.  The 
+contents of the menu vary depending on each measurement software. 
+Refer to Section 5.8.1 “Preset buttons”. 
+ 
+Executes measurement in single mode (one measurement). To average the 
+measurement results, the measurement is repeated the specified number 
+of times for averaging.  To stop an in -progress single-mode measurement, 
+touch this button. 
+During measurement, the icon keeps flashing and the indicator on the 
+button shows the measurement status. 
+Refer to Section 5.8.2 “Single, Continuous buttons”. 
+ 
+Repeatedly executes single -mode measurement (Continuous mode).  To 
+stop an in-progress continuous-mode measurement, touch this button. 
+The measurement results are overwritten every time the measurement is 
+repeated, without saving the previous measurement results. 
+During measurement, the icon keeps 
+flashing and the indicator on the 
+button shows the measurement status. 
+Refer to Section 5.8.2 “Single, Continuous buttons”. 
+ 
+Connects communication from MT8821C to the UE. 
+This icon keeps flashing until the communication is established. 
+Refer to Section 5.8.3 “Start Call, End Call buttons”. 
+ 
+Disconnects communication from MT8821C to the UE. 
+This icon keeps flashing until the communication is disconnected. 
+Refer to Section 5.8.3 “Start Call, End Call buttons”. 
+ 
+Displays th e e xpansion button menu. The con tents of the menu vary 
+depending on each measurement software. 
+Refer to Section 5.8.4 “Menu buttons”. 
+ 
+  

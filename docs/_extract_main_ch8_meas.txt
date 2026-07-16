@@ -1,0 +1,454 @@
+
+===== PDF_PAGE 361 =====
+ 
+Main 8-1 
+8 
+ 
+Main Remote Commands 
+ 
+  Main Remote Commands 
+ 
+This chapter describes the remote control commands for the common function and the IEEE 
+488.2 common commands. 
+The commands described in this chapter can be executed on any measurement software that 
+runs on MT8821C. 
+ 
+ IEEE488.2 Common Commands ............................................................... 8-2 
+ Extended Event Status Commands ........................................................... 8-3 
+ Initialization Commands ............................................................................. 8-4 
+ Measurement Software Selection Commands ........................................... 8-5 
+ Screen Selection Commands ..................................................................... 8-6 
+ Measurement Commands .......................................................................... 8-6 
+ Calibration Execution Commands .............................................................. 8-7 
+ System Setting Commands ........................................................................ 8-8 
+ System Information Query Commands .................................................... 8-13 
+ Band Definition Setting Commands ......................................................... 8-16 
+ Common External Loss Setting Commands ............................................ 8-17 
+ Parameter Save Commands .................................................................... 8-25 
+ Parameter Read Commands .................................................................... 8-26 
+ Special Commands .................................................................................. 8-27 
+ Sync.System Time Commands ................................................................ 8-29 
+ Spectrum Monitor Setting Commands ..................................................... 8-30 
+ Spectrum Monitor Measurement Result Querying Commands ................ 8-32 
+ Query Command When Testing with Multiple MT8821Cs ....................... 8-33 
+ 
+ 
+ 
+
+===== PDF_PAGE 362 =====
+ 
+ 
+Main
+ 8-2 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+ IEEE488.2 Common Commands 
+The common commands defined in IEEE488.2 available in the MT8821C are listed in the table below. The commands are available 
+on all screens. 
+Table 8.1-1  IEEE488.2 Common Commands 
+Function Command Query Response Remarks 
+System Data     
+ 
+Identification Query ----- *IDN? ANRITSU,MT8821C,seri
+al,firm,phone 
+serial  Serial Number  
+firm  Firmware Version 
+phone  Phone Number 
+Internal Operations     
+ 
+Reset (Instrument Initial)  *RST ----- -----  
+Self-Test Query ----- *TST? test_result  
+Synchronization     
+ 
+Operation Complete Command *OPC ----- -----  
+Operation Complete Query ----- *OPC? operation  
+Wait-to-Continue Command *WAI ----- -----  
+Status & Event     
+ 
+Clear Status Command *CLS ----- -----  
+Standard Event Status Enable 
+Command 
+*ESE register ----- -----  
+Standard Event Status Enable Query ----- *ESE? register  
+Standard Event Status Register Query ----- *ESR? register  
+Service Request Enable Command *SRE register ----- -----  
+Service Request Enable Query ----- *SRE? register  
+Status Byte Query ----- *STB? register  
+Trigger     
+ Trigger Command *TRG ----- ------  
+ 
+  
+
+===== PDF_PAGE 363 =====
+ 
+ 
+8 
+Main Remote Commands
+ 
+ 
+8.2
+ 
+Extended Event Status Commands
+  
+M
+ain
+ 8-3  
+ Extended Event Status Commands 
+The status report commands specific to MT8821C are listed in the table below. The commands are available on all screens. 
+Table 8.2-1  Extended Event Status Commands 
+Function Command Query Response Remarks 
+End Event Status Enable Register 
+Command 
+ESE2 register ----- -----  
+End Event Status Enable Register Query ----- ESE2? register  
+End Event Status Register Query ----- ESR2? register  
+Error Event Status Enable Register 
+Command 
+ESE3 register ----- -----  
+Error Event Status Enable Register 
+Query 
+----- ESE3? register  
+Error Event Status Register Query ----- ESR3? register  
+ 
+  
+
+===== PDF_PAGE 364 =====
+ 
+ 
+Main
+ 8-4 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+ Initialization Commands 
+The commands for initializing MT8821C are listed in the table below. The commands are available on all the screens except for the 
+Standard Load screen. The *RST command is, however, available on the Standard Load screen. 
+Table 8.3-1  Initialization Commands 
+Function Command Query Response Remarks 
+Preset PRESET ----- ----- 
+ 
+*RST ----- ----- 
+PRE ----- ----- 
+IP ----- ----- 
+INI ----- ----- 
+Preset (3GPP) PRESET_3GPP ----- -----  
+Preset Excluding ARB Package PRESET_EXTARB ----- -----  
+Preset Except Test Parameter PRESET_EXTPRM ----- -----  
+Preset Q PRESET_Q ----- -----  
+Preset 4x4 PRESET_4X4 ----- -----  
+Preset System PRESET_SYSTEM ----- -----  
+Current Mode Preset CURPRE ----- -----  
+Shutdown SHUTDOWN ----- -----  
+Super Reboot SREBOOT ----- -----  
+
+===== PDF_PAGE 365 =====
+ 
+ 
+8 
+Main Remote Commands
+ 
+ 
+8.4
+ 
+Measurement Software Selection Commands
+  
+M
+ain
+ 8-5  
+ Measurement Software Selection Commands 
+The commands for selecting measurement software are listed in the table below. The commands are available on all screens. 
+Table 8.4-1  Measurement Software Selection Commands 
+Function Command Query Response Remarks 
+Measurement 
+Software 
+W-CDMA STDSEL WCDMA STDSEL? WCDMA  
+GSM STDSEL GSM GSM 
+CDMA2000/1xEV-D
+O 
+STDSEL CDMA2K CDMA2K 
+TD-SCDMA STDSEL TDSCDMA TDSCDMA 
+LTE STDSEL LTE LTE 
+Cat-M1 STDSEL CATM1 CATM1 
+NB-IoT STDSEL NBIOT NBIOT 
+NTN NB-IoT STDSEL NTNNBIOT NTNNBIOT 
+Load Software STDLOAD2 std ----- ----- std = WCDMA,GSM,CDMA2K, 
+TDSCDMA,LTE, 
+CATM1, NBIOT, 
+NTNNBIOT 
+Unload Software STDUNLOAD2 std ----- ----- 
+ 
+ 
+  
+
+===== PDF_PAGE 366 =====
+ 
+ 
+Main
+ 8-6 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+ Screen Selection Commands 
+For details on the screen selection commands, refer to the remote command list in the operation manual of each application part. 
+ Measurement Commands 
+The commands for starting and stopping measurement are listed in the table below. Measurement cannot be started from common 
+function screens. 
+Table 8.6-1  Measurement Commands 
+Function Command Query Response Remarks 
+Single SNGLS ----- -----  
+S2 ----- ----- 
+Single (Sync)  SWP ----- -----  
+TS ----- ----- 
+Continuous CONTS ----- -----  
+S1 ----- ----- 
+Current Status ----- SWP? status status 0: Done 
+ 1: Measuring 
+Stop Measure MEASSTOP ----- -----  
+  
+
+===== PDF_PAGE 367 =====
+ 
+ 
+8 
+Main Remote Commands
+ 
+ 
+8.7
+ 
+Calibration Execution Commands
+  
+M
+ain
+ 8-7  
+ Calibration Execution Commands 
+The commands for executing calibration before starting measurement are listed in the table below. The commands are available on 
+all measurement screens. 
+Table 8.7-1  Calibration Execution Commands 
+Function Command Query Response Remarks 
+Full Calibration FULLCAL ----- -----  
+Band Calibration BANDCAL ----- ----- 
+Band Calibration (Auto) BANDCAL_TEMP 
+temperature 
+----- ----- temperature = 1.0 to 50.0 
+Calibration Judgement ----- CALJUDGEHIST? result result = PASS, FAIL 
+  
+
+===== PDF_PAGE 368 =====
+ 
+ 
+Main
+ 8-8 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+ System Setting Commands 
+The commands for setting the MT8821C systems and interfaces on the System Configuration screen are listed in the table below. The 
+commands are available on all screens. 
+Table 8.8-1  System Setting Commands 
+Function Command Query Response Remarks 
+Primary - Secondary  
+operating mode 
+Off PS_OPEMODE OFF PS_OPEMODE? OFF 
+ 
+Primary PS_OPEMODE PRIMARY PRIMARY 
+Secondary1 PS_OPEMODE SECONDARY SECONDARY 
+Secondary2 PS_OPEMODE 
+SECONDARY2 
+SECONDARY2 
+Secondary3 PS_OPEMODE 
+SECONDARY3 
+SECONDARY3 
+NSA PS_OPEMODE NSA NSA 
+ Off MS_OPEMODE OFF MS_OPEMODE? OFF 
+ 
+Master MS_OPEMODE MASTER MASTER 
+Slave1 MS_OPEMODE SLAVE SLAVE 
+Slave2 MS_OPEMODE SLAVE2 SLAVE2 
+Slave3 MS_OPEMODE SLAVE3 SLAVE3 
+NSA MS_OPEMODE NSA NSA 
+Primary - Secondary operating mode for 
+Phone2 
+PS_OPEMODE_P2 mode PS_OPEMODE_P2? mode mode = OFF, NSA 
+MS_OPEMODE_P2 mode MS_OPEMODE_P2? mode  
+Phone2 Configuration mode PHONE2_CNF mode PHONE2_CNF? mode mode = PPM, SPM 
+IP Address of NSA mode NSAIP n1,n2,n3,n4 NSAIP? n1,n2,n3,n4  
+IP Address of NSA mode (Phone 2) NSAIP_P2 n1,n2,n3,n4 NSAIP_P2? n1,n2,n3,n4  
+  
+
+===== PDF_PAGE 369 =====
+ 
+ 
+8 
+Main Remote Commands
+ 
+ 
+8.8
+ 
+System Setting Commands
+  
+M
+ain
+ 8-9  
+Table 8.8-1  System Setting Commands (Cont’d)  
+Function Command Query Response Remarks 
+Frequency 
+ Reference* 
+Frequency 
+Internal 10 MHz REF 10MHZINT REF? 10MHZINT  
+External 10 MHz REF 10MHZEXT 10MHZEXT 
+External 13 MHz REF 13MHZEXT 13MHZEXT 
+ External Reference ----- EXTREF? INT  
+ 
+ 
+VALID 
+INVALID 
+Display 
+ Date Format* YYYY/MM/DD DATEMODE YMD DATEMODE? YMD  
+ MM/DD/YYYY DATEMODE MDY MDY 
+ DD/MM/YYYY DATEMODE DMY DMY 
+ Date (Year/Month/Day)* DATE year,month,day DATE? year,month,day year = 2001 to 2030 
+month = 1 to 12 
+day = 1 to 31 
+ Time (Hour:Minute:Second)* TIME hour,min,sec TIME? hour,min,sec hour = 0 to 23 
+min = 0 to 59 
+sec = 0 to 59 
+*: When the MT8821C-012 Parallelphone Measurement hardware is installed in the MT8821C, setting via either the GPIB-1 or 
+GPIB-2 connector or the Ethernet 10/100/1000Base-T) applies a common setting value to both Phone-1 and Phone-2. 
+
+===== PDF_PAGE 370 =====
+ 
+ 
+Main
+ 8-10
+ 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+Table 8.8-1  System Setting Commands (Cont’d)  
+Function Command Query Response Remarks 
+Key Input 
+ Encoder Up/Down ENCODER UPDOWN ENCODER? UPDOWN  
+ Left/Right ENCODER LEFTRIGHT LEFTRIGHT 
+Beep Sound* On ALARM ON ALARM? ON  
+BEP 1 ----- ----- 
+BEP ON ----- ----- 
+Off ALARM OFF ALARM? OFF  
+BEP 0 ----- ----- 
+BEP OFF ----- ----- 
+Band Calibration Warning Range CALCHK_RANGE 
+temperature 
+CALCHK_RANGE? temperature temperature = 1 to 10 
+Sound Buzzer BZR ----- -----  
+RF Output Main RFOUT MAIN RFOUT? 
+ 
+MAIN  
+AUX RFOUT AUX AUX 
+10Base - T - 1 
+(10Base - T - 2)  
+IP Address PSETIPADDR n1,n2,n3,n4 PSETIPADDR? n1,n2,n3,n4 n1,n2,n3,n4 = 0 to 255 
+Subnet Mask PSETSNM n1,n2,n3,n4 PSETSNM? n1,n2,n3,n4 n1,n2,n3,n4 = 0 to 255 
+Default Gateway PSETDEFGTWY n1,n2,n3,n4 PSETDEFGTWY? n1,n2,n3,n4 n1,n2,n3,n4 = 0 to 255 
+TX 1 to 4 Output (Phone1) TXOUT tx,sw TXOUT? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone1) ULTPSEL tp ULTPSEL? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone1) DLTPSEL tp DLTPSEL? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = Diversity) 
+Monitor Output (Phone1) MONIOUT sw MONIOUT? sw sw = On, Off 
+SG In (Phone1) SGIN sw SGIN? sw sw = On, Off 
+TX1 to 4 Output (Phone2) TXOUT_P2 tx,sw TXOUT_P2? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone2) ULTPSEL_P2 tp ULTPSEL_P2 tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone2) DLTPSEL_P2 tp DLTPSEL_P2? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = Diversity) 
+  
+
+===== PDF_PAGE 371 =====
+ 
+ 
+8 
+Main Remote Commands
+ 
+ 
+8.8
+ 
+System Setting Commands
+  
+M
+ain
+ 8-11
+  
+Table 8.8-1  System Setting Commands (Cont’d)  
+Function Command Query Response Remarks 
+TX 1 to 4 Output (Phone 3) TXOUT_P3 tx,sw TXOUT_P3? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone 3) ULTPSEL_P3 tp ULTPSEL_P3? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone 3) DLTPSEL_P3 tp DLTPSEL_P3? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = Diversity) 
+Monitor Output (Phone 3) MONIOUT_P3 sw MONIOUT_P3? sw sw = On, Off 
+SG In (Phone 3) SGIN_P3 sw SGIN_P3? sw sw = On, Off 
+TX 1 to 4 Output (Phone 4) TXOUT_P4 tx,sw TXOUT_P4? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone 4) ULTPSEL_P4 tp ULTPSEL_P4? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone 4) DLTPSEL_P4 tp DLTPSEL_P4? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = Diversity) 
+TX 1 to 4 Output (Phone 5) TXOUT_P5 tx,sw TXOUT_P5? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone 5) ULTPSEL_P5 tp ULTPSEL_P5? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone 5) DLTPSEL_P5 tp DLTPSEL_P5? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = Diversity) 
+Monitor Output (Phone 5) MONIOUT_P5 sw MONIOUT_P5? sw sw = On, Off 
+SG In (Phone 5) SGIN_P5 sw SGIN_P5? sw sw = On, Off 
+TX 1 to 4 Output (Phone 6) TXOUT_P6 tx,sw TXOUT_P6? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone 6) ULTPSEL_P6 tp ULTPSEL_P6? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone 6) DLTPSEL_P6 tp DLTPSEL_P6? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = Diversity) 
+ 
+  
+
+===== PDF_PAGE 372 =====
+ 
+ 
+Main
+ 8-12
+ 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+Table 8.8-1  System Setting Commands (Cont’d)  
+Function Command Query Response Remarks 
+TX 1 to 4 Output (Phone 7) TXOUT_P7 tx,sw TXOUT_P7? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone 7) ULTPSEL_P7 tp ULTPSEL_P7? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone 7) DLTPSEL_P7 tp DLTPSEL_P7? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = 
+Diversity) 
+Monitor Output (Phone 7) MONIOUT_P7 sw MONIOUT_P7? sw sw = On, Off 
+SG In (Phone 7) SGIN_P7 sw SGIN_P7? sw sw = On, Off 
+TX 1 to 4 Output (Phone 8) TXOUT_P8 tx,sw TXOUT_P8? tx sw tx = 1 to 4 
+sw = MAIN, AUX 
+UL Test Port (Phone 8) ULTPSEL_P8 tp ULTPSEL_P8? tp tp = 1, 2  
+(1 = Main1, 2 = Main2) 
+DL Test Port (Phone 8) DLTPSEL_P8 tp DLTPSEL_P8? tp tp = 1, 2, DIV  
+(1 = Main1, 2 = Main2, DIV = 
+Diversity) 

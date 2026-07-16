@@ -1,0 +1,20 @@
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-120 
+5.8.3.2 Ending call 
+Ending a call means terminating communication status between MT8821C and the phone 
+being tested and putting them into idle status. A call can be ended from MT8821C (network) 
+or from the phone, just as when connecting a call.  
+Note: 
+To end a call, the call processing status must be in communication. The term 
+indicating communication status varies depending on the measurement software.  
+ 
+(1) Ending from MT8821C  
+<Procedure> 
+1. Check that the call-processing status is in communication (calling).  
+2. Touch End Call in Button Area. 
+(2) Ending from UE  
+<Procedure> 
+1. Check that the call-processing status is in communication (calling).  
+2. Press the End call button on UE, or perform the equivalent operation.  
+  

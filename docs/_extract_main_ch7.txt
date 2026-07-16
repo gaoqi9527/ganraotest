@@ -1,0 +1,1724 @@
+
+===== PDF_PAGE 321 =====
+ 
+Main 7-1 
+7 
+ 
+Main Remote Control 
+ 
+  Main Remote Control 
+ 
+This chapter describes how to set up remote control and how to control MT8821C using 
+commands. 
+ 
+7.1 Remote Control............................................................................................ 7-2 
+7.1.1 What remote control can do ............................................................ 7-2 
+7.1.2 Operation in remote control mode ................................................... 7-2 
+7.1.3 Operation in manual operation mode .............................................. 7-2 
+7.1.4 Interface........................................................................................... 7-3 
+7.1.5 Difference between manual operation and remote control ............. 7-3 
+7.1.6 Switching between control modes ................................................... 7-4 
+7.2 GPIB Interface ............................................................................................. 7-6 
+7.2.1 Setup of GPIB ................................................................................. 7-6 
+7.2.2 Network configuration ...................................................................... 7-7 
+7.2.3 Conditions for network configuration ............................................... 7-7 
+7.3 10/100/1000Base-T (Raw socket) and 10/100/1000Base-T (HiSLIP) ........ 7-9 
+7.3.1 Setup of the 10/100/1000Base-T (Raw socket)  
+and 10/100/1000Base-T (HiSLIP) ................................................... 7-9 
+7.3.2 Network Configuration ................................................................... 7-11 
+7.4 Command Syntax ...................................................................................... 7-12 
+7.4.1 Command notations in this manual ............................................... 7-12 
+7.4.2 Elements of command syntax ....................................................... 7-12 
+7.4.3 Setting parameters with unit specified .......................................... 7-14 
+7.4.4 Response unit ............................................................................... 7-15 
+7.5 Command Programming Guide ................................................................. 7-16 
+7.6 Status Report ............................................................................................. 7-17 
+7.6.1 Standard status model .................................................................. 7-18 
+7.6.2 Standard event status register ...................................................... 7-19 
+7.6.3 Standard event status enable register .......................................... 7-22 
+7.6.4 Status byte register ....................................................................... 7-23 
+7.6.5 Service request enable register .................................................... 7-25 
+7.6.6 END event status register ............................................................. 7-27 
+7.6.7 END event status enable register ................................................. 7-30 
+7.6.8 ERR event status register ............................................................. 7-33 
+7.6.9 ERR event status enable register ................................................. 7-36 
+7.7 Establishing Synchronization ..................................................................... 7-39 
+7.7.1 Difference of synchronization depending on measurement start  
+command ....................................................................................... 7-39 
+7.7.2 Establishing synchronization with *OPC? query ........................... 7-39 
+7.7.3 Establishing synchronization corresponding to  
+status register status ..................................................................... 7-40 
+ 
+ 
+
+===== PDF_PAGE 322 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-2 
+7.1 Remote Control 
+Remote control refers to controlling the MT8821C with a PC connected. Most of the 
+functions of the MT8821C can be controlled from a PC, except some functions such as the 
+standby switch. 
+7.1.1 What remote control can do 
+The following operation can be performed by remote control. 
+(1) Computer-based operation implements automatic measurement and automatic 
+analysis of measurement data. 
+(2) A measurement system can be configured in combination with a computer and other 
+measuring instruments. 
+ 
+7.1.2 Operation in remote control mode 
+While the Remote lamp on the front panel is on, MT8821C is operating in the remote control 
+mode.  
+All the panel keys except for the power switch and 
+  are disabled. 
+ 
+Figure 7.1.2-1  Remote lamp on  
+ 
+Note: 
+The display for Phone 1 and Phone 2 can be switched by pressing the Phone selection 
+even if the MT8821C is operating in the remote control mode. 
+ 
+7.1.3 Operation in manual operation mode 
+While the Remote lamp on the front panel is Off, MT8821C is operating in the manual 
+operation (local control) mode. In the manual operation mode, MT8821C is operated by 
+pressing keys arranged on the front/rear panels. 
+ 
+  
+Figure 7.1.3-1  Remote lamp Off  
+ 
+  
+
+===== PDF_PAGE 323 =====
+ 
+7.1 Remote Control 
+Main 7-3 
+7 
+ 
+Main Remote Control 
+7.1.4 Interface 
+MT8821C uses the IEEE488.2-compliant GPIB, 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP) for remote control. However, GPIB, 10/100/1000Base-T (Raw 
+socket) and 10/100/1000Base-T (HiSLIP) cannot be used at the same time.  
+When using the GPIB interface, variety of measurement systems may be configured by 
+using other GPIB devices in combination. The GPIB connectors are located on the rear panel 
+of the MT8821C. Furthermore, even when using 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP), multiple measurement systems can be set up by connecting 
+multiple devices and the computer via network hubs.  
+7.1.5 Difference between manual operation and remote control 
+Differences between manual operation (local control) and remote control are described 
+below. 
+(1) Single functions of the following panel keys cannot be used in the remote control mode: 
+• Power switch 
+• Rotary control 
+(2) While parameters to be set are selected using the rotary control to start changing the 
+parameters in the local control mode, commands are sent to directly change the 
+parameters in the remote control mode. 
+(3) To read set values and measurement results on the screen, a query command is sent 
+and read the responded value. 
+(4) Cursor movement, screen scroll, page expansion of menu, etc. are available only in the 
+local control mode. 
+(5) Setting and reading of GPIB address, IP address and gateway of 10/100/1000Base-T 
+port are available only in the local control mode. 
+(6) Setting of the interface (settings of status byte, IEEE488.2, etc.) is available only in the 
+remote control mode. 
+(7) Displayed unit on the screen may differ from the response unit for remote control. In 
+the remote control mode, a value is always returned in a predetermined remote control 
+unit. 
+ 
+ 
+
+===== PDF_PAGE 324 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-4 
+7.1.6 Switching between control modes 
+(1) Switching from the remote control mode to the local control mode 
+To switch MT8821C from the remote control mode to the local control mode, press  
+on the front panel. Pressing  turns the Remote lamp Off, and switches MT8821C 
+into the local control mode. Send the GTL command for the Remote control.  
+Note: 
+Pressing  switches only the displayed Phone into the local control mode.  
+For Remote control,  
+When the remote control interface is GPIB:  
+Sending a GTL command to GPIB-1 changes Phone 1 into the local control mode, 
+and sending a GTL command to GPIB-2 changes Phone 2 into the local control 
+mode. 
+When the remote control interface is 10/100/1000Base-T (Raw socket):  
+Sending a GTL command from Remote 1 to Port No.56001 changes Phone 1 into 
+the local control mode, and sending a GTL command to Port No.56002 changes 
+Phone 2 into the local control mode.  
+Sending a GTL command from Remote 2 to Port No.56001 changes Phone 2 into 
+the local control mode. It cannot be sent to Port No. 56002. 
+When the remote control interface is 10/100/1000Base-T (HiSLIP): 
+Sending a GTL command from Remote 1 to the subaddress hislip0 changes  
+Phone 1 into the local control mode, and sending a GTL command from Remote 2 
+to the subaddress hislip1 changes Phone 2 into the local control mode.  
+Sending a GTL command from Remote 2 to the subaddress hislip0 changes  
+Phone 2 into the local control mode. It cannot be sent to the subaddress hislip1. 
+(2) Switching from the local control mode to the remote control mode 
+To switch MT8821C from the local control mode to the remote control mode, send a 
+remote control command via GPIB or 10/100/1000Base-T port. Sending a command 
+turns the Remote lamp On and switches MT8821C into the remote control mode. 
+Note: 
+When the remote control interface is GPIB:  
+Sending a remote control command to GPIB-1 turns the Remote lamp On while 
+Phone 1 is displayed. Sending a remote control command to GPIB-2 turns the 
+Remote lamp On while Phone 2 is displayed. 
+When the remote control interface is 10/100/1000Base-T (Raw socket):  
+Sending a remote control command from Remote 1 to Port No.56001 turns the 
+Remote lamp On while Phone 1 is displayed, and sending a remote control command 
+to Port No.56002 turns the Remote lamp On while Phone 2 is displayed. Sending a 
+remote control command from Remote 2 to Port No.56001 turns the Remote lamp 
+On while Phone 2 is displayed. It cannot be sent to Port No. 56002. 
+
+
+===== PDF_PAGE 325 =====
+ 
+7.1 Remote Control 
+Main 7-5 
+7 
+ 
+Main Remote Control 
+When the remote control interface is 10/100/1000Base-T (HiSLIP):  
+Sending a remote control command from Remote 1 to the subaddress hislip0 turns 
+the Remote lamp On while Phone 1 is displayed, and sending a remote control 
+command to the subaddress hislip1 turns the Remote lamp On while Phone 2 is 
+displayed.  
+Sending a remote control command from Remote 2 to the subaddress hislip0 turns 
+the Remote lamp On while Phone 2 is displayed. It cannot be sent to the 
+subaddress hislip1. 
+  
+
+===== PDF_PAGE 326 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-6 
+7.2 GPIB Interface 
+The GPIB is an interface standardized by IEEE488.1 and IEEE488.2 that is in widespread 
+use to control measuring instruments and peripherals by computer. 
+7.2.1 Setup of GPIB 
+This section describes how to set up the GPIB for remote control. The setup procedures are 
+as follows: 
+<Procedure> 
+1. Set up the computer and GPIB board. 
+Refer to the manual for your GPIB board and computer. 
+2. Connect MT8821C to the computer by using GPIB cable. 
+Refer to Section 2.3.4 “GPIB port”. 
+3. Set the GPIB address of MT8821C. 
+Select the System Config. tab and set [GPIB Address] for the Remote (Phone 1/2) tag.  
+Refer to Section 5.6.4 “Remote (Phone 1/2)”. 
+4. Activate the GPIB communication program of the computer and set GPIB address in 
+conformance with the MT8821C. 
+Refer to the operation manual for your measurement software.  
+ 
+ 
+
+===== PDF_PAGE 327 =====
+ 
+7.2 GPIB Interface 
+Main 7-7 
+7 
+ 
+Main Remote Control 
+7.2.2 Network configuration 
+Devices connected with the GPIB interface may have the network configuration of serial 
+connection or star connection as shown in the figure below. 
+ 
+ 
+Serial Connection Star Connection 
+Figure 7.2.2-1 GPIB Connection 
+ 
+7.2.3 Conditions for network configuration 
+The GPIB interface has the following restrictions in order to secure the inter-device 
+communications. Configure the network within these restrictions. 
+(1) Length of a cable between devices shall be 4 m or shorter. Average distance between 
+devices connected to the bus shall be 2 m or shorter.  
+(2) The entire length of the cables shall be 20 m or shorter.  
+ Number of devices that can be connected to a bus is 15 or below, two thirds or above of 
+which shall be powered on. 
+  
+
+
+===== PDF_PAGE 328 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-8 
+Identification Query  
+Inquires the identification information of the device on the GPIB bus.  
+ Command/Query Argument Response Stat 
+*IDN? ––––– ANRITSU,MT8821 C,seria
+l,firm,phone – 
+    ANRITSU Company (Anritsu Corporation) 
+MT8821C Model Name 
+serial Serial Number 
+firm Firmware Revision 
+phone Phone number (1 for Phone 1, and 2 for Phone 2) 
+ Remarks 
+––––– 
+  
+  
+
+===== PDF_PAGE 329 =====
+ 
+7.3 10/100/1000Base-T (Raw socket) and 10/100/1000Base-T (HiSLIP) 
+Main 7-9 
+7 
+ 
+Main Remote Control 
+7.3 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP) 
+10/100/1000Base-T is compliant with IEEE802.3 standards. 10/100/1000Base-T interface 
+can be used to set up multiple measurement systems when connecting multiple devices and 
+the computer via network hubs. As the controller for remote control using the 
+10/100/1000Base-T port, 10/100/1000Base-T (Raw socket) or 10/100/1000Base-T (HiSLIP) 
+can be selected. 
+Note: 
+When the remote controller is 10/100/1000Base-T (HiSLIP), the remote control by 
+multi-session connection is not available. 
+It is recommended to use LAN cable(s) (type: cross or straight) as described in 7.3.2 
+“Network Configuration” when connecting older-model external device(s) and/or hub. 
+7.3.1 Setup of the 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP) 
+This section describes how to set up the 10/100/1000Base-T (Raw socket) and 
+10/100/1000Base-T (HiSLIP) for remote control.  
+The setup procedures are as follows: 
+<Procedure> 
+1. Connect MT8821C to the computer or network hub by using LAN cable. 
+The connector Remote 1 (2) for the LAN cable is attached to the rear panel. Connect the 
+LAN cable before turning on MT8821C. 
+Refer to Section 2.3.5 “Remote port”. 
+2. Set the IP address and subnet mask of 10/100/1000Base-T port of MT8821C. 
+Select the System Config. tab and set [IP Address] and [Subnet mask] for [Remote 
+(Phone 1/2)].  
+Refer to Section 5.6.4 “Remote (Phone 1/2)”. 
+3. Set the gateway of 10/100/1000Base-T port in the MT8821C. 
+Select the System Config. tab and set [Default Gateway] for [Remote (Phone 1/2)]. 
+Refer to Section 5.6.4 “Remote (Phone 1/2)”. 
+4. Set the IP address, subnet mask, and gateway. 
+5. Start the PC’s Ethernet communication program, and set IP address and port no. or 
+subaddress according to the MT8821C setting.  
+Note:  
+When the remote control interface is 10/100/1000Base-T (Raw socket), set the port 
+number. Set the port number to 56001 to control Phone 1, and set to 56002 to control 
+Phone 2.  
+Additionally, set the subaddress when the remote control interface is 
+10/100/1000Base-T (HiSLIP). Set the subaddress to hislip0 to control Phone 1, and set 
+to hislip1 to control Phone 2. 
+
+===== PDF_PAGE 330 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-10 
+The communication with MT8821C is data communication via the TCP connection. For 
+communication, creating a communication program (socket client or HiSLIP) at the remote 
+control computer side is required. 
+For the socket interface or HiSLIP used for communication, see the operation manuals of the 
+computer performing remote control, the network interface board installed, and the driver 
+software. 
+Notes: 
+• IP address 
+In a network using TCP/IP , devices connected to the network are identified by IP 
+addresses. An IP address must therefore be assigned to each device. An IP address 
+is a 32-bit number, and expressed as four 8-bit portions separated by dots (called 
+dot notation). 
+IP addresses include network information in addition to the device (host) 
+information. The data lengths of the network part and host part of an IP address is 
+defined depending on the network class. Class C has 24-bit network part and 8-bit 
+host part, and up to 254 hosts can be connected. Classes A through E are available; 
+however, only Classes A through C are normally used. 
+Table 7.3.1-1  IP  address 
+Class Network part 
+length 
+Host part 
+length 
+Number of hosts 
+that can be 
+assigned 
+A 8 bits 24 bits 16,777,214 units 
+B 16 bits 16 bits 65,534 units 
+C 24 bits 8 bits 254 units 
+ 
+• Subnet mask 
+The subnet mask is used to indicate the network part in the IP address when the 
+network is divided into subnets. The network part of the IP address above 
+(including the extended subnet part) is indicated by "1", and the host part is 
+defined by "0". If this setting is wrong, IP packets cannot be transmitted or 
+received correctly to or from the connected network that uses subnets. 
+• Gateway 
+A device called a gateway is used to connect networks. Gateways include dedicated 
+devices such as routers. In a TCP/IP network, IP packets can be directly exchanged 
+within the same network. To exchange IP packets among different networks (i.e., 
+terminals that have IP addresses with different network parts), however, 
+communication with a device connecting to other network connected to the 
+gateway via the gateway is required.  
+ 
+ 
+
+===== PDF_PAGE 331 =====
+ 
+7.3 10/100/1000Base-T (Raw socket) and 10/100/1000Base-T (HiSLIP) 
+Main 7-11 
+7 
+ 
+Main Remote Control 
+7.3.2 Network Configuration 
+Devices connected with the Ethernet interface may have the network configuration of serial 
+connection or star connection as shown in the figure below. 
+Use LAN cable (cross) to connect the MT8821C and an external device.  
+Use a network hub and LAN cable (straight) when connecting to multiple external devices. 
+ Remote controller (PC) 
+Connect using a LAN cable (cross). 
+  
+Figure 7.3.2-1  Direct connection  
+ 
+ 
+Remote controller 
+(PC) 
+Connect using LAN 
+cables (straight). 
+Network hub 
+External device 
+ 
+Figure 7.3.2-2  Star connection 
+ 
+Note: 
+Depending on the communication status between external devices, the communication 
+with MT8821C may be affected. For stable communication, it is recommended to use 
+LAN cable(s) (type: cross or straight) as described in Figure 7.3.2-1 and Figure 7.3.2-2.  
+ 
+  
+
+===== PDF_PAGE 332 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-12 
+7.4 Command Syntax 
+7.4.1 Command notations in this manual 
+This operation manual classifies the device messages used for the MT8821C into three 
+categories, shown below: 
+(1) Command 
+A command executes a specific MT8821C function or changes the setting. 
+(2) Query 
+A query makes an inquiry about the setting of MT8821C or information on the 
+MT8821C status. 
+(3) Response 
+On receiving a query, MT8821C returns the specified information as a response to the 
+computer. 
+Relationship between command types and notations in this manual are shown in Figure  
+7.4.1-1. 
+Interface message
+Device message
+Program message
+Response message (response)
+Programming command (command)
+Query (Query)
+Terms closed with parenthesis are notations in this manual  
+Figure 7.4.1-1  Command types and notations in this manual  
+ 
+7.4.2 Elements of command syntax 
+The command is a character string composed of alphabets, numeric values and symbols, 
+which include a header and a parameter as character strings to determine command 
+function, and syntax elements of command such as a question mark (?) and a space.  
+● Header ● ; (semi-colon) 
+● Parameter ● * (asterisk) 
+● ? (question mark) ● " (double quotation mark) 
+● , (comma) ● ' (quotation mark) 
+●  (space)  
+Note: 
+Parameter values that can be used in the MT8821C are integer number (NR1) and 
+fixed decimal point (NR2). For alphabets, both capitals and lower cases are available.  
+ 
+  
+
+===== PDF_PAGE 333 =====
+ 
+7.4 Command Syntax 
+Main 7-13 
+7 
+ 
+Main Remote Control 
+(1) Header 
+Name of a command that is always placed at the beginning of a command. The header 
+may function by itself. A question mark (?) at the end indicates that the command is a 
+query. An asterisk (*) at the beginning indicates that the command is an IEEE488.2 
+common command. 
+Example: 
+SNGLS 
+FREQ? 
+*RST 
+(2) Parameter 
+Indicates the set value or query conditions on the header. Arranged following the 
+header with a space in between, substitutes alphabets and numeric values.  
+Plural arguments can be specified by using a comma (,) as a delimiter. Some arguments 
+can be omitted. 
+Example: 
+FREQ 1920HZ 
+TXPWR? WATT 
+DATE 2001,07,23 
+(3) ? (question mark) 
+Appending “?” (question mark) to the end of a command creates a command (query) 
+that queries the device status.  
+(4) , (comma) 
+Delimits multiple parameters. 
+(5)  (space) 
+Divides the header from a parameter. 
+(6) ; (semi-colon) 
+Connects two commands to process them as a single command. 
+Example: 
+SCRSEL SYSCFG;DATEMODE DMY 
+(7) * (asterisk) 
+Indicates that the command is an *IEEE488.2 common command. 
+Example: 
+*IDN? 
+(8) " (double quotation mark), ' (quotation mark) 
+Appended at the beginning and the end of a character string when the character string 
+is specified as a parameter. 
+Example: 
+TITLE 'TOTAL TEST' 
+  
+
+===== PDF_PAGE 334 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-14 
+7.4.3 Setting parameters with unit specified 
+To specify the unit of parameter in a command, append a character string called a “suffix 
+code” at the end of a parameter. The suffix code may be omitted. If omitted, setting is made 
+in the predetermined response unit.  
+Example: 
+Setting the frequency to 1922 MHz (by a command from W-CDMA measurement 
+software)  
+TFREQ 1922MHZ /*with suffix code (set in MHz)*/ 
+TFREQ 1922000000 /*without suffix code (set in Hz)*/ 
+Table 7.4.3-1 shows suffix codes available for the MT8821C: 
+Table 7.4.3-1  Suffix code list 
+Classification Unit Suffix code 
+Frequency GHz GHZ 
+GZ 
+MHz MHZ 
+MZ 
+kHz KHZ 
+KZ 
+Hz HZ 
+None 
+Time second S 
+msecond MS 
+µsecond US 
+Command-specific None 
+Level (dB) dB DB 
+dBm DBM 
+DM 
+dBc DBC 
+dBµ DBU 
+Pre-specified unit None 
+Level (W) W W 
+mW MW 
+µW UW 
+None 
+nW NW 
+Level (V) V V 
+None 
+mV MV 
+µV UV 
+ 
+  
+
+===== PDF_PAGE 335 =====
+ 
+7.4 Command Syntax 
+Main 7-15 
+7 
+ 
+Main Remote Control 
+7.4.4 Response unit 
+When a response is read by a query, the response unit may differ from the value of unit 
+displayed on the MT8821C. This is because the grade of the response unit is determined by 
+the unit system, not by the display unit. Care should be taken in command programming.  
+The following table shows response units for the MT8821C 
+Table 7.4.4-1  Response unit 
+Classification Display unit Response unit 
+Frequency GHz, MHz, kHz, Hz Hz 
+Time s, ms, µs Command-specific 
+Level (dB) dB dB 
+dBm dBm 
+dBc dBc 
+dBµ dBµ 
+Level (W) W, mW, µW, nW W 
+Level (V) V, mV, µV V 
+ 
+Example: 
+When display is 1922 MHz: (the command is fictional) 
+Query FREQ? 
+Response 1922000000 
+A frequency is always read in Hz unit. 
+Note: 
+Response unit is the same unit as that when the suffix code is not specified. 
+ 
+
+===== PDF_PAGE 336 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-16 
+7.5 Command Programming Guide 
+To write an efficient measurement program, pay attention to the following points: 
+(1) Initialization 
+To avoid influence by the previous setting, initialize MT8821C before starting 
+measurement. Select an initialization level according to the measurement. 
+(2) Use manual operation procedure as a reference for command transmission order  
+Take care of the command sending order when creating a remote control program. 
+Command sending order is basically the same as that in the manual operation 
+procedure. Thus understand the operation flow of the program to be created by manual 
+operation. Especially in case measurement results are read after measurement, no 
+commands other than query commands should be sent until all the results are read 
+out. 
+(3) Pay attention to the command syntax 
+Avoid interruption of a command caused by a command syntax error. Especially, pay 
+attention to the presence/absence of a space as well as comma and parameter setting 
+method. 
+(4) Pay attention to the response unit 
+When reading measurement results during remote control, the response unit is always 
+returned in pre-specified unit. Note that the response unit differs from the unit of 
+displayed notation. 
+(5) To enhance measurement throughput 
+To enhance measurement throughput, the following methods are available: 
+• Understand the initial value and change the required parameters only. 
+• Avoid sending commands not directly related to measurement. 
+• Make the number of screen switchovers to the minimum. 
+• Turn the Screen Off (send the SCREEN OFF command). 
+ 
+Note: 
+When executing queries consecutively, the operation of the other Phone may be slow. 
+To prevent this, insert a wait with several ms between queries. 
+ 
+
+===== PDF_PAGE 337 =====
+ 
+7.6 Status Report 
+Main 7-17 
+7 
+ 
+Main Remote Control 
+7.6 Status Report 
+The IEEE488.2 provides common commands available to all the GPIB devices. They are 
+available for the remote control interface using the 10/100/1000Base-T port (Some of them 
+are unavailable when the remote control interface is 10/100/1000Base-T (Raw socket)). The 
+common commands are classified as device message, and report the device status.  
+Informing a device status is called a status report. Status model is also standardized in 
+IEEE488.2 and referred to as a standard status model. That is, the status of any 
+IEEE488.2-compliant device can be read by using a common command, regardless of the 
+kind of devices. 
+ 
+
+===== PDF_PAGE 338 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-18 
+7.6.1 Standard status model 
+Standard status models specified in IEEE488.2 are as follows: 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+Logical  OR  
+Power-On (PON) 
+User Request (URQ) 
+Command Error (CME) 
+Execution Error (EXE) 
+Device Dependent Error (DDE) 
+Query Error (QYE) 
+Request Control (RQC) 
+Operation Completed (OPC) 
+Standard Event Status 
+Enable Register 
+Standard Event Status 
+Register 
+& 
+ 
+7 
+ 
+5 
+4 
+3 
+2 
+1 
+0 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+7 
+5 
+4 
+3 
+2 
+1 
+0 
+Logical  OR 
+ESB 
+MAV 
+Service Request Enable  
+Register 
+Status Byte 
+Register 
+MSS  6  RQS 
+Service Request 
+generation 
+Status Summary Message 
+Output 
+Queue 
+Data 
+Data 
+Data 
+Data 
+Data 
+Data 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+Reads by *ESR? Sets by ∗ESE <n> 
+Reads by ∗ESE? 
+Reads by Serial Polling 
+Sets by ∗SRE<n> 
+Reads by ∗SRE? 
+Read by ∗STB? 
+ 
+Figure 7.6.1-1  Standard status model 
+ 
+Note: 
+Bit 3 (ERR) and bit 2 (END) of the status byte register are event summary bits specific 
+to the MT8821C. 
+
+===== PDF_PAGE 339 =====
+ 
+7.6 Status Report 
+Main 7-19 
+7 
+ 
+Main Remote Control 
+7.6.2 Standard event status register 
+SESR: Standard Event Status Register is a register consisting of eight bits. Each bit is 
+respectively assigned to a standard event. When the MT8821C enters a standard event 
+status, the corresponding bit becomes 1 (true). 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+Logical  OR 
+Power-On (PON) 
+User Request (URQ) 
+Command Error (CME) 
+Execution Error (EXE) 
+Device Dependent Error (DDE) 
+Query Error (QYE) 
+Request Control (RQC) 
+Operation Completed (OPC) 
+Standard Event Status Enable Register Standard Event Status Register 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+Reads by ∗ESR? Sets by ∗ESE <n> 
+Reads by ∗ESE? 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+disabled=0, enabled=128 (27) 
+disabled=0, enabled=64 (26) 
+disabled=0, enabled=32 (25) 
+disabled=0, enabled=16 (24) 
+disabled=0, enabled=8 (23) 
+disabled=0, enabled=4 (22) 
+disabled=0, enabled=2 (21) 
+disabled=0, enabled=1 (20) 
+ESB summary message bit 
+(To bit 5 of status byte register)  
+Figure 7.6.2-1  Standard event status register 
+ 
+  
+
+===== PDF_PAGE 340 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-20 
+Table 7.6.2-1  Description of each bit of standard event status register  
+Bit Name Description 
+7 PON Power On 
+Indicates that the power is turned on from Standby. 
+6 URQ User Request 
+Not used in the MT8821C. Always 0. 
+5 CME Command Error 
+Indicates that an error has occurred during analysis of a command or a 
+query received by the MT8821C. 
+4 EXE Execution Error 
+Indicates that an error has occurred during execution of a command or 
+a query by the MT8821C. 
+3 DDE Device Dependent Error 
+Indicates that a device specific error has occurred. 
+2 QYE Query Error 
+Indicates that the data in the output queue is absent or data is lost. 
+Cannot be used with 10/100/1000Base-T (Raw socket). Always 0. 
+1 RQC Request Control 
+Not used in the MT8821C.   
+Always 0. 
+0 OPC Operation Complete 
+Indicates that all the outstanding operations have been completed. This 
+bit is set only by the *OPC command. 
+ 
+ Query 
+Query the standard event status using the *ESR? query. Response is the decimal number 
+converted from the sum of the value obtained by binary-weighing the bit number of the 
+occurrence event. When readout is successful, the contents of the register are cleared. 
+Example: 
+Query *ESR? 
+Response 32 
+(32 = 25     A bit 5 command error has occurred.)  
+  
+
+===== PDF_PAGE 341 =====
+ 
+7.6 Status Report 
+Main 7-21 
+7 
+ 
+Main Remote Control 
+Standard Event Status Register Query  
+Queries the standard event status register. The event that occurred can be identified depending 
+on the read value. 
+ Command/Query Argument Response Stat 
+*ESR? ––––– register – 
+    register Standard event status register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+bit0 = 20 = 1 Operation complete 
+bit1 = 21 = 2 Request control 
+bit2 = 22 = 4 Query error 
+bit3 = 23 = 8 Device error 
+bit4 = 24 = 16 Execution error 
+bit5 = 25 = 32 Command error 
+bit6 = 26 = 64 User request 
+bit7 = 27 = 128 Power On 
+ Remarks 
+The parameter is the sum of the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 
+27 = 128, which correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the standard event status register . 
+When the response is read, the standard event status register is cleared. 
+  
+ Clear 
+The following methods are available to clear the standard event status register:  
+• Transmit the *CLS command 
+• Read the status register by using the *ESR? query 
+Clear Status Command  
+Clears the standard event status register and the status byte register (except the output queue 
+and MAV bits) 
+ Command/Query Argument Response Stat 
+*CLS ––––– ––––– – 
+    –––––  
+ Remarks 
+Sending *CLS command after a program message terminator or before a query message unit 
+causes all status byte registers to be cleared.  
+   
+
+===== PDF_PAGE 342 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-22 
+7.6.3 Standard event status enable register 
+Each bit of the standard event status enable register corresponds to each bit of the standard 
+event status register. Logical OR of the bits is output to bit 5 of the status byte register. 
+That is, when any status specified by the standard event status enable register has occurred, 
+bit 5 of the status byte register becomes 1 (true). 
+ Setting 
+Set the standard event status enable register by using the *ESE command. The 
+parameter is the decimal number converted from the sum of the values obtained by 
+binary-weighting the specified bits. 
+Example: 
+Setting bit 5 of the status byte register to 1 (true) for command error (bit 5) and 
+execution error (bit 4): 
+*ESE 48 /*2
+4 + 25 = 48*/ 
+Standard Event Status Enable Command  
+Sets the standard event status enable register. When the set event occurs, the event status bit 
+(ESB, bit 5) of the status byte register becomes “1” (true). 
+ Command/Query Argument Response Stat 
+*ESE register ––––– – 
+*ESE? ––––– register  
+register Standard event status enable register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+bit0 = 20 = 1 Operation complete 
+bit1 = 21 = 2 Request control 
+bit2 = 22 = 4 Query error 
+bit3 = 23 = 8 Device error 
+bit4 = 24 = 16 Execution error 
+bit5 = 25 = 32 Command error 
+bit6 = 26 = 64 User request 
+bit7 = 27 = 128 Power On 
+ Remarks 
+From among the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 27 = 128, which 
+correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the standard event status enable register; the sum of 
+values of bits to be enabled becomes the parameter. 
+  
+ Query 
+Query using the *ESE? query. Response is the decimal number converted from the sum of 
+the values obtained by binary-weighing the specified bits.  
+  
+
+===== PDF_PAGE 343 =====
+ 
+7.6 Status Report 
+Main 7-23 
+7 
+ 
+Main Remote Control 
+ Clear 
+The following methods are available to clear the standard event status enable register:  
+• Send the *ESE 0 command 
+• Turn the power On. 
+ 
+7.6.4 Status byte register 
+SBR (Status Byte Register) is an eight-bit register representing a service request, an event 
+status bit etc. When the MT8821C enters the status set for each bit, the corresponding bit 
+becomes 1 (true). 
+ 
+& 
+ 
+7 
+ 
+5 
+4 
+3 
+2 
+1 
+0 
+& 
+ 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+7 
+5 
+4 
+3 
+2 
+1 
+0 
+Logical  OR 
+disabled=0, enabled=128 (27) 
+Not used 
+disabled=0, enabled=32 (25) 
+disabled=0, enabled=16 (24) 
+disabled=0, enabled=8 (23) 
+disabled=0, enabled=4 (22) 
+disabled=0, enabled=2 (21) 
+disabled=0, enabled=1 (20) 
+Not used 
+ESB 
+MAV 
+ESB (ERR) 
+ ESB (END) 
+Not used 
+ Not used 
+ Service Request Enable (SRE) Register Status Byte (STB) Register 
+MSS  6  RQS 
+Service Request 
+Generation 
+Status Summary Message 
+ 
+Figure 7.6.4-1  Status byte register 
+ 
+  
+
+===== PDF_PAGE 344 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-24 
+Table 7.6.4-1  Description of each bit of status byte register  
+Bit Name Description 
+7 --- Not used 
+6 MSS Master Summary Status 
+Indicates that ESB (bit 5), MAV (bit 4), ERR (bit 3) or END (bit 2) of the 
+status byte register is set. Read using the *STB? query. 
+RQS Service Request 
+Indicates that the device is requesting a service to the controller. Read 
+by serial polling. 
+Cannot be used with 10/100/1000Base-T (Raw socket). Always 0. 
+5 ESB Event Status Bit 
+Indicates that a standard event specified by the standard event status 
+enable register has occurred. 
+4 MAV Message Available 
+Indicates that data is present in the output queue. When data is 
+present, 1 is set. When data is absent, 0 is set. 
+Cannot be used with Ethernet (10/100/1000Base-T). Always 0. 
+3 ERR Error Event Status (specific to the MT8821C) 
+Indicates that an event (error) specified by the ERR event status enable 
+register has occurred. 
+2 END End Event Status (specific to the MT8821C) 
+Indicates that an event (operation completed) specified by the END 
+event status enable register has occurred. 
+1 --- Not used 
+0 --- Not used 
+ 
+ Query 
+The status byte register can be read using the *STB? query or by serial poll. Reading by 
+serial poll causes bit 6 to be the RQS (service request) bit. Reading with the *STB? query 
+causes bit 6 to be the MSS (Master Status Summary) bit. Response is the decimal number 
+converted from the sum of the values obtained by binary-weighting the events that has 
+occurred. 
+Example: 
+Query *STB? 
+Response 96 
+(96 = 25 + 26    Bit 5 and bit 6 are set to 1:   
+Events specified by the standard event status enable register 
+have occurred.) 
+  
+
+===== PDF_PAGE 345 =====
+ 
+7.6 Status Report 
+Main 7-25 
+7 
+ 
+Main Remote Control 
+Status Byte Register  
+Queries t he status byte register value. Bit 6 of the status byte register is read out as MSS 
+(master summary status). 
+ Command/Query Argument Response Stat 
+*STB? ––––– register – 
+    register Status byte register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+bit0 = 20 = 1 Not used 
+bit1 = 21 = 2 Not used 
+bit2 = 22 = 4 END event status register 
+bit3 = 23 = 8 ERR event status register 
+bit4 = 24 = 16 MAV 
+bit5 = 25 = 32 ESB 
+bit6 = 26 = 64 MSS 
+bit7 = 27 = 128 Not used 
+ Remarks 
+––––– 
+  
+ Clear 
+To clear the status byte register, send the *CLS command 
+ 
+7.6.5 Service request enable register 
+The service request enable register sets the contents of which bit of the status byte register 
+occurs, to set MSS (bit 6) of the status byte (to 1). 
+Each bit of the service request enable register corresponds to contents of each bit of the 
+status byte register (however, bit 6 is not used.) 
+ Setting 
+Set the service request enable register by using the *SRE command. The parameter is the 
+decimal value converted from the sum of the values obtained by binary-weighing the 
+specified event. 
+Example: 
+To set MSS bit to 1 when ERR event has occurred: 
+*SRE 8 /*2
+3 = 8 is set because ERR is bit 3*/ 
+  
+
+===== PDF_PAGE 346 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-26 
+Service Request Enable Command  
+Sets the se rvice request enable register. When the event set in the service request enable 
+register occurs, the MSS bit (bit 6) of the status byte register becomes “1” (true).  
+ Command/Query Argument Response Stat 
+*SRE register ––––– – 
+*SRE? ––––– register  
+register Service request enable register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+bit0 = 20 = 1 Not used 
+bit1 = 21 = 2 Not used 
+bit2 = 22 = 4 END event status register 
+bit3 = 23 = 8 ERR event status register 
+bit4 = 24 = 16 MAV 
+bit5 = 25 = 32 ESB 
+bit6 = 26 = 64 Not used 
+bit7 = 27 = 128 Not used 
+ Remarks 
+From among the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 27 = 128, which 
+correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the service request enable register; the sum of values of 
+bits desired to be enabled becomes the parameter. 
+  
+ Query 
+Read using the *SRE? query. Response is the decimal value converted from the sum of the 
+values obtained by binary-weighing the specified bits. 
+ Clear 
+The following methods are available to clear the service request enable register:  
+• Send the *SRE 0 command 
+• Turn the power On 
+ 
+ 
+  
+
+===== PDF_PAGE 347 =====
+ 
+7.6 Status Report 
+Main 7-27 
+7 
+ 
+Main Remote Control 
+7.6.6 END event status register 
+The END event status register is an extended event status register specific to the MT8821C  
+for detecting an event concerning completion of operation. When the MT8821C enters the 
+status set for each bit, the corresponding bit becomes 1 (true). 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+Logical  OR 
+bit 7 
+bit 6 
+bit 5 
+bit 4 
+bit 3 
+bit 2 
+bit 1 
+bit 0 
+END Event Status Enable Register END Event Status Register 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+Reads by ESR2? Sets by ESE2 <n> 
+Reads by ESE2? 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+disabled=0, enabled=128 (27) 
+disabled=0, enabled=64 (26) 
+disabled=0, enabled=32 (25) 
+disabled=0, enabled=16 (24) 
+disabled=0, enabled=8 (23) 
+disabled=0, enabled=4 (22) 
+disabled=0, enabled=2 (21) 
+disabled=0, enabled=1 (20) 
+ESB summary message bit 
+(To bit 2 of status byte register)  
+Figure 7.6.6-1  END event status register 
+ 
+Table 7.6.6-1  Description of each bit of END event status register  
+When using W-CDMA, TD-SCDMA, LTE or GSM measurement software 
+Bit Description 
+7 Not used 
+6 Not used 
+5 Not used 
+4 Indicates that Audio measurements have been completed. 
+3 Indicates that transmission measurements on the 
+Fundamental Measurement screen have been completed. 
+2 Indicates that reception measurements on the Fundamental 
+Measurement screen have been completed. 
+1 Not used 
+0 Measurement/Sweep Completed 
+Occurs when measurement or sweep has been completed. 
+ 
+
+===== PDF_PAGE 348 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-28 
+Table 7.6.6-2  Description of each bit of END event status register  
+When using CDMA2000 or 1xEV-DO measurement software 
+Bit Description 
+7 Not used 
+6 Not used 
+5 Not used 
+4 Indicates that Audio measurement has been completed. 
+3 Indicates that transmission measurements on the 
+Fundamental Measurement screen have been completed, 
+except for Access Probe Power. 
+2 Indicates that reception measurements on the Fundamental 
+Measurement screen have been completed. 
+1 Indicates that the measurement for Access Probe Power on the 
+Fundamental Measurement screen has been completed. 
+Indicates that the measurement on the Access Probe 
+Measurement screen has been completed. 
+0 Indicates that measurements for all selected items Power on 
+the Fundamental Measurement screen have been completed. 
+Indicates that the measurement on the Access Probe 
+Measurement screen has been completed. 
+Indicates that the measurement on the Open Loop Time 
+Response screen has been completed. 
+Indicates that the measurement on the Multi Power 
+Measurement screen has been completed. 
+ 
+Table 7.6.6-3  Description of each bit of END event status register  
+When using SEQ measurement software 
+Bit Description 
+7 Not used 
+6 Not used 
+5 Not used 
+4 Not used 
+3 Indicates that measurements on the Fundamental 
+Measurement screen have been completed. 
+2 Not used 
+1 Not used 
+0 Measurement/Sweep Completed 
+Occurs when measurement or sweep has been completed. 
+ 
+ Query 
+Read using the ESR2? query. When readout is successful, the contents of the register are 
+cleared. 
+Example: 
+Query ESR2? 
+Response 1 
+(1 = 20     bit0: Measurement/sweep is completed)    
+
+===== PDF_PAGE 349 =====
+ 
+7.6 Status Report 
+Main 7-29 
+7 
+ 
+Main Remote Control 
+END Event Status Register Query  
+Reads the end event status register.  The event that occurred can be identified with the read 
+value. 
+ Command/Query Argument Response Stat 
+ESR2? ––––– register – 
+    register End event status register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+ When using W -CDMA, TD -SCDMA, LTE or GSM measurement 
+software 
+bit0 = 20 = 1 Measurement/sweep complete 
+bit1 = 21 = 2 Not used 
+bit2 = 22 = 4 Reception measurement complete 
+bit3 = 23 = 8 Transmission measurement complete 
+bit4 = 24 = 16 Audio measurement complete 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Not used 
+bit7 = 27 = 128 Not used 
+ When using CDMA2000 or 1xEV-DO measurement software 
+bit0 = 20 = 1 Measurement of all selected items complete 
+ (When Main Screen is Fundamental Measurement) 
+ Measurement complete 
+ (When Main Screen is Access Probe Measurement , Open Loop 
+Time Response or Multi Power Measurement) 
+bit1 = 21 = 2 Access Probe Power measurement complete 
+ (When Main Screen is Fundamental Measurement) 
+ Measurement complete 
+ (When Main Screen is Access Probe Measurement) 
+bit2 = 22 = 4 Reception measurement complete 
+bit3 = 23 = 8 Transmission measurement complete  
+(excepting Access Probe Power) 
+bit4 = 24 = 16 Audio measurement complete 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Not used 
+bit7 = 27 = 128 Not used 
+ Remarks 
+The parameter is the sum of the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 
+27 = 128, which correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the end event status enable register.  
+When the response is read, the end event status register is cleared. 
+   
+
+===== PDF_PAGE 350 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-30 
+ Clear 
+The following methods are available to clear the END status register. 
+• Read the status using the ESR2? query 
+• Send the *CLS command 
+• Turn the power On. 
+ 
+7.6.7 END event status enable register 
+Each bit of the END event status enable register corresponds to each bit of the END status 
+register. Logical OR of the bits is output to bit 2 of the status byte register.  
+That is, when any status specified by the END event status enable register has occurred, bit 
+2 of the status byte register becomes 1 (true). 
+ Setting 
+et the END event status enable register by using the ESE2 command. The parameter is 
+the decimal number converted from the sum of the values obtained by binary -weighing 
+the specified bits. 
+Example: 
+To set bit 2 of the status byte register to 1 when measurement has been completed:  
+ESE2 1 /*Measurement completion is bit 0, so 2
+0 = 1 is set.*/ 
+
+===== PDF_PAGE 351 =====
+ 
+7.6 Status Report 
+Main 7-31 
+7 
+ 
+Main Remote Control 
+END Event Status Enable Register  
+Sets the end  event status enable register. When the set end -event occurs, the  end event status 
+(END, bit 2) of the status byte register becomes “1” (true). 
+ Command/Query Argument Response Stat 
+ESE2 register ––––– – 
+ESE2? ––––– register  
+register End event status enable register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+ When using W -CDMA, TD -SCDMA, LTE or GSM measurement 
+software 
+bit0 = 20 = 1 Measurement/sweep complete 
+bit1 = 21 = 2 Not used 
+bit2 = 22 = 4 Reception measurement complete 
+bit3 = 23 = 8 Transmission measurement complete 
+bit4 = 24 = 16 Audio measurement complete 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Not used 
+bit7 = 27 = 128 Not used 
+ When using CDMA2000 or 1xEV-DO measurement software 
+bit0 = 20 = 1 All measurements complete 
+ (When Main Screen is Fundamental Measurement) 
+ Measurement complete 
+ (When Main Screen is Access Probe Measurement, Open Loop 
+Time Response or Multi Power Measurement) 
+bit1 = 21 = 2 Access Probe Power measurement complete 
+ (When Main Screen is Fundamental Measurement) 
+ Measurement complete 
+ (When Main Screen is Access Probe Measurement) 
+bit2 = 22 = 4 Reception measurement complete 
+bit3 = 23 = 8 Transmission measurement complete  
+(excepting Access Probe Power) 
+bit4 = 24 = 16 Audio measurement complete 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Not used 
+bit7 = 27 = 128 Not used 
+ Remarks 
+From among the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 27 = 128, which 
+correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the end event status enable register; the sum of values 
+of bits desired to be enabled becomes the parameter. 
+  
+
+===== PDF_PAGE 352 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-32 
+ Query 
+Read using the ESE2? query. Response is the decimal number converted from the sum of 
+the values obtained by binary-weighing the specified bits. 
+ Clear 
+The following methods are available to clear the END event status enable register:  
+• Send the ESE2 0 command 
+  
+
+===== PDF_PAGE 353 =====
+ 
+7.6 Status Report 
+Main 7-33 
+7 
+ 
+Main Remote Control 
+7.6.8 ERR event status register 
+The ERR (error) Event Status Register is an extended event status register specific to the 
+MT8821C for detecting an event concerning errors. When the MT8821C enters the status 
+set for each bit, the corresponding bit becomes 1 (true). 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+& 
+ 
+Logical  OR 
+bit 7 
+bit 6 
+bit 5 
+bit 4 
+bit 3 
+bit 2 
+bit 1 
+bit 0 
+ERR Event Status Enable Register ERR Event Status Register 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+Reads by ESR3? Sets by ESE3 <n> 
+Reads by ESE3? 
+7 
+6 
+5 
+4 
+3 
+2 
+1 
+0 
+disabled=0, enabled=128 (27) 
+disabled=0, enabled=64 (26) 
+disabled=0, enabled=32 (25) 
+disabled=0, enabled=16 (24) 
+disabled=0, enabled=8 (23) 
+disabled=0, enabled=4 (22) 
+disabled=0, enabled=2 (21) 
+disabled=0, enabled=1 (20) 
+ESB summary message bit 
+(To bit 3 of status byte register)  
+Figure 7.6.8-1  ERR event status register 
+ 
+Table 7.6.8-1  Description of each bit of ERR event status register  
+When using W-CDMA, TD-SCDMA, LTE or GSM measurement  
+Bit Description 
+7 Not used 
+6 Call Drop Error 
+Occurs when the MT8821C cannot demodulate signal of phone. 
+5 Not used 
+4 Call Processing Error 
+Indicates that an error has occurred during call processing. 
+3 Reception Measurement Error 
+Indicates that an error has occurred during reception 
+measurement. 
+2 Transmission Measurement Error 
+Indicates that an error has occurred during transmission 
+measurement. 
+1 Not used 
+0 Sync Loss (Bit Error Rate Measurement) 
+Indicates that synchronization is lost during bit error rate 
+measurement. 
+
+===== PDF_PAGE 354 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-34 
+Table 7.6.8-2  Description of each bit of ERR event status register  
+When using CDMA2000 or 1xEV-DO measurement software 
+Bit Description 
+7 Not used 
+6 Call Drop Error 
+Occurs when the MT8821C cannot demodulate signal of phone. 
+5 Not used 
+4 Call Processing Error 
+Indicates that an error has occurred during call processing. 
+3 Reception Measurement Error  
+Indicates that an error has occurred during reception measurement. 
+2 Transmission Measurement Error  
+Indicates that an error has occurred during transmission 
+measurement, except for Access Probe Power. 
+1 Access Probe Power Measurement Error 
+Indicates that an error has occurred during measurement for 
+Access Probe Power on the Fundamental Measurement. 
+Access Probe Measurement Error 
+Indicates that an error has occurred during measurement on the 
+Access Probe Measurement. 
+0 Open Loop Time Response Error 
+Indicates that an error has occurred during measurement on the 
+Open Loop Time Response. 
+Multi Power Measurement Error 
+Indicates that an error has occurred during measurement on the 
+Multi Power Measurement. 
+ 
+Table 7.6.8-3  Description of each bit of ERR event status register  
+When using SEQ measurement software 
+Bit Description 
+7 Not used 
+6 Not used 
+5 Not used 
+4 Not used 
+3 Not used 
+2 Measurement Error 
+Indicates that an error has occurred during a measurement. 
+1 Not used 
+0 Not used 
+ 
+ Query 
+Read using the ESR3? query. When readout is successful, the contents of the register are cleared. 
+Example: 
+Query ESR3? 
+Response 80 
+(80 = 24 + 26: bit 4 and bit 6 errors have occurred)   
+
+===== PDF_PAGE 355 =====
+ 
+7.6 Status Report 
+Main 7-35 
+7 
+ 
+Main Remote Control 
+Error Standard Event Status Register Query  
+Reads the error event status register.  The event that occurred can be identified with the read 
+value. 
+ Command/Query Argument Response Stat 
+ESR3? ––––– register – 
+    register Error event status register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+ When using W -CDMA, TD-SCDMA, LTE or GSM measurement 
+software: 
+bit0 = 20 = 1 Synchronization loss (bit error rate measurement) 
+bit1 = 21 = 2 Not used 
+bit2 = 22 = 4 Transmission measurement error 
+bit3 = 23 = 8 Reception measurement error 
+bit4 = 24 = 16 Call processing error 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Call drop error 
+bit7 = 27 = 128 Not used 
+ When using CDMA2000 or 1xEV-DO measurement software 
+bit0 = 20 = 1 Open Loop Time Response error 
+ (When Main Screen is Open Loop Time Response) 
+ Multi Power Measurement error 
+ (When Main Screen is Multi Power Measurement) 
+bit1 = 21 = 2 Access Probe Power measurement error 
+ (When Main Screen is Fundamental Measurement) 
+ Access Probe Measurement error 
+ (When Main Screen is Access Probe Measurement) 
+bit2 = 22 = 4 Transmission measurement error  
+(excepting Access Probe Power) 
+bit3 = 23 = 8 Reception measurement error 
+bit4 = 24 = 16 Call processing error 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Call drop error 
+bit7 = 27 = 128 Not used 
+ Remarks 
+The parameter is the sum of the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 
+27 = 128, which correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the error event status enable register. 
+When the Response is read, the error event status register is cleared.  
+  
+ Clear 
+The following methods are available to clear the ERR status register: 
+• Read the status using the ESR3? query 
+
+===== PDF_PAGE 356 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-36 
+• Send the *CLS command  
+• Turn the power On 
+ 
+7.6.9 ERR event status enable register 
+The ERR (Error) event status enable register is a register consisting of eight bits. Each bit of 
+the ERR event status enable register corresponds to that of the ERR status register. Logical 
+OR of the bits is output to bit 3 of the status byte register. 
+That is, when any status specified by the ERR event status enable register has occurred, bit 
+3 of the status byte register becomes 1 (true). 
+ Setting 
+Set the ERR event status enable register by using the ESE3 command. The parameter is 
+the decimal number converted from the sum of the values obtained by binary -weighing 
+the specified bits. 
+Example: 
+To set bit 3 of the status byte register to 1 when both the sending measurement 
+error and receiving measurement error have occurred: 
+ESE3 12 /*Errors correspond to bit 2 and bit 3, so 22 + 23 = 12 is set.*/ 
+
+===== PDF_PAGE 357 =====
+ 
+7.6 Status Report 
+Main 7-37 
+7 
+ 
+Main Remote Control 
+Error Event Status Enable Register  
+Sets the error  event status enable register. When the set error -event occurs, the error event 
+status (ERR, bit 3) of the status byte register becomes “1” (true). 
+ Command/Query Argument Response Stat 
+ESE3 register ––––– – 
+ESE3? ––––– register  
+register Error event status enable register 
+Value = bit0 + bit1 
++ ... + bit7 
+ 
+ When using W -CDMA, TD -SCDMA, LTE or GSM measurement 
+software 
+bit0 = 20 = 1 Synchronization loss (bit error rate measurement) 
+bit1 = 21 = 2 Not used 
+bit2 = 22 = 4 Transmission measurement error 
+bit3 = 23 = 8 Reception measurement error 
+bit4 = 24 = 16 Call processing error 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Call drop error 
+bit7 = 27 = 128 Not used 
+ When using CDMA2000 or 1xEV-DO measurement software 
+bit0 = 20 = 1 Open Loop Time Response error 
+ (When Main Screen is Open Loop Time Response) 
+ Multi Power Measurement error 
+ (When Main Screen is Multi Power Measurement) 
+bit1 = 21 = 2 Access Probe Power Measurement error 
+ (When Main Screen is Fundamental Measurement) 
+ Access Probe Measurement error 
+ (When Main Screen is Access Probe Measurement) 
+bit2 = 22 = 4 Transmission measurement error (excepting Access Probe Power) 
+bit3 = 23 = 8 Reception measurement error 
+bit4 = 24 = 16 Call processing error 
+bit5 = 25 = 32 Not used 
+bit6 = 26 = 64 Call drop error 
+bit7 = 27 = 128 Not used 
+ Remarks 
+From among the values 20 = 1, 21 = 2, 22 = 4, 23 = 8, 24 = 16, 25 = 32, 26 = 64, and 27 = 128, which 
+correspond to bits 1, 2, 3, 4, 5, 6 and 7 of the error event status enable register; the sum of values 
+of bits desired to be enabled becomes the parameter. 
+  
+ Query 
+Read using the ESE3? query. Response is the decimal number converted from the sum of 
+the values obtained by binary-weighing the specified bits.  
+
+===== PDF_PAGE 358 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-38 
+ Clear 
+The following methods are available to clear the ERR event status enable register:  
+• Send the ESE3 0 command 
+  
+
+===== PDF_PAGE 359 =====
+ 
+7.7 Establishing Synchronization 
+Main 7-39 
+7 
+ 
+Main Remote Control 
+7.7 Establishing Synchronization 
+This section describes how to establish synchronization between commands transmitted 
+from the computer with the operation of the MT8821C. 
+7.7.1 Difference of synchronization depending on measurement start 
+command 
+When measurement is started using the SNGLS command, command processing is assumed 
+to have been completed even when the actual measurement has not yet. That is, next 
+command is executed even if measurement is being executed. The SNGLS command is 
+effective when a measured value during measurement is read, and effective in measurement 
+where measurement is endless, such as bit error rate measurement. 
+In most measurements, it is necessary to read the measurement results after the 
+measurement has been completed. In this case, use SWP as a measurement start command. 
+Starting measurement using the SWP command puts the next command in wait status until 
+current measurement has been completed. Thus it is not necessary to provide special 
+processing for waiting for current measurement to be completed. 
+7.7.2 Establishing synchronization with *OPC? query 
+Sending the *OPC? query to MT8821C provides synchronization, as below. 
+When the response to *OPC? is 1, it indicates that the immediately preceding command was 
+completed. 
+Operation Complete  
+Sending the *OPC command sets bit 0 (operation complete) of the standard event status register 
+when all of the selected pending device operations have been completed. 
+When all of the selected pending operations have been completed, the *OPC? command sets “1” 
+in the output queue and waits until MAV occurs. 
+ Command/Query Argument Response Stat 
+*OPC ––––– ––––– – 
+*OPC? ––––– operation  
+operation Operation complete flag 
+1 Operation complete 
+ Remarks 
+––––– 
+  
+
+===== PDF_PAGE 360 =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-40. 
+Wait to Continue  
+During command execution, puts the next command in waiting status. 
+ Command/Query Argument Response Stat 
+*WAI ––––– ––––– – 
+    –––––  
+ Remarks 
+The *WAI command executes overlapped commands as sequential com mands. This command is 
+meaningless because MT8821C does not support overlapped commands 
+ 
+ 
+7.7.3 Establishing synchronization corresponding to status register 
+status 
+Sending the *STB?, *ESR?, ESR2? or ESR3? to MT8821C provides synchronization. Thus, 
+synchronization is established by waiting for the response to be the expected value. Event 
+status register must be reset just before raising the expected event. In addition, the *OPC 
+command must be sent before sending the target command when using the *ESR? query. 
+ 

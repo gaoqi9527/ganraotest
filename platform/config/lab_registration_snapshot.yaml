@@ -1,0 +1,31 @@
+# MT8821C 实验室实测 — 手动注网成功快照（2026-07-08）
+# 用于平台判定驻网状态，勿当作 B3 Desense 默认配置（当时为 B1 手动小区）
+
+instrument: mt8821_lte
+phone_serial: "00360365F000034"
+
+instrument_queries:
+  CALLSTAT?: "6"
+  CALLSTATIC?: "6"
+  BAND?: "1"
+  DLCHAN?: "300"
+  ULCHAN?: "18300"
+  BANDWIDTH?: "5MHZ"
+  OLVL?: "-50.0"
+  SIMMODELNUM?: "P0250"
+  TPUT_BLER?: "0.0000"
+  CALLREP?: "1,0"
+  RSRP?: "0"
+
+registration_rule:
+  callstat_registered_codes: [2, 6]
+  callstat_idle_code: 1
+  note: "本台 MT8821C 注网成功时 CALLSTAT=6，非文档中的 2"
+
+phone_side:
+  operator: "Jared Test Card"
+  mcc_mnc: "001/01"
+  earfcn: 300
+  band: "B1"
+  bandwidth_mhz: 5
+  voice_data: "IN_SERVICE"

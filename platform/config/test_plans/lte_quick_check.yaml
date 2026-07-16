@@ -1,0 +1,52 @@
+# LTE Quick Desense Check - for fast regression testing
+name: "LTE Quick Check"
+description: "Quick LTE-only desense check with fewer iterations"
+
+settings:
+  target_bler: 0.05
+  stabilisation_delay_s: 2.0
+  iterations: 1
+  attach_timeout_s: 20
+  attach_retry_count: 2
+  floor_margin_db: 0.5
+  power_sweep:
+    start_dbm: -85.0
+    stop_dbm: -105.0
+    step_db: 2.0
+    measurements_per_step: 100
+
+technologies:
+  - name: LTE
+    bands:
+      - B3
+      - B7
+      - B41
+
+scenarios:
+  - name: reference
+    display_name: "Reference"
+    reference: true
+    phone_state:
+      screen: off
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: screen_on_bright
+    display_name: "Screen On"
+    phone_state:
+      screen: on
+      brightness: 100
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: camera_preview
+    display_name: "Camera Preview"
+    phone_state:
+      emc_module: rear_camera
+      screen: on
+      brightness: 50
+      camera: preview
+      charging: false
+      usb_data: false

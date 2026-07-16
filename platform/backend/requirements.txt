@@ -1,0 +1,13 @@
+fastapi>=0.115
+uvicorn[standard]>=0.34
+sqlalchemy>=2.0
+alembic>=1.14
+pydantic>=2.10
+pydantic-settings>=2.7
+pyvisa>=1.14
+pyvisa-py>=0.7
+pyserial>=3.5
+pyyaml>=6.0
+openpyxl>=3.1
+python-multipart>=0.0.20
+sse-starlette>=2.2

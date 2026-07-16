@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desense 自动化测试中控台</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4f;
+      --text: #e8edf4;
+      --muted: #8b9cb3;
+      --blue: #4a90d9;
+      --green: #52b788;
+      --red: #e63946;
+      --amber: #e9a319;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #152030, var(--bg));
+    }
+    header h1 { font-size: 20px; font-weight: 700; }
+    header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .badge {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: #1e3a5f;
+      color: var(--blue);
+      border: 1px solid var(--blue);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 0;
+      min-height: calc(100vh - 80px);
+    }
+    aside {
+      border-right: 1px solid var(--border);
+      padding: 20px;
+      background: var(--panel);
+    }
+    main { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+    .row input { width: auto; margin: 0; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-secondary { background: #243044; color: var(--text); margin-top: 8px; }
+    .btn-success { background: var(--green); color: #052e1a; }
+    .status-pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .status-idle { background: #243044; color: var(--muted); }
+    .status-running { background: #1e3a5f; color: var(--blue); }
+    .status-wait { background: #3d2e00; color: var(--amber); }
+    .status-done { background: #1a3d2e; color: var(--green); }
+    .status-error { background: #3d1518; color: var(--red); }
+    .log-box {
+      flex: 1;
+      min-height: 280px;
+      background: #0a0e14;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 { font-size: 14px; margin-bottom: 12px; color: var(--muted); }
+    .prompt-box {
+      border: 2px solid var(--amber);
+      border-radius: 10px;
+      padding: 16px;
+      background: #2a2208;
+      display: none;
+    }
+    .prompt-box.visible { display: block; }
+    .prompt-box h3 { font-size: 15px; margin-bottom: 8px; }
+    .prompt-actions { display: flex; gap: 10px; margin-top: 12px; }
+    .prompt-actions input { flex: 1; margin: 0; }
+    .prompt-actions button { width: auto; min-width: 100px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th { background: #0d1b2a; color: var(--muted); }
+    .v-pass { color: var(--green); font-weight: 600; }
+    .v-fail { color: var(--red); font-weight: 600; }
+    .v-error { color: var(--red); }
+    .v-skip { color: var(--muted); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Desense 自动化测试中控台</h1>
+      <p>Nothing 全系 · 手机 ADB + 仪表半自动 · Phase 4</p>
+    </div>
+    <span class="badge" id="phaseBadge">空闲</span>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <label>ADB 设备</label>
+      <select id="deviceSelect"><option value="">（自动选择唯一设备）</option></select>
+      <button class="btn-secondary" type="button" onclick="refreshDevices()">刷新设备</button>
+
+      <label style="margin-top:8px">测试计划</label>
+      <select id="planSelect"></select>
+
+      <div class="row">
+        <input type="checkbox" id="dryRun" />
+        <label for="dryRun" style="margin:0">干跑模式（不接手机/仪表）</label>
+      </div>
+
+      <button class="btn-primary" id="startBtn" onclick="startRun()">开始测试</button>
+    </aside>
+
+    <main>
+      <div class="prompt-box" id="setupPrompt">
+        <h3>仪表配置</h3>
+        <p>请按实验室 SOP 配置频谱仪/综测仪（频率、带宽、参考电平等），完成后点击继续。</p>
+        <button class="btn-success" onclick="confirmSetup()">仪表已配置，继续</button>
+      </div>
+
+      <div class="prompt-box" id="measurePrompt">
+        <h3 id="measureTitle">输入仪表读数</h3>
+        <p id="measureDesc" style="color:var(--muted);font-size:13px;margin-bottom:8px"></p>
+        <div class="prompt-actions">
+          <input type="number" step="0.01" id="measureInput" placeholder="例如 -95.5" />
+          <button class="btn-success" onclick="submitMeasure()">提交</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>运行日志</h2>
+        <div class="log-box" id="logBox">等待开始...</div>
+      </div>
+
+      <div class="card hidden" id="resultCard">
+        <h2>测试结果 · <span id="overallVerdict"></span></h2>
+        <p id="reportPath" style="font-size:12px;color:var(--muted);margin-bottom:10px"></p>
+        <table>
+          <thead>
+            <tr>
+              <th>场景</th><th>模块</th><th>基准</th><th>干扰态</th><th>Δ</th><th>判定</th>
+            </tr>
+          </thead>
+          <tbody id="resultBody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const phaseLabels = {
+      idle: ['空闲', 'status-idle'],
+      running: ['运行中', 'status-running'],
+      wait_setup: ['等待仪表配置', 'status-wait'],
+      wait_measure: ['等待读数', 'status-wait'],
+      done: ['已完成', 'status-done'],
+      error: ['异常', 'status-error'],
+    };
+
+    async function api(path, options) {
+      const res = await fetch(path, options);
+      return res.json();
+    }
+
+    async function refreshDevices() {
+      const devices = await api('/api/devices');
+      const sel = document.getElementById('deviceSelect');
+      const current = sel.value;
+      sel.innerHTML = '<option value="">（自动选择唯一设备）</option>';
+      devices.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d.serial;
+        opt.textContent = `${d.serial}  ${d.apk_running ? 'APK✓' : 'APK✗'}`;
+        sel.appendChild(opt);
+      });
+      if (current) sel.value = current;
+    }
+
+    async function loadPlans() {
+      const plans = await api('/api/plans');
+      const sel = document.getElementById('planSelect');
+      sel.innerHTML = '';
+      plans.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.path;
+        opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function startRun() {
+      const plan = document.getElementById('planSelect').value;
+      const device = document.getElementById('deviceSelect').value;
+      const dry_run = document.getElementById('dryRun').checked;
+      const res = await fetch('/api/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan, device, dry_run }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || '启动失败');
+        return;
+      }
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('startBtn').disabled = true;
+    }
+
+    async function confirmSetup() {
+      await api('/api/confirm-setup', { method: 'POST' });
+      document.getElementById('setupPrompt').classList.remove('visible');
+    }
+
+    async function submitMeasure() {
+      const value = document.getElementById('measureInput').value;
+      if (!value) return;
+      await api('/api/measure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value: parseFloat(value) }),
+      });
+      document.getElementById('measureInput').value = '';
+      document.getElementById('measurePrompt').classList.remove('visible');
+    }
+
+    function verdictClass(v) {
+      if (v === 'PASS') return 'v-pass';
+      if (v === 'FAIL') return 'v-fail';
+      if (v === 'ERROR') return 'v-error';
+      return 'v-skip';
+    }
+
+    function renderState(state) {
+      const [label, cls] = phaseLabels[state.phase] || ['未知', 'status-idle'];
+      const badge = document.getElementById('phaseBadge');
+      badge.textContent = label;
+      badge.className = 'badge ' + cls;
+
+      const running = ['running', 'wait_setup', 'wait_measure'].includes(state.phase);
+      document.getElementById('startBtn').disabled = running;
+
+      document.getElementById('logBox').textContent =
+        state.logs.length ? state.logs.join('\n') : '等待开始...';
+      const logBox = document.getElementById('logBox');
+      logBox.scrollTop = logBox.scrollHeight;
+
+      document.getElementById('setupPrompt').classList.toggle(
+        'visible', state.phase === 'wait_setup'
+      );
+
+      const mp = state.measure_prompt;
+      const measureEl = document.getElementById('measurePrompt');
+      if (state.phase === 'wait_measure' && mp) {
+        measureEl.classList.add('visible');
+        document.getElementById('measureTitle').textContent = `输入读数 · ${mp.label}`;
+        document.getElementById('measureDesc').textContent =
+          `指标: ${mp.metric}  |  模块: ${mp.module_id || 'baseline'}`;
+        document.getElementById('measureInput').focus();
+      } else if (state.phase !== 'wait_measure') {
+        measureEl.classList.remove('visible');
+      }
+
+      if (state.report) {
+        const card = document.getElementById('resultCard');
+        card.classList.remove('hidden');
+        document.getElementById('overallVerdict').textContent = state.report.overall_verdict;
+        document.getElementById('overallVerdict').className = verdictClass(state.report.overall_verdict);
+        document.getElementById('reportPath').textContent = '报告目录: ' + state.report.output_dir;
+        const tbody = document.getElementById('resultBody');
+        tbody.innerHTML = '';
+        state.report.steps.forEach(s => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${s.name}</td>
+            <td><code>${s.module_id}</code></td>
+            <td>${s.baseline_db?.toFixed(2) ?? '-'}</td>
+            <td>${s.interference_db?.toFixed(2) ?? '-'}</td>
+            <td>${s.delta_db >= 0 ? '+' : ''}${s.delta_db?.toFixed(2) ?? '-'}</td>
+            <td class="${verdictClass(s.verdict)}">${s.verdict}</td>`;
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    async function poll() {
+      try {
+        const state = await api('/api/state');
+        renderState(state);
+      } catch (e) { /* 忽略轮询错误 */ }
+    }
+
+    document.getElementById('measureInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') submitMeasure();
+    });
+
+    refreshDevices();
+    loadPlans();
+    setInterval(poll, 800);
+    poll();
+  </script>
+</body>
+</html>

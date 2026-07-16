@@ -1,0 +1,236 @@
+
+===== PDF_PAGE 264 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-138 
+5.8.7 Calibration buttons 
+Touch < Calibration to calibrate. Calibration flattens the frequency characteristics of level 
+accuracy against input and output levels and adjusts the level accuracy changes caused by 
+internal temperature change. Calibration is performed after power is turned on or a 
+terminal to be tested is changed.  
+Band Calibration and Full Calibration can be performed by a single MT882 1C unit. Band 
+Calibration performs calibration within all the bands of the communication systems 
+supported by measurement software. Full Calibration performs calibration for RF 
+input/output bands for MT8821C.  
+Full Calibration is performed at regular calibration, so the user does not need to execute it 
+generally.  
+<Procedure> 
+1. Touch 
+< Menu in the Button Area to display the Menu button menu,  
+and touch < Calibration to display the Calibration menu.  
+ 
+Figure 5.8.7-1  Calibration Menu  
+ 
+2. Touch the desired button to perform the calibration in the Calibration menu.  
+Application scope of calibration data 
+The application scope of calibration data varies in Band Calibration and Full Calibration 
+depending on the measurement software in execution. Refer to the following table in details.  
+Example: 
+When Band Calibration is executed in SEQ, the same Band Calibration data can be 
+applied to W-CDMA, GSM, CDMA2000 1X, 1x EV-DO, TD-SCDMA, HSPA, SEQ, LTE, 
+Cat-M1, NB-IoT, and NTN NB-IoT. However, when switched to LTE (MIMO), Band 
+Calibration should be performed again. 
+ 
+  
+
+
+===== PDF_PAGE 265 =====
+ 
+5.8 Button Area 
+Main 5-139 
+5 
+ 
+Main Display Configuration and Functions 
+Table 5.8.7-1  Application Scope of Calibration Data  
+Measurement software  
+to which Data is  
+Applicable 
+Measurement  
+software in Execution 
+W, G,  
+1X, EV, 
+TD, HSPA 
+SEQ, L,  
+M1, 
+NB, 
+NTN 
+L  
+(TX ≥ 2)*1 
+L  
+(when using 
+Phone2 
+input/output)*2 
+Calibration Scope 
+W, G, 1X, EV, TD, HSPA     SG1, ≤ 2.7 GHz 
+SEQ, L, M1, NB, NTN     SG1,  
+≤ 3.8 GHz or 6 GHz*3 
+L (TX ≥ 2)*1     SG1 to 4*1,  
+≤ 3.8 GHz or 6 GHz*3 
+L (when using Phone2 
+input/output)*2     
+SG1 to 4*1,  
+≤ 3.8 GHz or 6 GHz*3 
+Phone1/2 
+*1: When MT8821C-025/026/027/028/029/030 is installed. 
+*2: When the one of the following conditions is met:  
+• Antenna Configuration is not Single. 
+• Number of DL SCC ≥ 4 and Tx Signal Source is duplicated DL signal. 
+• SCC UL Throughput Measurement is On.  
+*3: Executes up to 6 GHz when MT8821C-019 is installed.  
+  
+
+===== PDF_PAGE 266 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-140 
+5.8.7.1 Calibrating communication system band 
+Band Calibration performs calibration within all the bands of the communication system 
+supported by each of the measurement software options. Band Calibration takes less time 
+than Full Calibration.  
+To exclude the effects of the ambient temperature, it is best to consider ambient temperature 
+changes and periodically perform Band Calibration. Perform Band Calibration after 
+changing the tested UE, and other occasions when it is difficult to consider the effects of 
+ambient temperature.  
+Band Calibration 
+Performs calibration within all bands of communication system supported by measurement 
+software  
+ Command/Query Argument Response Stat 
+BANDCAL ––––– ––––– – 
+    –––––  
+ Remarks 
+––––– 
+  
+Band Calibration temperature [TD/L/M1/NB/NTN] 
+Performs calibration within all bands of communication system supported by measurement 
+software only when the change in the internal temperature of the MT882 1C since the last time 
+BANDCAL was performed exceeds the argument of this command. 
+ Command/Query Argument Response Stat 
+BANDCAL_TEMP temperature ––––– – 
+    temperature Change of internal temperature   
+Range 1.0 to 50.0 °C 
+Resolution 0.1 °C 
+ Remarks 
+––––– 
+ 
+ 
+  
+
+===== PDF_PAGE 267 =====
+ 
+5.8 Button Area 
+Main 5-141 
+5 
+ 
+Main Display Configuration and Functions 
+5.8.7.2 Calibrating all input/output bands 
+Full Calibration performs calibration within the RF I/O band (30 to 3800 MHz). The 
+following calibrations are additionally performed when the LTE option is loaded: 
+• Calibration of TX2/3/4 of Phone 1 (If MT8821C-025/026/027 is installed to Phone 1.) 
+• Calibration of TX2/3/4 of Phone 2 (If MT8821C-028/029/030 is installed to Phone 2.) 
+• Calibration in the 30 to 6000 MHz band (If MT8821C-019 is installed.) 
+Full Calibration is performed at regular calibration, so the user does not need to execute it 
+generally. 
+The time for the last Full Calibration is displayed at Full CAL Time on Maintenance 
+Information in System Config. 
+Note: 
+Wait at least 60 minutes after turning the power on before performing Full 
+Calibration. After performing Full Calibration once, perform Band Calibration at any 
+time between measurements, such as when replacing phones.  
+ 
+Full Calibration 
+Performs calibration for all the input/output bands of the MT8821C.  
+ Command/Query Argument Response Stat 
+FULLCAL ––––– ––––– – 
+    –––––  
+ Remarks 
+––––– 
+  
+  
+
+===== PDF_PAGE 268 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-142 
+5.8.7.3 Operation in calibration error 
+After FullCal or BandCal, it is queried if the calibration has successfully completed. If there 
+is any Fail log, an error log file is created. 
+Calibration Judgement 
+Queries if there is any Fail log in MT8821C when the calibration is judged if it has successfully 
+completed. This function is available only for remote control.  
+ Command/Query Argument Response Stat 
+CALJUDGEHIST? ––––– result – 
+    result Calibration evaluation result 
+PASS No Fail log remains. 
+FAIL Fail log remains. 
+ Remarks 
+FAIL is returned continuously until the error log is output to an external file. 
+  
+  
+
+===== PDF_PAGE 269 =====
+ 
+5.8 Button Area 
+Main 5-143 
+5 
+ 
+Main Display Configuration and Functions 
+5.8.8 Parameter Save/Recall buttons 
+By using < Parameter Save/Recall, MT8821C can save the set value for measurement 
+parameter as a parameter file. Measurement parameters that can be saved are all the 
+measurement parameters for the activated measurement software (used for the phone 
+under measurement).  
+Parameter saved/recalled by Parameter Saving/Recalling: 
+•Parameter depending on Measurement software 
+•Common external loss value of Phone 1 or Phone 2 
+•Setting value of System Configuration (other than Data, Time, Remote Interface) 
+When the software is LTE and one of the following conditions is met:  
+•Antenna Configuration is not Single. 
+•Number of DL SCC ≥ 4 and Tx Signal Source is duplicated DL signal. 
+•SCC UL Throughput Measurement is On. 
+The following is saved when executing Parameter Save at Phone 1.  
+•Phone 2 common external loss setting 
+•Phone 2 RF setting 
+In the Parameter Recall dialog box, the parameter files are displayed alphabetically and the 
+cursor is placed on the file saved last. 
+If 101 or more parameter files are stored in the folder, only 100 files are displayed on the 
+screen in reverse chronological order.  
+On MT8821C, the parameter settings for MT8820C can also be recalled.  
+File name: 
+Automatic file naming convention “WCAPR***.RPM” (“***” represents a serial number.) 
+User definition “(Up to 16 characters).PRM” 
+ 
+ 
+
+===== PDF_PAGE 270 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-144 
+5.8.8.1 Saving Parameter file 
+<Procedure> 
+1. Touch Menu in the Button area to open the Menu button menu. 
+2. Touch Parameter Save/Recall to open the Parameter Save/Recall menu. 
+3. Touch Save to open the Save Parameter. 
+4. Touch Save when using the default file name. 
+Save the parameter with default file name. 
+ 
+5. Touch ▼ to open the keyboard when specifying the file name. 
+ 
+6. Specify the file name using the keyboard. 
+7. Touch Save to save the parameter with specified file name. 
+Note: 
+During remote control, overwrite confirmation and other operations are not performed. 
+To prevent important data from being overwritten, use the default file name for 
+saving under remote control.  
+Save Parameter 
+Saves parameter settings as a file.  
+ Command/Query Argument Response Stat 
+PRMSAVE fnumber ––––– – 
+    fnumber File number (optional) 
+Range 0 to 999 
+ When omitted, the file is saved with the smallest number of those 
+unused.  
+ Remarks 
+The file saved with this command is assigned a name in the format of “default file name + file 
+number”. The default file name varies depending on the measurement software.  
+  
+

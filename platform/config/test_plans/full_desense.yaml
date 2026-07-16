@@ -1,0 +1,112 @@
+# Full Desense Sweep Test Plan — 11 scenarios
+name: "全频段 Desense 扫描"
+description: "11 个场景覆盖所有 LTE 和 NR 频段"
+
+settings:
+  target_bler: 0.05
+  stabilisation_delay_s: 3.0
+  iterations: 3
+  attach_timeout_s: 25
+  attach_retry_count: 2
+  floor_margin_db: 0.5
+  power_sweep:
+    start_dbm: -80.0
+    stop_dbm: -110.0
+    step_db: 1.0
+    measurements_per_step: 200
+
+technologies:
+  - name: LTE
+    bands: [B1, B3, B5, B7, B8, B20, B28, B38, B40, B41]
+  - name: NR
+    bands: [N1, N3, N28, N41, N77, N78, N79]
+
+scenarios:
+  - name: reference
+    display_name: "灭屏（基准态）"
+    reference: true
+    phone_state:
+      screen: off
+      camera: off
+      vibration: false
+      audio: false
+      cpu_load: false
+      glyph: false
+
+  - name: screen_on
+    display_name: "亮屏（最大亮度）"
+    phone_state:
+      screen: on
+      brightness: 255
+      camera: off
+      vibration: false
+      audio: false
+      cpu_load: false
+      glyph: false
+
+  - name: camera_rear_main
+    display_name: "后主摄录像"
+    phone_state:
+      emc_module: rear_camera
+      screen: on
+      brightness: 128
+      camera: preview
+      vibration: false
+      audio: false
+      cpu_load: false
+      glyph: false
+
+  - name: vibration
+    display_name: "马达振动"
+    phone_state:
+      emc_module: vibrator
+      screen: off
+      camera: off
+      vibration: true
+      audio: false
+      cpu_load: false
+      glyph: false
+
+  - name: audio_max
+    display_name: "音频播放（最大音量）"
+    phone_state:
+      emc_module: music
+      screen: off
+      camera: off
+      vibration: false
+      audio: true
+      cpu_load: false
+      glyph: false
+
+  - name: cpu_full
+    display_name: "CPU 满载"
+    phone_state:
+      emc_module: cpu_stress
+      screen: off
+      camera: off
+      vibration: false
+      audio: false
+      cpu_load: true
+      glyph: false
+
+  - name: glyph_on
+    display_name: "Glyph 灯带常亮"
+    phone_state:
+      emc_module: glyph_torch
+      screen: off
+      camera: off
+      vibration: false
+      audio: false
+      cpu_load: false
+      glyph: true
+
+  - name: combined
+    display_name: "亮屏+音频+振动"
+    phone_state:
+      screen: on
+      brightness: 255
+      camera: off
+      vibration: true
+      audio: true
+      cpu_load: false
+      glyph: false

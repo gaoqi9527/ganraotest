@@ -1,0 +1,47 @@
+PAGE 2245
+ 
+2.1 Common Parameters 
+LTE 2-3 
+2 
+ 
+LTE Parameters 
+2.1 Common Parameters 
+This section explains how to set common parameters. These parameter settings affect all 
+measurement screens.  
+ General 
+ 
+Test Parameter 
+This specifies the test parameter(s).When the test parameter value(s) is edited, the related 
+parameters are changed according to the test conditions. Additionally, Pass/Fail judgements can 
+be made about test results by using test parameters. 
+Refer to Section 2.9 “Test Parameters”. 
+ 
+ 
+Call Processing 
+This sets the call processing function on/off to switch the call connection mode. 
+ Command/Query Argument Response Stat 
+CALLPROC mode ----- 1 
+CALLPROC? ----- mode  
+mode Call processing function 
+ON On Available 
+OFF Off Not available 
+ARB Off (ARB) ARB mode 
+Initial value ON 12C or 13C software is installed. 
+ ARB Only 4xC software is installed. 
+ Remarks 
+When installing only the 4xC software, you can select ARB. 
+When selecting the ARB mode, Off (ARB) is displayed on the screen. 
+ 
+ 
+The parameters enclosed in the dashed-line boxes [1xC] on the Common Parameter screen 
+are displayed or hidden as shown in the following table, depending on the Call Processing 
+setting values. 
+Table 2.1.1-1  Display/Non -Display of [1xC]  
+Call 
+Processing 
+[1xC]  
+Display Remote command 
+On, Off Display Available 
+Off (ARB) No display Settable, but disabled 
+ 
+ 

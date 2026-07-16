@@ -1,0 +1,50 @@
+# MT8821C 最小自动化流程模板（LTE + 后摄录像）
+name: "LTE Rear Camera (MT8821C)"
+description: "用于实验室快速验证：驻网 + 后摄录像 + 灵敏度采样"
+
+settings:
+  target_bler: 0.05
+  stabilisation_delay_s: 3.0
+  iterations: 1
+  attach_timeout_s: 25
+  attach_retry_count: 2
+  floor_margin_db: 0.5
+  auto_configure_instrument: true
+  power_sweep:
+    start_dbm: -85.0
+    stop_dbm: -105.0
+    step_db: 2.0
+    measurements_per_step: 100
+
+# 线损/功率；带宽由 band_checklist_nt.yaml 按频段自动设置（B3=5MHz）
+instrument:
+  output_level_dbm: -85.0
+  ext_loss:
+    ul_db: 25.0
+    dl_db: 25.0
+
+technologies:
+  - name: LTE
+    bands:
+      - B3
+
+scenarios:
+  - name: reference
+    display_name: "Reference"
+    reference: true
+    phone_state:
+      emc_module: screen_off
+      screen: off
+      camera: off
+      charging: false
+      usb_data: false
+
+  - name: rear_camera
+    display_name: "Rear Camera Recording"
+    phone_state:
+      emc_module: rear_camera
+      screen: on
+      brightness: 50
+      camera: preview
+      charging: false
+      usb_data: false

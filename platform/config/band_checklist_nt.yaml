@@ -1,0 +1,37 @@
+# NT Desense 测试标准（T0/EVT 功耗测试方案）— LTE 频段参数
+# 来源: NT Desense 测试标准xlsx.xlsx / de-sense功耗测试方案
+
+phase: T0_EVT
+
+lte:
+  B1:  { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B2:  { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B3:
+    bandwidth_mhz: 5
+    channel_mode: scan
+    # B3 全信道扫描（5MHz），按 TX(UL) 信道：19200~19949
+    ul_channel_start: 19200
+    ul_channel_end: 19949
+    # FreqCalc 中信道（5MHz）：RX 1842.5 MHz / DLCHAN 1575，TX 1747.5 MHz / ULCHAN 19575
+    dl_channel: 1575
+    ul_channel: 19575
+    dl_freq_mhz: 1842.5
+    ul_freq_mhz: 1747.5
+    channel_step: 50
+  B4:  { bandwidth_mhz: 5,  channel_mode: manual }
+  B5:  { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B8:  { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B12: { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B17: { bandwidth_mhz: 5,  channel_mode: manual }
+  B18: { bandwidth_mhz: 5,  channel_mode: manual }
+  B19: { bandwidth_mhz: 5,  channel_mode: manual }
+  B20: { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B26: { bandwidth_mhz: 5,  channel_mode: three_channel }
+  B28: { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }
+  B38: { bandwidth_mhz: 5,  channel_mode: three_channel }
+  B40: { bandwidth_mhz: 10, channel_mode: scan, channel_step: 100 }
+  B41: { bandwidth_mhz: 10, channel_mode: scan, channel_step: 100 }
+  B42: { bandwidth_mhz: 10, channel_mode: scan, channel_step: 100 }
+  B48: { bandwidth_mhz: 10, channel_mode: scan, channel_step: 100 }
+  B66: { bandwidth_mhz: 5,  channel_mode: three_channel }
+  B71: { bandwidth_mhz: 5,  channel_mode: scan, channel_step: 50 }

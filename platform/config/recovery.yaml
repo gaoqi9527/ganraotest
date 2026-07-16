@@ -1,0 +1,34 @@
+defaults:
+  post_action_wait_s: 2.0
+  adb_reconnect_wait_s: 2.0
+  enable_phone_reboot_level5: true
+  phone_reboot_timeout_s: 180.0
+  phone_reboot_poll_s: 3.0
+  # attempt_index: 0,1,2... -> Level
+  level_by_attempt:
+    attach_fail_both: [2, 3, 4, 5]
+    attach_fail_instrument: [2, 3, 4, 5]
+    attach_fail_phone: [1, 2, 3, 4]
+    measure_fail: [2, 3, 4, 5]
+    default: [1, 2, 3, 4]
+
+profiles:
+  default: {}
+  conservative:
+    post_action_wait_s: 3.0
+    enable_phone_reboot_level5: false
+    level_by_attempt:
+      attach_fail_both: [1, 2, 3, 4]
+      attach_fail_instrument: [1, 2, 3, 4]
+      attach_fail_phone: [1, 1, 2, 3]
+      measure_fail: [1, 2, 2, 3]
+      default: [1, 2, 3, 4]
+  aggressive:
+    post_action_wait_s: 1.0
+    level_by_attempt:
+      attach_fail_both: [3, 4, 5, 5]
+      attach_fail_instrument: [3, 4, 5, 5]
+      attach_fail_phone: [2, 3, 4, 5]
+      measure_fail: [2, 3, 4, 5]
+      default: [2, 3, 4, 5]
+

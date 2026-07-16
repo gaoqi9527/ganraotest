@@ -1,0 +1,120 @@
+
+===== PDF_PAGE 267 =====
+ 
+5.8 Button Area 
+Main 5-141 
+5 
+ 
+Main Display Configuration and Functions 
+5.8.7.2 Calibrating all input/output bands 
+Full Calibration performs calibration within the RF I/O band (30 to 3800 MHz). The 
+following calibrations are additionally performed when the LTE option is loaded: 
+• Calibration of TX2/3/4 of Phone 1 (If MT8821C-025/026/027 is installed to Phone 1.) 
+• Calibration of TX2/3/4 of Phone 2 (If MT8821C-028/029/030 is installed to Phone 2.) 
+• Calibration in the 30 to 6000 MHz band (If MT8821C-019 is installed.) 
+Full Calibration is performed at regular calibration, so the user does not need to execute it 
+generally. 
+The time for the last Full Calibration is displayed at Full CAL Time on Maintenance 
+Information in System Config. 
+Note: 
+Wait at least 60 minutes after turning the power on before performing Full 
+Calibration. After performing Full Calibration once, perform Band Calibration at any 
+time between measurements, such as when replacing phones.  
+ 
+Full Calibration 
+Performs calibration for all the input/output bands of the MT8821C.  
+ Command/Query Argument Response Stat 
+FULLCAL ––––– ––––– – 
+    –––––  
+ Remarks 
+––––– 
+  
+  
+
+===== PDF_PAGE 268 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-142 
+5.8.7.3 Operation in calibration error 
+After FullCal or BandCal, it is queried if the calibration has successfully completed. If there 
+is any Fail log, an error log file is created. 
+Calibration Judgement 
+Queries if there is any Fail log in MT8821C when the calibration is judged if it has successfully 
+completed. This function is available only for remote control.  
+ Command/Query Argument Response Stat 
+CALJUDGEHIST? ––––– result – 
+    result Calibration evaluation result 
+PASS No Fail log remains. 
+FAIL Fail log remains. 
+ Remarks 
+FAIL is returned continuously until the error log is output to an external file. 
+  
+  
+
+===== PDF_PAGE 269 =====
+ 
+5.8 Button Area 
+Main 5-143 
+5 
+ 
+Main Display Configuration and Functions 
+5.8.8 Parameter Save/Recall buttons 
+By using < Parameter Save/Recall, MT8821C can save the set value for measurement 
+parameter as a parameter file. Measurement parameters that can be saved are all the 
+measurement parameters for the activated measurement software (used for the phone 
+under measurement).  
+Parameter saved/recalled by Parameter Saving/Recalling: 
+•Parameter depending on Measurement software 
+•Common external loss value of Phone 1 or Phone 2 
+•Setting value of System Configuration (other than Data, Time, Remote Interface) 
+When the software is LTE and one of the following conditions is met:  
+•Antenna Configuration is not Single. 
+•Number of DL SCC ≥ 4 and Tx Signal Source is duplicated DL signal. 
+•SCC UL Throughput Measurement is On. 
+The following is saved when executing Parameter Save at Phone 1.  
+•Phone 2 common external loss setting 
+•Phone 2 RF setting 
+In the Parameter Recall dialog box, the parameter files are displayed alphabetically and the 
+cursor is placed on the file saved last. 
+If 101 or more parameter files are stored in the folder, only 100 files are displayed on the 
+screen in reverse chronological order.  
+On MT8821C, the parameter settings for MT8820C can also be recalled.  
+File name: 
+Automatic file naming convention “WCAPR***.RPM” (“***” represents a serial number.) 
+User definition “(Up to 16 characters).PRM” 
+ 
+ 
+
+===== PDF_PAGE 270 =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-144 
+5.8.8.1 Saving Parameter file 
+<Procedure> 
+1. Touch Menu in the Button area to open the Menu button menu. 
+2. Touch Parameter Save/Recall to open the Parameter Save/Recall menu. 
+3. Touch Save to open the Save Parameter. 
+4. Touch Save when using the default file name. 
+Save the parameter with default file name. 
+ 
+5. Touch ▼ to open the keyboard when specifying the file name. 
+ 
+6. Specify the file name using the keyboard. 
+7. Touch Save to save the parameter with specified file name. 
+Note: 
+During remote control, overwrite confirmation and other operations are not performed. 
+To prevent important data from being overwritten, use the default file name for 
+saving under remote control.  
+Save Parameter 
+Saves parameter settings as a file.  
+ Command/Query Argument Response Stat 
+PRMSAVE fnumber ––––– – 
+    fnumber File number (optional) 
+Range 0 to 999 
+ When omitted, the file is saved with the smallest number of those 
+unused.  
+ Remarks 
+The file saved with this command is assigned a name in the format of “default file name + file 
+number”. The default file name varies depending on the measurement software.  
+  
+

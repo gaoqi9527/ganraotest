@@ -1,0 +1,302 @@
+
+===== PDF_PAGE 2727 =====
+ 
+LTE 4-1 
+4 
+ 
+LTE Fundamental Measurements 
+ 
+  LTE Fundamental Measurements 
+ 
+This chapter explains how to measure the fundamental RF characteristics of the UE.  
+ 
+4.1 Starting Measurement ................................................................................. 4-3 
+4.2 Power Measurement ................................................................................... 4-8 
+4.3 Occupied Bandwidth .................................................................................. 4-15 
+4.4 Spectrum Emission Mask .......................................................................... 4-20 
+4.5 Measuring Adjacent Channel Leakage Ratio (ACLR) ............................... 4-38 
+4.6 Modulation Analysis ................................................................................... 4-45 
+4.7 Throughput ................................................................................................ 4-80 
+4.8 CQI ............................................................................................................ 4-98 
+4.9 Power Template....................................................................................... 4-103 
+4.10 Power Control Tolerance ......................................................................... 4-112 
+4.11 View Window Operation .......................................................................... 4-126 
+
+
+===== PDF_PAGE 2728 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-2 
+
+
+===== PDF_PAGE 2729 =====
+ 
+4.1 Starting Measurement 
+LTE 4-3 
+4 
+ 
+LTE Fundamental Measurements 
+4.1 Starting Measurement 
+This starts measurement and queries measurement status. The measurement is e nabled at 
+all measurement screens. 
+Measurement can be started after setting all parameters required for measurement and 
+confirming the UE readiness and the status of the instrument. 
+Refer to Section 5.8.2.1 “Starting Measurement ” in “Mainframe.” 
+While measuring in specific conditions, the measurement indicator occasionally displays a 
+measurement status such as Measuring (Spectrum) or Measuring (UL CA Tx). At that time, 
+there are some restrictions. 
+Refer to Table 4.1.1-1 “Measurement Indicator or Error Message (MT8820C)”. 
+Refer to Table 4.1.1-2 “Measurement Indicator or Error Message (MT8821C)”. 
+Single Measure. & Start Call 
+This executes Start Call after measuring in Single mode. 
+ Command/Query Argument Response Stat 
+SWPANDPG ----- ----- – 
+    -----  
+ Remarks 
+This function is used for measuring PRACH in Idle state, etc. 
+ 
+ 
+  
+
+===== PDF_PAGE 2730 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-4 
+ Status and Error Messages 
+The status area displays a message to indicate the measurement status. Table 4.1.1-1 and 
+Table 4.1.1-2 show the details of the indicators and messages. 
+Refer to Section 5.2.6 “Measurement Status” in “Mainframe”. 
+Table 4.1.1-1  Measurement Indicator or Error Message (MT8820C) 
+Measurement Indicator Details 
+Measuring Measuring  
+Measuring (Spectrum) Measuring* 
+Stop Measurement stop 
+End Normal end 
+End Pass Normal end Pass 
+End Fail Normal end Fail 
+No display No measurement 
+Error Message Details 
+Level over Over input for setting input level 
+Reference Signal not found Cannot detect synchronized word 
+Measurement Fail Measurement Fail 
+Time out Cannot establish synchronization in the 
+specified time 
+Under Synchronous Establishment Establishing synchronous 
+Sync loss Asynchronous 
+*: The Measuring dialog is displayed during occupied bandwidth, spectrum emission mask, 
+and adjacent channel leakage power measurements, when Channel Bandwidth is 10 MHz 
+or more. 
+In this case, there are following restrictions: 
+• RX Measurements (Throughput, CQI) are not supported. 
+• The UE Power monitor value is inaccurate. 
+• If TPC Pattern is set to AUTO during Continuous measurement, normal operation 
+is disabled. 
+
+===== PDF_PAGE 2731 =====
+ 
+4.1 Starting Measurement 
+LTE 4-5 
+4 
+ 
+LTE Fundamental Measurements 
+Table 4.1.1-2  Measurement Indicator or Error Message (MT8821C) 
+Measurement Indicator Details 
+Measuring Measuring  
+Measuring (UL CA Tx) Measuring*1*2 
+Stop Measurement stop 
+End Normal end 
+End Pass Normal end Pass 
+End Fail Normal end Fail 
+No display No measurement 
+Error Message Details 
+Level over Over input for setting input level 
+Reference Signal not found Cannot detect synchronized word 
+Measurement Failed Measurement Fail 
+Time out Cannot establish synchronization in the 
+specified time 
+Under Synchronous Establishment Establishing synchronous 
+Sync loss Asynchronous 
+Error Message (UL CA) Details 
+Level Over Input exceeds the set input level in all CCs. 
+Level Over (PCC) Input exceeds the set input level in PCC.*3 
+Level Over (SCC-1) Input exceeds the set input level in SCC-1.*3 
+Reference Signal not found Synchronization word cannot be detected in all 
+CCs. 
+Reference Signal not found (PCC) Synchronization word cannot be detected in 
+PCC. 
+Reference Signal not found (SCC-1) Synchronization word cannot be detected in 
+SCC-1. 
+Measurement Failed Measurement failed in all CCs. 
+Measurement Failed (PCC) Measurement failed in PCC. 
+Measurement Failed (SCC-1) Measurement failed in SCC-1. 
+Time out Synchronization cannot be established within 
+the specified time in all CCs. 
+Time out (PCC) Synchronization cannot be established within 
+the specified time in PCC. 
+Time out (SCC-1) Synchronization cannot be established within 
+the specified time in SCC-1. 
+Under Synchronous Establishment Establishing synchronous 
+Sync loss Asynchronous 
+*1: Indicates that the power measurement, occupied bandwidth measurement, spectrum 
+emission mask measurement, adjacent channel leak power measurement, or 
+modulation analysis is On when Channel Coding is UL CA. 
+*2: The following restrictions apply if the power measurement, occupied bandwidth 
+measurement, spectrum emission mask measurement, adjacent channel leak power 
+measurement, or modulation analysis is On when Channel Coding is 
+non Contiguous 
+UL CA. 
+• RX Measurements (Throughput, CQI) are not supported. 
+• The UE Power monitor value is inaccurate. 
+• If parameter is changed during Continuous measurement, normal operation is 
+disabled. 
+*3: It is only for non Contiguous UL CA. 
+
+===== PDF_PAGE 2732 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-6 
+Measure Status 
+Queries the current measurement status. 
+ Command/Query Argument Response Stat 
+MSTAT? ----- m_status – 
+    m_status Measurement status 
+0 Normal termination 
+2 Level over 
+4 Measurement cannot be performed 
+5 Synchronization word cannot be detected 
+6 Establishing synchronization 
+7 Synchronization loss 
+9 Not yet measured 
+12 Transmission measurement timeout 
+13 Reception measurement timeout 
+ Remarks 
+If the measurement mode is Fast, the status will be 0 (normal end) when all the measurements 
+of the times set by Meas.Count end normally. 
+If the measurement mode is Normal, the status will be 0 (normal end) when the first 
+measurement ends normally, regardless of the times set by Meas.Count. 
+ 
+ 
+ 
+Tx Measure Status 
+Queries the current TX measurement status. 
+ Command/Query Argument Response Stat 
+TXMSTAT? ----- m_status – 
+    m_status TX measurement status 
+0 Normal termination 
+2 Level over 
+4 Cannot perform measurement. 
+5 Training sequence not found 
+9 Not yet measured 
+12 Timeout 
+ Remarks 
+If the measurement mode is Fast, the status will be 0 (normal end) when all the measurements 
+of the times set by Meas.Count end normally. 
+If the measurement mode is Normal, the status will be 0 (normal end) when the first 
+measurement ends normally, regardless of the times set by Meas.Count. 
+ 
+ 
+ 
+
+===== PDF_PAGE 2733 =====
+ 
+4.1 Starting Measurement 
+LTE 4-7 
+4 
+ 
+LTE Fundamental Measurements 
+Rx Measure Status 
+Queries the current Rx measurement status. 
+ Command/Query Argument Response Stat 
+RXMSTAT? ----- m_status – 
+    m_status Rx measurement status 
+0 Normal termination 
+6 Establishing synchronization 
+7 Synchronization loss 
+9 Not yet measured 
+13 Rx measurement timeout 
+ Remarks 
+----- 
+ 
+ 
+  
+
+===== PDF_PAGE 2734 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-8 
+4.2 Power Measurement 
+This section explains how to measure the UE TX power.  
+When performing UL CA on the MT8821C, the PCC and SCC-1 measurement results can be 
+queried by the remote command argument cc. The operation that omits the argument cc is 
+the same as that for non CA/DL CA. The argument cc. can be specified only on the 
+MT8821C.  
+ Screen Display of Measurement Results 
+4.2.1.1 non CA / DL CA 
+Figure 4.2.1.1-1 shows the screen display of TX power measurement results for non CA or 
+DL CA. 
+ 
+Figure 4.2.1.1-1  Screen Display of TX Power Measurement Result   
+ 
+TX Power 
+1. TX power (average value/maximum value/minimum value) (dBm)  
+ 
+Channel Power 
+2. TX power of channel bandwidth(average value/maximum value/minimum value) (dBm) 
+The TX power measurement bandwidth for each channel is different at TX Power and 
+Channel Power. Table 4.2.1.1-1 shows the relationship between channel bandwidth and TX 
+power measurement bandwidth. 
+Table 4.2.1.1-1  Relationship between Channel Bandwidth and  
+TX Power Measurement Bandwidth 
+Channel Bandwidth 
+(MHz) 
+TX Power Measurement Bandwidth (MHz) 
+TX Power Channel Power 
+1.4 1.4 1.08 
+3.0 3 2.7 
+5 5 4.5 
+10 10 9.0 
+15 15 13.5 
+20 20 18 
+  
+ 
+1 
+2 
+
+===== PDF_PAGE 2735 =====
+ 
+4.2 Power Measurement 
+LTE 4-9 
+4 
+ 
+LTE Fundamental Measurements 
+4.2.1.2 UL CA [20C] 
+When performing UL CA on the MT8820C, measure TX power of each CC by the PCC and 
+SCC-1 phones or the MT8820C. The display screen of TX power measurement results is the 
+same as that for non CA / DL CA. 
+Refer to Section 4.2.1.1 "non CA / DL CA ”. 
+4.2.1.3 UL CA [21C] 
+Figure 4.2.1.3-1 shows the screen display of TX power measurement results for UL CA. The 
+measurement results of Total, PCC, and SCC-1 are displayed respectively. Additionally, 
+Table 4.2.1.3-1 shows the conditions where measurement results are displayed. 
+ 
+Figure 4.2.1.3-1  Screen Display of TX Power Measurement Results  (Contiguous UL CA) 
+ 
+Table 4.2.1.3-1  C onditions Where TX Power Measurement Results Are Displayed 
+Measurement Result Contiguous UL CA non Contiguous 
+UL CA 
+Fast Power 
+Measurement 
+= ON 
+Total Tx Power    
+PCC Tx Power    
+Channel Power    
+SCC-1 Tx Power    
+Channel Power    
+ 
+The bandwidth of TX power measurement per channel bandwidth differs between TX Power 
+and Channel Power. For the relationship of channel bandwidth and TX power measurement 
+bandwidth, refer to Table 4.2.1.1-1. However, measurement bandwidth of Total TX Power in 
+Contiguous UL CA is decided by the following formula in 3GPP TS36.521-1 5.4.2A. 
+BWChannel_CA = Fedge,high – Fedge,low  [MHz]. 
+  
+

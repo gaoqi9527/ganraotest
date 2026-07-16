@@ -1,0 +1,259 @@
+
+===== PDF_PAGE 2970 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-76
+ 
+ Rx Measurement Setup Parameter Setting Commands 
+Commands for setting Rx Measurement parameters in a setting window, available on all measurement screens. 
+Table 6.7-1  Rx Measurement Setup Parameter Setting Commands 
+Function Command Query Response Remarks 
+Throughput 
+ Number of Sample TPUT_SAMPLE sample TPUT_SAMPLE? sample sample = 1 to 99999999 
+ Early Decision TPUT_EARLY on_off TPUT_EARLY? on_off on_off = ON, OFF 
+  Target CC TPUT_EARLY_TARCC cc TPUT_EARLY_TARCC? cc cc = PCC_SCC, SCC, PCC 
+  Target CC (Each) 
+TPUT_EARLY_EACH 
+on_off_pcc,on_off_scc1,o
+n_off_scc2,on_off_scc3,o
+n_off_scc4,on_off_scc5,o
+n_off_scc6,on_off_scc7 
+TPUT_EARLY_EACH? 
+on_off_pcc,
+on_off_scc1
+,on_off_scc
+2,on_off_sc
+c3,on_off_s
+cc4,on_off_
+scc5,on_off
+_scc6,on_of
+f_scc7 
+on_off_pcc,on_off_scc1,on
+_off_scc2,on_off_scc3,on_
+off_scc4,on_off_scc5,on_o
+ff_scc6,on_off_scc7 = ON, 
+OFF 
+CQI 
+ Number of Sample CQI_SAMPLE sample CQI_SAMPLE? sample sample = 1 to 9999 
+Range of Counting CQI_RANGE range CQI_RANGE? range range = 0 to 15 
+RX Measurement Timeout Length RX_TIMEOUT time RX_TIMEOUT? time time = 1 to 60 s 
+  
+
+===== PDF_PAGE 2971 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.8
+ 
+Fundamental Measurement Parameter Setting Commands
+ 
+LTE
+ 6-77
+  
+ Fundamental Measurement Parameter Setting Commands 
+Commands for setting Fundamental Measurement parameters in a setting window, available on all measurement screens. 
+Table 6.8-1  Fundamental Measurement Parameter Setting Commands 
+Function Command Query Response Remarks 
+Measurement Mode MEASMODE mode MEASMODE? mode mode = NORM, FAST 
+Measurement Item MEASITEM item MEASITEM? item 
+item = NORMAL, PWRTEMP, 
+PCT, EVMEXP, SRS, PRACH,  
+MONITOR 
+Power Measurement 
+ 
+On/Off PWR_MEAS on_off PWR_MEAS? on_off on_off = ON, OFF 
+Meas.Count PWR_AVG avg_count PWR_AVG? avg_count avg_count = 1 to 1000 
+Power Template 
+ On/Off PWRTEMP_MEAS on_off PWRTEMP_MEAS? on_off on_off = ON, OFF 
+Meas.Count PWR_AVG avg_count PWR_AVG? avg_count avg_count = 1 to 1000 
+Occupied Bandwidth 
+ 
+On/Off OBW_MEAS on_off OBW_MEAS? on_off on_off = ON, OFF 
+Meas.Count OBW_AVG avg_count OBW_AVG? avg_count avg_count = 1 to 1000 
+Spectrum Emission Mask 
+ On/Off SEM_MEAS on_off SEM_MEAS? on_off on_off = ON, OFF 
+Meas.Count SEM_AVG avg_count SEM_AVG? avg_count avg_count = 1 to 1000 
+Adjacent Channel Power 
+ 
+On/Off ACLR_MEAS on_off ACLR_MEAS? on_off on_off = ON, OFF 
+Meas.Count ACLR_AVG avg_count ACLR_AVG? avg_count avg_count = 1 to 1000 
+ 
+
+===== PDF_PAGE 2972 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-78
+ 
+Table 6.8-1  Fundamental Measurement Parameter Setting Commands (Cont’d) 
+Function Command Query Response Remarks 
+Modulation Analysis     
+ On/Off MOD_MEAS on_off MOD_MEAS? on_off on_off = ON, OFF 
+ Meas.Count MOD_AVG avg_count MOD_AVG? avg_count avg_count = 1 to 1000 
+Throughput TPUT_MEAS on_off TPUT_MEAS? on_off on_off = ON, OFF 
+CQI CQI_MEAS on_off CQI_MEAS? on_off on_off = ON, OFF 
+Setup Measurement All Items 
+ALLMEASITEMS 
+pwr,pwr_avg, 
+obw,obw_avg,… 
+ALLMEASITEMS? pwr,pwr_avg, 
+obw,obw_avg,…  
+All Measurement Items Off ALLMEASITEMS_OFF ----- -----  
+  
+
+===== PDF_PAGE 2973 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.9
+ 
+Test Parameter Limit Setting Commands
+ 
+LTE
+ 6-79
+  
+ Test Parameter Limit Setting Commands 
+Commands for setting the limit values of the Pass/ Fail evaluation when selecting the test parameters. These commands are 
+available for all measurement screens. 
+Table 6.9-1  Test Parameter Limit Setting Commands 
+Function Command Query Response Remarks 
+6.2.2 UE Maximum Output Power (3GPP TS36.521-1) 
+ TX - Max. Power (QPSK/1RB) 
+TX - Max. Power (QPSK/PartialRB) 
+TP_MAXPWR_LL limit TP_MAXPWR_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MAXPWR_UL limit TP_MAXPWR_UL? limit limit = –99.9 to 99.9 dBm 
+6.2.3 Maximum Power Reduction (MPR) 
+ 
+TX - Max. Power (QPSK/FullRB) 
+TP_MPR1_LL limit TP_MPR1_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MPR1_UL limit TP_MPR1_UL? limit limit = –99.9 to 99.9 dBm 
+ TX - Max. Power (16QAM/PartialRB) 
+TP_MPR2_LL limit TP_MPR2_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MPR2_UL limit TP_MPR2_UL? limit limit = –99.9 to 99.9 dBm 
+ 
+TX - Max. Power (16QAM/FullRB) 
+TP_MPR3_LL limit TP_MPR3_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MPR3_UL limit TP_MPR3_UL? limit limit = –99.9 to 99.9 dBm 
+ 
+TX - Max. Power (64QAM/PartialRB) 
+TP_MPR4_LL limit TP_MPR4_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MPR4_UL limit TP_MPR4_UL? limit limit = –99.9 to 99.9 dBm 
+ TX - Max. Power (64QAM/FullRB) 
+TP_MPR5_LL limit TP_MPR5_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MPR5_UL limit TP_MPR5_UL? limit limit = –99.9 to 99.9 dBm 
+ 
+TX - Max. Power (256QAM/FullRB) 
+TP_MPR6_LL limit TP_MPR6_LL? limit limit = –99.9 to 99.9 dBm 
+ TP_MPR6_UL limit TP_MPR6_UL? limit limit = –99.9 to 99.9 dBm 
+  
+
+===== PDF_PAGE 2974 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-80
+ 
+Table 6.9-1  Test Parameter Limit Setting Commands (Cont’d) 
+Function  Command Query Response Remarks 
+6.2.5 Configured UE transmitted Output Power 
+ TX2 - Configured Power (Test Point 1) TP_CONFPWR1_TOL limit TP_CONFPWR1_TOL? limit limit = 0.0 to 99.9 dB 
+ TX2 - Configured Power (Test Point 2) TP_CONFPWR2_TOL limit TP_CONFPWR2_TOL? limit limit = 0.0 to 99.9 dB 
+ TX2 - Configured Power (Test Point 3) TP_CONFPWR3_TOL limit TP_CONFPWR3_TOL? limit limit = 0.0 to 99.9 dB 
+6.2.5A.4 Configured UE transmitted Output Power for CA (intra-band non-contiguous DL CA and UL CA) 
+ TX2 - Configured Power (Test Point 1) TP_CONFPWR1_LL 
+limit,NONCONT 
+TP_CONFPWR1_LL? 
+NONCONT limit limit = –99.9 to 99.9 dBm 
+ TX2 - Configured Power (Test Point 2) TP_CONFPWR1_UL 
+limit,NONCONT 
+TP_CONFPWR1_UL? 
+NONCONT limit limit = –99.9 to 99.9 dBm 
+ TX2 - Configured Power (Test Point 2) TP_CONFPWR2_LL 
+limit,NONCONT 
+TP_CONFPWR2_LL? 
+NONCONT limit limit = –99.9 to 99.9 dBm 
+  
+
+===== PDF_PAGE 2975 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.9
+ 
+Test Parameter Limit Setting Commands
+ 
+LTE
+ 6-81
+  
+Table 6.9-1  Test Parameter Limit Setting Commands (Cont’d) 
+Function  Command Query Response Remarks 
+6.3.2 Minimum Output Power 
+ TX - Min. Power TP_MINPWR_UL limit TP_MINPWR_UL? limit limit = –99.9 to 99.9 dBm 
+6.3.4.1 General ON/OFF time mask 
+ TX2 - General Time Mask 
+TP_TMASK_GEN_TOL limit TP_TMASK_GEN_TOL? limit limit = 0.0 to 99.9 dB 
+ TP_OFFPWR_UL limit TP_OFFPWR_UL? limit limit = –99.9 to 99.9 dBm 
+6.3.4.2 PRACH and SRS time mask 
+ 
+Idle/Call - PRACH Time Mask 
+TP_TMASK_PRACH_TOL limit TP_TMASK_PRACH_TOL? limit limit = 0.0 to 99.9 dB 
+ TP_OFFPWR_UL limit TP_OFFPWR_UL? limit limit = –99.9 to 99.9 dBm 
+ TX3 - SRS Time Mask TP_TMASK_SRS_TOL limit TP_TMASK_SRS_TOL? limit limit = 0.0 to 99.9 dB 
+6.3.5.1 Power Control Absolute power tolerance 
+ TX3 - Absolute Power (Test Point1) 
+TX3 - Absolute Power (Test Point2) TP_PCTABS_TOL limit TP_PCTABS_TOL? limit limit = 0.0 to 99.9 dB 
+6.3.5.2 Power Control Relative power tolerance 
+ TX3 - Relative Power (Sub-test A) TP_PCTREL_A_TOL limit TP_PCTREL_A_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Sub-test B) TP_PCTREL_B_TOL limit TP_PCTREL_B_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Sub-test C) TP_PCTREL_C_TOL limit TP_PCTREL_C_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Sub-test D) TP_PCTREL_D_TOL limit TP_PCTREL_D_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Sub-test E) TP_PCTREL_E_TOL limit TP_PCTREL_E_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Sub-test F) TP_PCTREL_F_TOL limit TP_PCTREL_F_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Ramping Up A) TP_PCTREL_RMP_TOL limit 
+TP_PCTREL_RMP_CNG_TOL1 
+limit 
+TP_PCTREL_RMP_CNG_TOL2 
+limit 
+TP_PCTREL_RMP_CNG_TOL3 
+limit 
+TP_PCTREL_RMP_E limit 
+TP_PCTREL_RMP_TOL? 
+TP_PCTREL_RMP_CNG_TO
+L1? 
+TP_PCTREL_RMP_CNG_TO
+L2? 
+TP_PCTREL_RMP_CNG_TO
+L3? 
+TP_PCTREL_RMP_E? 
+limit limit = 0.0 to 99.9 dB 
+ TX3 - Relative Power (Ramping Up B) 
+ TX3 - Relative Power (Ramping Up C) 
+ TX3 - Relative Power (Ramping Down A) 
+ TX3 - Relative Power (Ramping Down B) 
+ TX3 - Relative Power (Ramping Down C) 
+ TX3 - Relative Power (Alternating) TP_PCTREL_ALT_TOL limit TP_PCTREL_ALT_TOL? limit limit = 0.0 to 99.9 dB 
+6.3.5.3 Aggregate power control tolerance 
+ TX3 - Aggregate Power (PUSCH Sub-test) TP_PCTAGG_PUSCH_TOL limit TP_PCTAGG_PUSCH_TOL? limit limit = 0.0 to 99.9 dB 
+ TX3 - Aggregate Power (PUCCH Sub-test) TP_PCTAGG_PUCCH_TOL limit TP_PCTAGG_PUCCH_TOL? limit limit = 0.0 to 99.9 dB 

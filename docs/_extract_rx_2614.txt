@@ -1,0 +1,233 @@
+ 
+Chapter 2  LTE Parameters 
+LTE 2-372 
+Table 2.9.2-1  Other Parameter Settings Changed by Test Parameters  (Cont’d) 
+Test No 
+Test Parameter 
+PCC SCC-x (for DL CA and UL CA) Call Processing Parameter Tx Measurement Parameter Fundamental Measurement Parameter 
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+RMC Configuration 
+UL RMC DL RMC 
+Special Subframe 
+Configuration(*10) 
+Input Level (*5) 
+Output Level (EPRE)  
+TPC Pattern 
+p-Max 
+p-Max On/Off 
+p0-NominalPUSCH 
+filterCoefficient 
+RAB Connection 
+powerRampingStep 
+preambleInitialReceivedTar
+getPower 
+preambleTransMax 
+ra-ResponseWindowSize 
+prach-ConfigIndex 
+nRB-CQI 
+Power Control Tolerance 
+Test Type 
+Measurement Method  
+Measurement Subframe  
+UL Number of RB 1 
+UL Number of RB 2 
+RB Change 
+Measurement Item 
+Power Measurement 
+Power Template 
+Power Control Tolerance 
+Occupied Bandwidth 
+Spectrum Emission Mask 
+Adjacent Channel Power 
+Modulation Analysis 
+Throughput 
+CQI 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+64QAM 
+256QAM 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+Number of RB 
+(*1) 
+MCS-Index  (*2) 
+Number of RB  
+(*3) 
+MCS -Index (*4) 
+33 TX3 - Relative 
+Power(Sub-test A) PUSCH Rel_A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 –10 –85 PUSCH Rel_A QPSK N/A TX 4 –10 –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+A N/A 10 N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+34 TX3 - Relative 
+Power(Sub-test B) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+35 TX3 - Relative 
+Power(Sub-test C) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+36 TX3 - Relative 
+Power(Sub-test D) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+37 TX3 - Relative 
+Power(Sub-test E) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+38 TX3 - Relative 
+Power(Sub-test F) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+B Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+39 TX3 - Relative 
+Power(Ramping Up A) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 23.2 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+UP Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+40 TX3 - Relative 
+Power(Ramping Up B) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 23.2 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+UP Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+41 TX3 - Relative 
+Power(Ramping Up C) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 23.2 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+UP Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+42 TX3 - Relative 
+Power(Ramping Down A) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 18 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DN Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+43 TX3 - Relative 
+Power(Ramping Down B) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 18 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DN Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+44 TX3 - Relative 
+Power(Ramping Down C) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 18 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DN Auto 40 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+45 TX3 - Relative 
+Power(Alternating) PUSCH N/A QPSK Disabl
+ed 
+Disabl
+ed N/A TX  4 10 –85 PUSCH N/A QPSK N/A TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+AL Auto 10 (*7) (*7) N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+46 TX3 - Relative Power  
+(SCC power increase) PUSCH Rel_IN QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 23.2 –85 PUSCH Rel_I
+N QPSK N/A TX 4 N/A –85 All 0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_I
+N Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+47 TX3 - Relative Power  
+(SCC power decrease) PUSCH Rel_D
+E QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 18 –85 PUSCH Rel_
+DE QPSK N/A TX 4 N/A –85 All  
+0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DE Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+48 
+TX3 - Relative Power  
+(PCC/SCC power 
+increase) 
+PUSCH Rel_IT QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 23.2 –85 PUSCH Rel_I
+T QPSK N/A TX 4 N/A –85 All 0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_I
+T Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+49 
+TX3 - Relative Power  
+(PCC/SCC power 
+decrease) 
+PUSCH Rel_D
+T QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 18 –85 PUSCH Rel_
+DT QPSK N/A TX 4 N/A –85 All  
+0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Rel_
+DT Auto 10 (*7) (*7) (*7) PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+50 TX3 - Aggregate 
+Power(PUSCH Sub-test) PUSCH Partial1 QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 0 –85 PUSCH Partial
+1 QPSK N/A TX 4 0 –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Agg N/A N/A N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+51 TX3 - Aggregate 
+Power(PUCCH Sub-test) PUCCH N/A N/A Disabl
+ed 
+Disabl
+ed TX TX  4 0 –85 PUCCH N/A N/A TX TX 4 N/A –85 Auto 
+(*11) 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) Agg N/A N/A N/A N/A N/A PCT (Off) (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) 
+52 TX3 - EVM with Exclusion 
+Period(QPSK) PUSCH EvmEx
+p QPSK Disabl
+ed 
+Disabl
+ed N/A TX 4 0 -85 PUSCH EvmE
+xp QPSK N/A TX 4 0 –85 Auto 
+(*12) 33 N/A -85 fc4 On dB2 -104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A EVM (Off) (Off) (Off) (Off) (Off) (Off) (On) (Off) (Off) 
+53 TX3 - EVM with Exclusion 
+Period(16QAM) PUSCH EvmEx
+p 16QAM Disabl
+ed 
+Disabl
+ed N/A TX  4 0 -85 PUSCH EvmE
+xp 16QAM N/A TX 4 0 –85 Auto 
+(*12) 33 N/A -85 fc4 On dB2 -104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A EVM (Off) (Off) (Off) (Off) (Off) (Off) (On) (Off) (Off) 
+54 TX3 - SRS Time Mask N/A N/A N/A Disabl
+ed 
+Disabl
+ed N/A TX 5 4.9 –85 N/A N/A N/A N/A TX 5 N/A –85 All 0dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A SRS (Off) (On) (Off) (Off) (Off) (Off) (Off) (Off) (Off) 
+55 RX - Reference Sensitivity PUSCH Ref. QPSK Disabl
+ed 
+Disabl
+ed Ref. Ref. 4 30 Ref. 
+(*14) PUSCH Ref. QPSK Ref. Ref. 4 30 Ref. 
+(*14) All +3dB 33 N/A –85 fc4 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off On On Off 
+56 RX - Max. Input Level PUSCH Ref. QPSK Disabl
+ed 
+Disabl
+ed Max Max 4 17.3 Max. 
+(*14) PUSCH Ref. QPSK Max. Max. 4 17.3 Max. 
+(*14) Auto 33 N/A –85 fc8 On dB2 –104 n6 sf10 3 (*9) N/A N/A N/A N/A N/A N/A Normal Off (Off) (Off) Off Off Off Off On Off 
+ 
+  

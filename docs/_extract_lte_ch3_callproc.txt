@@ -1,0 +1,279 @@
+
+===== PDF_PAGE 2720 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-36 
+3.6 Call Processing 
+This section explains the remote control, which queries the measurement start and status. 
+This function is available for all measurement screens. 
+ General 
+ 
+Start CALL [1xC] 
+This starts the call processing. 
+ Command/Query Argument Response Stat 
+CALLSA ----- ----- - 
+    -----  
+ Remarks 
+When Measurement Item is set to Normal, the measurement is terminated if Start Call or End 
+Call is performed during the Continuous measurement. 
+ 
+ 
+ 
+End CALL [1xC] 
+This finishes call processing. 
+ Command/Query Argument Response Stat 
+CALLSO ----- ----- - 
+    -----  
+ Remarks 
+When Measurement Item is set to Normal, the measurement is terminated if Start Call or End 
+Call is performed during the Continuous measurement 
+ 
+ 
+ 
+Refresh Call Status [1xC] 
+This clears UE Report and Call Processing error codes. 
+ Command/Query Argument Response Stat 
+CALLRFR ----- ----- - 
+    -----  
+ Remarks 
+----- 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2721 =====
+ 
+3.6 Call Processing 
+LTE 3-37 
+3 
+ 
+LTE Call Processing 
+Call Processing Status [1xC] 
+This queries call processing status and returns the status when querying.  
+ Command/Query Argument Response Stat 
+CALLSTAT? ----- seq_code - 
+    seq_code Status 
+0 Off Call processing function Off 
+1 Idle In idle state 
+2 Idle (Regist) In idle state after finishing 
+3 Registration During UE location registration 
+4 UE Origination Connecting from UE 
+5 NW Origination Connecting from MT8820C/MT8821C 
+6 Connected During transmission 
+13 Handover During handover 
+14 NW Release Terminating from MT8820C/MT8821C 
+15 UE Release Terminating from UE 
+16 Detach During detach 
+17 Setup Status transition state 
+ Remarks 
+----- 
+ 
+ 
+ 
+Call Processing Static Status [1xC] 
+This queries the call processing static status. A response is returned when the Call Processing 
+status is static (Off, Idle, Idle(Regist), or Connected). 
+ Command/Query Argument Response Stat 
+CALLSTATIC? ----- seq_code - 
+    seq_code Status 
+0 Off Call processing function Off 
+1 Idle In idle state 
+2 Idle (Regist) In idle state  after registering UE 
+location 
+6 Connected Communicating 
+ Remarks 
+This function can be used only by remote control. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2722 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-38 
+CS Fallback / Redirection [1xC] 
+This executes CS Fallback to W-CDMA / GSM / CDMA2000 /TD-SCDMA and Redirection to LTE 
+/ W-CDMA / GSM / CDMA2000 /1xEV-DO /TD-SCDMA. 
+ Command/Query Argument Response Stat 
+CSFB ----- ----- - 
+    -----  
+ Remarks 
+Specify the target for CS Fallback or Redirection with the Call Processing Parameter Inter RAT 
+Mobility setting value. 
+Refer to Section 2.5.15 “Inter RAT Mobility”.  
+ 
+On the Signaling tab, in the function menu, execute the Handover according to the Inter RAT 
+Mobility settings. The button name changes according to the setting value.  
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”. 
+  
+ 
+Swap Handover [1xC] [21C only] 
+This executes Swap Handover. Swap Handover swaps the values between Common Parameters 
+and Physical Channel Parameter s for the CC specified by Source CC for Swap Handover  and 
+Target CC for Swap Handover. 
+Refer to “Target CC for Swap Handover [1xC] [21C only]” in Section 2.5.15 “Carrier Aggregati
+on [21C] ”. 
+Refer to “Source CC for Swap Handover [1xC] [21C only]”  in Section 2.5.15 “ Carrier Aggrega
+tion [21C] ”.  
+ Command/Query Argument Response Stat 
+SWAPHO ––––– ––––– 1 
+    –––––  
+ Remarks 
+This executes Swap Handover for Carrier Aggregation.  
+When call processing state is not Connected, only the parameters of Source CC and Target CC 
+for Swap Handover are replaced.  
+It cannot be executed if the parameters are set as below. 
+● Tx Signal Source = duplicated DL signal 
+● Antenna Combination = Individual 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2723 =====
+ 
+3.6 Call Processing 
+LTE 3-39 
+3 
+ 
+LTE Call Processing 
+ SMS 
+ 
+Send SMS Message 
+This sends SMS Message. 
+ Command/Query Argument Response Stat 
+SENDSMS ----- ----- 1 
+    -----  
+ Remarks 
+This function is available only during remote control. 
+ 
+ 
+ 
+Send SMS Message (User Defined) [1xC] [21C only] 
+Sends a SMS message. Sends an arbitrary message as a command argument. 
+ Command/Query Argument Response Stat 
+SENDSMS_USER string ----- 3 
+    string SMS message to send. 
+ Remarks 
+Put the argument of SENDSMS_USER command in double quotes (“). 
+(Example) SENDSMS_USER “HELLO WORLD” 
+To use a double quote (“) inside a message, input it twice. 
+(Example) Message to send: ab”cd 
+Command: SENDSMS_USER “ab””cd” 
+Word Limit: Up to 160 alphanumeric characters and symbols.  
+ 
+On the Signaling tab, in the function menu, selecting SMS will display a screen for sending and 
+receiving SMS messages. 
+Refer to Section 5.7.2.1 “SMS” in “Mainframe”. 
+ 
+ 
+  
+
+===== PDF_PAGE 2724 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-40 
+Read SMS Message [1xC] [21C only] 
+Queries the received SMS (Short Message Service) Message. 
+ Command/Query Argument Response Stat 
+SMS_MSG? ----- 
+FLAG 
+string 
+receive - 
+    string Received word string 
+Initial value - 
+receive SMS reception state 
+1 Received 
+0 Not received 
+Initial value 0 
+ Remarks 
+Initial value is restored by Preset, SMSCLR command, or CALLREFRESH command. 
+A SMS message can be loaded by ASCII code in the range of 0x20 to 0x7E. A code outside the 
+range is converted to 0x20(SP). 
+ 
+ 
+ 
+SMS Message Clear [1xC] [21C only] 
+Clears the received message and flag value. 
+ Command/Query Argument Response Stat 
+SMSCLR ----- ----- – 
+    -----  
+ Remarks 
+----- 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2725 =====
+ 
+3.6 Call Processing 
+LTE 3-41 
+3 
+ 
+LTE Call Processing 
+ VoLTE [21C only] 
+This section explains about remote commands to start/end a VoLTE Echoback call and to query 
+the call status. All remote commands in this section are available only if the MX882164C is 
+installed.   
+ 
+VoLTE Start CALL [1xC] [21C only] 
+This starts a VoLTE call. 
+ Command/Query Argument Response Stat 
+IMS_CALLSA ––––– ––––– 3 
+    –––––  
+ Remarks 
+The VoLTE Start CALL button is displayed in the Function Menu on the Signaling tab. 
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”. 
+ 
+ 
+ 
+VoLTE End CALL [1xC] [21C only] 
+This ends a VoLTE call. 
+ Command/Query Argument Response Stat 
+IMS_CALLSO ––––– ––––– 3 
+    –––––  
+ Remarks 
+The VoLTE End CALL button is displayed in the Function Menu on the Signaling tab. 
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”. 
+ 
+ 
+
+===== PDF_PAGE 2726 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-42. 
+IMS Status [1xC] [21C only] 
+This queries the IMS status during a VoLTE call. 
+ Command/Query Argument Response Stat 
+IMS_CALLSTAT? ––––– seq_code – 
+    seq_code Status 
+0 Off No VoLTE call is connected.  
+1 Idle In idle state   
+2 Calling Connecting from UE 
+3 Ringing Connecting from MT8821C 
+4 Connected During communication 
+254 None  
+ Remarks 
+IMS status is shown by the call status indicator.  
+Refer to Section 5.2.7 “Call processing status” in “Mainframe”.  
+ 
+ 
+ 
+IMS Static Status [1xC] [21C only] 
+This queries the steady IMS status during a VoLTE call.  The status is returned when the IMS 
+status is in a steady state (Off, Idle, or Connected). 
+ Command/Query Argument Response Stat 
+IMS_CALLSTATIC? ––––– seq_code – 
+    seq_code Status 
+0 Off No VoLTE call is connected.  
+1 Idle In idle state  
+4 Connected During communication 
+-1 Timeout Timeout occurred. 
+ Remarks 
+This function can be used only by remote control. 
+ 
+ 
+ 

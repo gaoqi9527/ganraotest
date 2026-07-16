@@ -1,0 +1,267 @@
+{
+  "kind": "bler_sweep",
+  "title": "S13 BLER 扫功率 / 灵敏度",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "output_level_dbm": -55.0,
+  "measurements_per_step": 100,
+  "target_bler": 0.05,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "sweep_stop_dbm": -120.0,
+  "sensitivity_dbm": -85.6,
+  "sensitivity_rsrp_report": 0.0,
+  "achieved_bler": 1.0,
+  "sweep_data": [
+    {
+      "power_dbm": -85.0,
+      "bler": 1.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": false,
+      "rsrp_report": 0,
+      "rsrp_raw": "0.0000\n0\n0.0000",
+      "retry_count": 1,
+      "bler_raw": "999999\n0",
+      "bler_abnormal": true,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -85.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0.0000",
+      "retry_count": 0,
+      "bler_raw": "0",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "first_fail_confirm"
+    },
+    {
+      "power_dbm": -85.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.1,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.2,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.3,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.4,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.5,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.6,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.7,
+      "bler": 0.30863333333333337,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.8981",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0278,
+        0.8981
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.8,
+      "bler": 0.9907333333333334,
+      "subframes": 100,
+      "callstat": null,
+      "registered": false,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "1.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.9907,
+        0.9815,
+        1.0
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -85.9,
+      "bler": 1.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": false,
+      "rsrp_report": 0.0,
+      "rsrp_raw": null,
+      "retry_count": 2,
+      "bler_raw": "999999",
+      "bler_abnormal": true,
+      "samples": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "fine_from_first_fail",
+      "sensitivity_dbm": -85.6,
+      "sensitivity_rsrp_report": 0.0
+    }
+  ],
+  "measurement_time_s": 98.93616499999916,
+  "summary": "5% BLER 灵敏度 ≈ -85.6 dBm，RSRP 报告值≈ 0.0（共 12 点，跨越目标即停）",
+  "id": "7e721d7c-86d7-416e-b3f8-c6467435114a",
+  "created_at": "2026-07-10T14:31:58+08:00",
+  "updated_at": "2026-07-10T14:31:58+08:00",
+  "analysis": {
+    "point_count": 12,
+    "target_bler": 0.05,
+    "all_near_100pct": false,
+    "all_below_target": false,
+    "crosses_target": true,
+    "floor_hit": false,
+    "sensitivity_rsrp_report": 0.0,
+    "judge_hint": "已跨越目标 BLER 并提前停止，灵敏度约 -85.6 dBm，对应 RSRP 报告值≈ 0.0"
+  }
+}

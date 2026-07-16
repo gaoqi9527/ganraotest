@@ -1,0 +1,472 @@
+{
+  "kind": "channel_e2e",
+  "title": "单信道 E2E B3 DL1575",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "phone_serial": "00360365F000034",
+  "output_level_dbm": -55.0,
+  "measurements_per_step": 100,
+  "target_bler": 0.05,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "sweep_stop_dbm": -120.0,
+  "dl_channel": 1575,
+  "ul_channel": 19575,
+  "sensitivity_dbm": -98.0,
+  "sensitivity_rsrp_report": 0.0,
+  "achieved_bler": 0.1605,
+  "sweep_data": [
+    {
+      "power_dbm": -85.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -87.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -89.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -91.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -93.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -95.0,
+      "bler": 0.0,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -97.0,
+      "bler": 0.0556,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0556",
+      "bler_abnormal": false,
+      "stage": "linear"
+    },
+    {
+      "power_dbm": -97.0,
+      "bler": 0.018533333333333332,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0278,
+        0.0278,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "first_fail_confirm"
+    },
+    {
+      "power_dbm": -97.0,
+      "bler": 0.021633333333333334,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0278",
+      "bler_abnormal": false,
+      "samples": [
+        0.0278,
+        0.0093,
+        0.0278
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.1,
+      "bler": 0.012333333333333333,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0185",
+      "bler_abnormal": false,
+      "samples": [
+        0.0,
+        0.0185,
+        0.0185
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.2,
+      "bler": 0.0185,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0185",
+      "bler_abnormal": false,
+      "samples": [
+        0.0185,
+        0.0185,
+        0.0185
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.3,
+      "bler": 0.009266666666666666,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0185,
+        0.0093,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.4,
+      "bler": 0.021633333333333334,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0000",
+      "bler_abnormal": false,
+      "samples": [
+        0.0556,
+        0.0093,
+        0.0
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.5,
+      "bler": 0.015433333333333332,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0278",
+      "bler_abnormal": false,
+      "samples": [
+        0.0185,
+        0.0,
+        0.0278
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.6,
+      "bler": 0.043199999999999995,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0463",
+      "bler_abnormal": false,
+      "samples": [
+        0.0463,
+        0.037,
+        0.0463
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.7,
+      "bler": 0.027766666666666665,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0370",
+      "bler_abnormal": false,
+      "samples": [
+        0.0185,
+        0.0278,
+        0.037
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.8,
+      "bler": 0.018533333333333332,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0093",
+      "bler_abnormal": false,
+      "samples": [
+        0.0185,
+        0.0278,
+        0.0093
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -97.9,
+      "bler": 0.05556666666666666,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0556",
+      "bler_abnormal": false,
+      "samples": [
+        0.0463,
+        0.0648,
+        0.0556
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -98.0,
+      "bler": 0.0247,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0093",
+      "bler_abnormal": false,
+      "samples": [
+        0.037,
+        0.0278,
+        0.0093
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -98.1,
+      "bler": 0.1728333333333333,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.3981",
+      "bler_abnormal": false,
+      "samples": [
+        0.0278,
+        0.0926,
+        0.3981
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -98.2,
+      "bler": 0.15433333333333332,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.0556",
+      "bler_abnormal": false,
+      "samples": [
+        0.1296,
+        0.2778,
+        0.0556
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "fine_from_first_fail"
+    },
+    {
+      "power_dbm": -98.3,
+      "bler": 0.1605,
+      "subframes": 100,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "retry_count": 0,
+      "bler_raw": "0.2222",
+      "bler_abnormal": false,
+      "samples": [
+        0.0463,
+        0.213,
+        0.2222
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine_from_first_fail",
+      "sensitivity_dbm": -98.0,
+      "sensitivity_rsrp_report": 0.0
+    }
+  ],
+  "measurement_time_s": 175.56356640000013,
+  "steps": [
+    {
+      "step": "phone_baseline",
+      "ok": true,
+      "registered": true
+    },
+    {
+      "step": "attach",
+      "ok": true,
+      "attempt": 1,
+      "callstatic": 2
+    },
+    {
+      "step": "instrument_setup",
+      "ok": true,
+      "band": "B3",
+      "dl_channel": 1575,
+      "ul_channel": 19575
+    },
+    {
+      "step": "start_call",
+      "ok": true,
+      "callstatic": 6
+    },
+    {
+      "step": "bler_prepare",
+      "ok": true
+    },
+    {
+      "step": "search",
+      "ok": true,
+      "sensitivity": -98.0,
+      "bler": 0.1605,
+      "points": 22
+    },
+    {
+      "step": "teardown",
+      "ok": true
+    }
+  ],
+  "phone_registered": true,
+  "instrument_registered": true,
+  "ok": true,
+  "error": null,
+  "summary": "E2E 成功: {sensitivity: -98.0, bler: 0.1605}",
+  "id": "80ea68f9-64bf-4661-9527-9fc932ef1913",
+  "created_at": "2026-07-10T14:57:03+08:00",
+  "updated_at": "2026-07-10T14:57:03+08:00",
+  "analysis": {
+    "point_count": 22,
+    "target_bler": 0.05,
+    "all_near_100pct": false,
+    "all_below_target": false,
+    "crosses_target": true,
+    "floor_hit": false,
+    "sensitivity_rsrp_report": 0.0,
+    "judge_hint": "已跨越目标 BLER 并提前停止，灵敏度约 -98.0 dBm，对应 RSRP 报告值≈ 0.0"
+  }
+}

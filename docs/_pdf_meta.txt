@@ -1,0 +1,666 @@
+pages=5134
+
+===== PAGE_INDEX 0 (1-based 1) =====
+ 
+Document No.: M-W3753AE-22.0 (1/17) 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ANRITSU CORPORATION 
+ 
+MT8821C 
+Radio Communication  
+Analyzer 
+Operation Manual 
+ 
+22nd Edition 
+For safety and warning information, please read this 
+manual before attempting to use the equipment. 
+Keep this manual with the equipment. 
+
+===== PAGE_INDEX 1 (1-based 2) =====
+ 
+ii 
+Safety Symbols 
+To prevent the risk of personal injury or loss related to equipment malfunction, ANRITSU CORPORATION uses the 
+following safety symbols to indicate safety -related information. Ensure that you clearly understand the meanings of 
+the symbols BEFORE using the equipment. Some or all of the following symbols may be used on all Anritsu 
+equipment. In addition, there may be other labels attached to products that are not shown in the diagrams in this 
+manual. 
+ 
+Symbols used in manual 
+This indicates a very dangerous procedure that could result in serious injury or 
+death if not performed properly. 
+ 
+This indicates a hazardous procedure that could result in serious injury or death if 
+not performed properly. 
+ 
+This indicates a hazardous procedure or danger that could result in minor to moderate 
+injury, or loss related to equipment malfunction, if proper precautions are not taken. 
+ 
+Safety Symbols Used on Equipment and in Manual 
+The following safety symbols are used inside or on the equipment near operation locations to provide information 
+about safety items and operation precautions. Ensure that you clearly understand the meanings of the symbols and 
+take the n
+
+===== PAGE_INDEX 140 (1-based 141) =====
+ 
+5.2 Status Area 
+Main 5-15 
+5 
+ 
+Main Display Configuration and Functions 
+■ LTE Status 
+Table 5.2.4-2  LTE Status (DL CA) 
+Left side 
+indication 
+Channel 
+Coding 
+Number of 
+DL SCC 
+Right side 
+indication 
+Antenna 
+Configuration 
+Antenna 
+Combination 
+off ≠ DL CA 
+or DL/UL CA 
+- off Single Antenna Common 
+DL 2CCs = DL CA 
+or DL/UL CA 
+1 2x2 Receiver Diversity 
+Transmit Diversity 
+2x2 MIMO 
+Common 
+DL 3CCs = DL CA 
+or DL/UL CA 
+2 4x2 4x2 MIMO (TM3) 
+4x2 MIMO (TM4) 
+Common 
+DL 4CCs = DL CA 
+or DL/UL CA 
+3 4x4 4x4 MIMO (TM3) 
+4x4 MIMO (TM4) 
+4x4 MIMO (TM9) 
+Common 
+DL 5CCs = DL CA 
+or DL/UL CA 
+4 2x2/4x4 - Individual  
+DL 6CCs = DL CA 
+or DL/UL CA 
+5    
+ 
+Table 5.2.4-3  LTE Status (UL CA) 
+Left side indication Channel Coding Right side indication Contiguous CC* 
+off ≠ DL/UL CA off = Off 
+UL 2CCs = DL/UL CA Cont. = On 
+*: The two CC bandwidths that configure CA are contiguous. 
+  
+
+===== PAGE_INDEX 141 (1-based 142) =====
+ 
+Chapter 5  Main Display Configuration and Functions 
+Main 5-16 
+■ Error Status 
+MT8821C’s errors are categorized into two error-status types: Alert and Warning. In case of 
+an Error-type Alert, you will be prompted to turn off the power.  
+• According to the prompt, turn off the power within one minute. 
+• Otherwise, the power is turned off automatically and the auto power off operation is 
+logged. 
+Table 5.2.4-4  Error Status 
+Priority Type Error Status Description 
+High Alert  
+An AC/DC power supply abnormality has 
+occurred. 
+ Alert  The fan is not running. 
+ Alert  
+MT8821C’s internal temperature is too 
+high. 
+ Warning  
+Synchronization with the reference signal 
+failed. 
+ Warning  
+After performing Band Calibration, the 
+internal temperature change of MT8821C 
+exceeds the specified temperature range. 
+Low Warning  
+The output level is outside the accuracy 
+guaranteed range. 
+Note: 
+ and  will not appear when MT8821C is operated 
+in remote control mode. 
+■ Primary Mode/Secondary Mode 
+When the Primary–Secondary operating mode is set to other than Off, the mode is displayed 
+in the Error Status area as the following table. 
+Table 5.2.4-5  Mode Display 
+Priority Type Error Sta
+
+===== PAGE_INDEX 142 (1-based 143) =====
+ 
+5.2 Status Area 
+Main 5-17 
+5 
+ 
+Main Display Configuration and Functions 
+■ Config Warning 
+When the current parameter configuration is not supported by the measurement software or 
+a necessary option is absent, the warning is displayed in the Error Status area as the 
+following table. 
+Table 5.2.4-6  Mode Display  
+Priority Type Error Status Description 
+Low Warning  A configuration warning has occurred. 
+ 
+Note: 
+When there are two or more alerts or warnings, the error status (see Table 5.2.4-4) is 
+displayed in priority. 
+ 
+Additionally, if a configuration warning occurs, the following balloon is displayed. Touch 
+Config Warning in the Error Status area to display the details. 
+ 
+ 
+Figure 5.2.4-2  Config Warning Balloon  
+ 
+Refer to Section 2.11 “Config Warning” of “LTE”. 
+  
+
+
+===== PAGE_INDEX 320 (1-based 321) =====
+ 
+Main 7-1 
+7 
+ 
+Main Remote Control 
+ 
+  Main Remote Control 
+ 
+This chapter describes how to set up remote control and how to control MT8821C using 
+commands. 
+ 
+7.1 Remote Control............................................................................................ 7-2 
+7.1.1 What remote control can do ............................................................ 7-2 
+7.1.2 Operation in remote control mode ................................................... 7-2 
+7.1.3 Operation in manual operation mode .............................................. 7-2 
+7.1.4 Interface........................................................................................... 7-3 
+7.1.5 Difference between manual operation and remote control ............. 7-3 
+7.1.6 Switching between control modes ................................................... 7-4 
+7.2 GPIB Interface ............................................................................................. 7-6 
+7.2.1 Setup of GPIB ................................................................................. 7-6 
+7.2.2 Network configuration ...................................................................... 7-7 
+7.2.3 Conditions
+
+===== PAGE_INDEX 321 (1-based 322) =====
+ 
+Chapter 7  Main Remote Control 
+Main 7-2 
+7.1 Remote Control 
+Remote control refers to controlling the MT8821C with a PC connected. Most of the 
+functions of the MT8821C can be controlled from a PC, except some functions such as the 
+standby switch. 
+7.1.1 What remote control can do 
+The following operation can be performed by remote control. 
+(1) Computer-based operation implements automatic measurement and automatic 
+analysis of measurement data. 
+(2) A measurement system can be configured in combination with a computer and other 
+measuring instruments. 
+ 
+7.1.2 Operation in remote control mode 
+While the Remote lamp on the front panel is on, MT8821C is operating in the remote control 
+mode.  
+All the panel keys except for the power switch and 
+  are disabled. 
+ 
+Figure 7.1.2-1  Remote lamp on  
+ 
+Note: 
+The display for Phone 1 and Phone 2 can be switched by pressing the Phone selection 
+even if the MT8821C is operating in the remote control mode. 
+ 
+7.1.3 Operation in manual operation mode 
+While the Remote lamp on the front panel is Off, MT8821C is operating in the manual 
+operation (local control) mode. In the manual operation mode, MT8821C is operated by 
+pressing keys arra
+
+===== PAGE_INDEX 360 (1-based 361) =====
+ 
+Main 8-1 
+8 
+ 
+Main Remote Commands 
+ 
+  Main Remote Commands 
+ 
+This chapter describes the remote control commands for the common function and the IEEE 
+488.2 common commands. 
+The commands described in this chapter can be executed on any measurement software that 
+runs on MT8821C. 
+ 
+ IEEE488.2 Common Commands ............................................................... 8-2 
+ Extended Event Status Commands ........................................................... 8-3 
+ Initialization Commands ............................................................................. 8-4 
+ Measurement Software Selection Commands ........................................... 8-5 
+ Screen Selection Commands ..................................................................... 8-6 
+ Measurement Commands .......................................................................... 8-6 
+ Calibration Execution Commands .............................................................. 8-7 
+ System Setting Commands ........................................................................ 8-8 
+ System Information Query Commands .................................................... 8-13 
+ Band Definition Se
+
+===== PAGE_INDEX 361 (1-based 362) =====
+ 
+ 
+Main
+ 8-2 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+ IEEE488.2 Common Commands 
+The common commands defined in IEEE488.2 available in the MT8821C are listed in the table below. The commands are available 
+on all screens. 
+Table 8.1-1  IEEE488.2 Common Commands 
+Function Command Query Response Remarks 
+System Data     
+ 
+Identification Query ----- *IDN? ANRITSU,MT8821C,seri
+al,firm,phone 
+serial  Serial Number  
+firm  Firmware Version 
+phone  Phone Number 
+Internal Operations     
+ 
+Reset (Instrument Initial)  *RST ----- -----  
+Self-Test Query ----- *TST? test_result  
+Synchronization     
+ 
+Operation Complete Command *OPC ----- -----  
+Operation Complete Query ----- *OPC? operation  
+Wait-to-Continue Command *WAI ----- -----  
+Status & Event     
+ 
+Clear Status Command *CLS ----- -----  
+Standard Event Status Enable 
+Command 
+*ESE register ----- -----  
+Standard Event Status Enable Query ----- *ESE? register  
+Standard Event Status Register Query ----- *ESR? register  
+Service Request Enable Command *SRE register ----- -----  
+Service Request Enable Query ----- *SRE? register  
+Status Byte Query ----- *STB? register  
+Trigger     
+ Trigger Command *TRG ----- ------  
+ 
+  
+
+===== PAGE_INDEX 2684 (1-based 2685) =====
+ 
+LTE 3-1 
+3 
+ 
+LTE Call Processing 
+ 
+  LTE Call Processing 
+ 
+This chapter explains call processing between the MT8820C/MT8821C and the UE. 
+ 
+3.1 UE Report .................................................................................................... 3-2 
+ General ............................................................................................ 3-5 
+ PCC  .............................................................................................. 3-7 
+ SCC  .............................................................................................. 3-9 
+ Neighbour Cell ............................................................................... 3-11 
+ Antenna Information Response ..................................................... 3-17 
+3.2 Sequence Monitor [21C only] .................................................................... 3-20 
+3.3 Signaling Trace .......................................................................................... 3-21 
+ General .......................................................................................... 3-29 
+3.4 UE Capability Information [21C only]......................................................
+
+===== PAGE_INDEX 2685 (1-based 2686) =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-2 
+3.1 UE Report 
+This sets the UE information display on the UE Report window of the Fundamental 
+Measurement screen.  
+Refer to “Measurement Report [1xC]”  in Section 2.5.1  “General”. 
+ 
+Figure 3.1-1  UE Report Screen Display  
+ 
+
+
+===== PAGE_INDEX 2726 (1-based 2727) =====
+ 
+LTE 4-1 
+4 
+ 
+LTE Fundamental Measurements 
+ 
+  LTE Fundamental Measurements 
+ 
+This chapter explains how to measure the fundamental RF characteristics of the UE.  
+ 
+4.1 Starting Measurement ................................................................................. 4-3 
+4.2 Power Measurement ................................................................................... 4-8 
+4.3 Occupied Bandwidth .................................................................................. 4-15 
+4.4 Spectrum Emission Mask .......................................................................... 4-20 
+4.5 Measuring Adjacent Channel Leakage Ratio (ACLR) ............................... 4-38 
+4.6 Modulation Analysis ................................................................................... 4-45 
+4.7 Throughput ................................................................................................ 4-80 
+4.8 CQI ............................................................................................................ 4-98 
+4.9 Power Template....................................................................................... 4-103 
+4.10 Power Control Tolerance .
+
+===== PAGE_INDEX 2727 (1-based 2728) =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-2 
+
+
+===== PAGE_INDEX 2894 (1-based 2895) =====
+ 
+LTE 6-1 
+6 
+ 
+LTE Remote Commands 
+ 
+Chapter 6  LTE Remote Commands 
+ 
+This chapter describes the remote control commands that are available on this 
+measurement software. In the following sections, they are organized by function. Refer to  
+“Mainframe” for more information about the execution commands for the common screen 
+functions and the IEEE 488.2 common commands.  
+ 
+ Common Parameter Setting Commands .................................................... 6-2 
+ Common Parameter Setting Commands - [21C only] ............................... 6-24 
+ Physical Channel Parameter Setting Commands ..................................... 6-44 
+ Physical Channel Parameter Setting Commands - SCC - [21C only] ....... 6-47 
+ Call Processing Parameter Setting Commands ........................................ 6-51 
+ Tx Measurement Setup Parameter Setting Commands............................ 6-73 
+ Rx Measurement Setup Parameter Setting Commands ........................... 6-76 
+ Fundamental Measurement Parameter Setting Commands ..................... 6-77 
+ Test Parameter Limit Setting Commands ................................................. 6-79 
+ IP Data Application [21C only] ...........
+
+===== PAGE_INDEX 2895 (1-based 2896) =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-2 
+ Common Parameter Setting Commands 
+Commands for common parameter setting in a setting window, available on all measurement screens.  
+Table 6.1-1  Common Parameter Setting Commands 
+Function Command Query Response Remarks 
+Test Parameter     
+ 
+Normal TESTPRM NORMAL 
+TESTPRM? 
+NORMAL 
+ 
+Idle/Call - PRACH Time Mask TESTPRM IDLE_PRACH_TMASK IDLE_PRACH_TMASK 
+Idle/Call - PRACH EVM (Test Point1) TESTPRM IDLE_PRACHEVM1 IDLE_PRACHEVM1 
+Idle/Call - PRACH EVM (Test Point2) TESTPRM IDLE_PRACHEVM2 IDLE_PRACHEVM2 
+TX1 - Max. Power (QPSK/1 RB) TESTPRM TX_MAXPWR_Q_1 TX_MAXPWR_Q_1 
+TX1 - Max. Power (QPSK/Partial RB) TESTPRM TX_MAXPWR_Q_P TX_MAXPWR_Q_P 
+TX1 - Max. Power (QPSK/Full RB) TESTPRM TX_MAXPWR_Q_F TX_MAXPWR_Q_F 
+TX1 - Max. Power (16QAM/Partial RB) TESTPRM TX_MAXPWR_16_P TX_MAXPWR_16_P 
+TX1 - Max. Power (16QAM/Full RB) TESTPRM TX_MAXPWR_16_F TX_MAXPWR_16_F 
+TX1 - Max. Power (64QAM/Partial RB) TESTPRM TX_MAXPWR_64_P TX_MAXPWR_64_P 
+TX1 - Max. Power (64QAM/Full RB) TESTPRM TX_MAXPWR_64_F TX_MAXPWR_64_F 
+TX1 - Max. Power (256QAM/Full RB) TESTPRM TX_MAXPWR_256_F TX_MAXPWR_256_F 
+TX1 - Min. Power TESTPRM TX_MINPWR TX_MINPWR 
+TX1 - IBE/LEAK.@ 1
+
+===== PAGE_INDEX 2995 (1-based 2996) =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-102
+ 
+ Call Processing Commands 
+Commands for connecting a call, terminating a call or querying the call processing status. 
+Table 6.14-1  Call Processing Commands 
+Function Command Query Response Remarks 
+Start Call CALLSA ----- -----  
+End Call CALLSO ----- -----  
+Refresh Call Status CALLRFR ----- -----  
+Call Processing Status ----- CALLSTAT? seq_code seq_code:Sequence Code 
+Call Processing Static Status ----- CALLSTATIC? seq_code seq_code:Sequence Code 
+CS Fallback W-CDMA / GSM / CDMA2000 / 
+TD-SCDMA CSFB ----- -----  
+Swap Handover [21C only] SWAPHO ----- -----  
+VoLTE Start CALL [1xC] [21C only] IMS_CALLSA ----- -----  
+VoLTE End CALL [1xC] [21C only] IMS_CALLSO ----- -----  
+IMS Status [1xC] [21C only] ----- IMS_CALLSTAT? seq_code seq_code:Sequence Code 
+IMS Static Status [1xC] [21C only] ----- IMS_CALLSTATIC? seq_code seq_code:Sequence Code 
+Send SMS Message SENDSMS ----- -----  
+Send SMS Message (User Defined) [1xC] [21C 
+only] 
+SENDSMS_USER string ----- -----  
+Read SMS Message [1xC] [21C only] ----- SMS_MSG? string  
+SMS_MSG? FLAG receive receive = 
+0 (Not received) 
+1 (Received) 
+SMS Message Clear [1xC] [21C only] SMSCLR -
+
+===== PAGE_INDEX 2996 (1-based 2997) =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.15
+ 
+Measurement Commands
+ 
+LTE
+ 6-103
+  
+ Measurement Commands 
+Commands for starting measurement or querying measurement status, available on all measurement screens. 
+Table 6.15-1  Measurement Commands 
+Function Command Query Response Remarks 
+Single Meas. & Start Call SWPANDPG ----- -----  
+Measure Status ----- MSTAT? m_status m_status = 0, 2, 4, 5, 6, 7, 9, 12, 13 
+Tx Measure Status ----- TXMSTAT? m_status m_status = 0, 2, 4, 5, 9, 12 
+Rx Measure Status ----- RXMSTAT? m_status m_status = 0, 6, 7, 9, 13 
+Total Pass Fail ----- TOTALPASS? judge judge = PASS, FAIL, -, * 
+ 
+ Transmission Power Monitor Value Query Command 
+Command for querying monitor value for transmission power, available for all measurement screens. 
+Table 6.16-1  Transmission Power Monitor Value Query Command 
+Function Command Query Response Remarks 
+Tx Power Monitor ----- TXPWR? unit level  
+ 
+  
+
+===== PAGE_INDEX 3039 (1-based 3040) =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-146
+ 
+ Throughput Measurement Commands 
+Commands for querying the throughput measurement results. These commands are available for all measurement screens. 
+Table 6.22-1  Throughput Measurement Commands 
+Function Command Query Response Remarks 
+DL Throughput ----- 
+TPUT? throughput throughput kbps 
+TPUT? PER throughput throughput % 
+ALL DL Throughput 
+----- 
+TPUT? TTL throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+DL Throughput Code Word0 ----- 
+TPUT_CW0? tputCW tputCW kbps 
+TPUT_CW0? PER tputCW tputCW % 
+DL Throughput Code Word1 ----- TPUT_CW1? tputCW tputCW kbps 
+TPUT_CW1? PER tputCW tputCW % 
+DL Block Error Rate ----- 
+TPUT_BLER? bler bler  Error/Transmitted 
+TPUT_BLER? EXP bler bler Exp (Error/Transmitted) 
+DL Error Count ----- TPUT_BLERCNT? cnt cnt  block 
+DL Error Counts - NACK ----- TPUT_BLERCNTNACK? cnt  
+DL Error Counts - DTX ----- TPUT_BLERCNTDTX? cnt  
+DL Error Counts - ANY ----- TPUT_BLERCNTANY? cnt  
+DL Transmitted/Sample - Transmitted ----- TPUT_BLERTRANSMIT? cnt cnt  block 
+DL Throughput Judgment ----- TPUTPASS? judge 
+
+===== PAGE_INDEX 3040 (1-based 3041) =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.22
+ 
+Throughput Measurement Commands
+ 
+LTE
+ 6-147
+  
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+DL Throughput Monitor ----- TPUT_MONI? num,tput[1],…,tput[num
+] m 
+num: Number of measurement 
+result samples (up to 200)  
+tput[num]: Total Throughput of 
+100 subframes in specific number 
+(num) (Unit: kbps)  
+p[num]: PCC Throughput of 100 
+subframes in specific number (num) 
+(Unit: kbps)  
+s1[num]: SCC1 Throughput of 100 
+subframes in specific number (num) 
+(Unit: kbps)  
+s2[num]: SCC2 Throughput of 100 
+subframes in specific number (num) 
+(Unit: kbps)  
+ ----- TPUT_MONI? NUM num 
+ 
+----- 
+TPUT_MONI? DLCA num,tput[1],…,tput[num
+],p[1],…, 
+p[num],s1[1],…,s1[num] 
+ 
+----- 
+TPUT_MONI? DLCA_3CC num,tput[1],…,tput[num
+],p[1],…,p[num],s1[1],
+…,s1[num],s2[1],…,s2[n
+um] 
+PCC 
+ ALL DL Throughput  
+----- 
+TPUT? TTL,PCC throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+ DL Throughput ----- TPUT? PCC throughput throughput kbps 
+ TPUT? PER,PCC throughput throughput % 
+ DL Throughput 
+Codeword 0 
+----- TPUT_CW0? PC
+
+===== PAGE_INDEX 5060 (1-based 5061) =====
+ 
+Maintenance 13-1 
+13 
+ 
+Maintenance 
+ 
+  Maintenance 
+ 
+This chapter describes the maintenance procedures such as calibration and cleaning. 
+Keeping the MT8821C in optimum conditions assures accurate measurements. 
+ 
+13.1 Calibration .................................................................................................. 13-2 
+ Purpose and timing ....................................................................... 13-2 
+ Required measuring devices ......................................................... 13-2 
+ Calibration of reference oscillator frequency ................................. 13-3 
+13.2 Cleaning ..................................................................................................... 13-5 
+ Cleaning the cabinet ...................................................................... 13-5 
+ Cleaning others ............................................................................. 13-5 
+13.3 Storage and Transportation ....................................................................... 13-6 
+ Packing .......................................................................................... 13-6 
+ Precautions on storage and transportation .
+
+===== PAGE_INDEX 5061 (1-based 5062) =====
+ 
+Chapter 13  Maintenance 
+Maintenance 13-2 
+13.1 Calibration 
+ Purpose and timing 
+Perform calibration periodically to prevent MT8821C from deteriorating.  Perform 
+calibration once or twice a year.  
+If the specifications are not satisfied even after the calibration, contact an Anritsu Service 
+and Sales offices. Contact information is available in a separate file.  
+ Required measuring devices 
+Table 13.1.2-1 lists the measuring devices that are used when conducting performance tests. 
+ CAUTION 
+Warm-up the equipment to be measured and measurement equipment for at 
+least 30 minutes unless specifically mentioned and wait until it become 
+stable enough before starting the performance test. To demonstrate the 
+highest measurement accuracy, implementation of the test is required at 
+room temperature, little change in AC power voltage, and no troubles with 
+noise, oscillation, dust or humidity. 
+Table 13.1.2-1  Device List for Calibration 
+Calibration Item Performance required for 
+device* 
+Recommended device name 
+(Anritsu model name) 
+Calibration for reference 
+oscillator frequency 
+Measurement range:  
+ 100 kHz to 3 GHz  
+Resolution: 0.1 Hz 
+External reference input:  
+ 10 MHz 
+Fr

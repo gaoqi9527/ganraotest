@@ -1,0 +1,62 @@
+{
+  "kind": "phase3_acceptance",
+  "status": "running",
+  "title": "Phase3 稳定性 B3 ×10",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "phone_serial": "00360365F000034",
+  "target_bler": 0.05,
+  "measurements_per_step": 100,
+  "debounce_repeat_count": 3,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "runs": 10,
+  "max_spread_db": 2.0,
+  "run_results": [
+    {
+      "run": 1,
+      "ok": true,
+      "sensitivity": -97.0,
+      "bler": 0.7346,
+      "measurement_time_s": 114.7,
+      "child_session_id": "ef42e68d-8ca9-4599-b4c9-87990976bcfd",
+      "point_count": 14
+    },
+    {
+      "run": 2,
+      "ok": false,
+      "error": "驻网失败 CALLSTATIC=1（尝试 3/3）",
+      "steps": [
+        {
+          "step": "phone_baseline",
+          "ok": true,
+          "registered": true
+        },
+        {
+          "step": "attach",
+          "ok": false,
+          "error": "驻网失败 CALLSTATIC=1（尝试 3/3）"
+        },
+        {
+          "step": "failed",
+          "ok": false,
+          "error": "驻网失败 CALLSTATIC=1（尝试 3/3）"
+        },
+        {
+          "step": "teardown",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "runs": 10,
+    "success_count": 1,
+    "max_spread_db": 2.0
+  },
+  "passed": null,
+  "summary": "Phase3 运行中 2/10（成功 1）",
+  "id": "93e838a5-9e0d-4088-9f29-f577cbff6b2a",
+  "created_at": "2026-07-10T15:28:09+08:00",
+  "updated_at": "2026-07-10T15:37:00+08:00"
+}

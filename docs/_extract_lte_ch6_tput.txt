@@ -1,0 +1,448 @@
+
+===== PDF_PAGE 3040 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-146
+ 
+ Throughput Measurement Commands 
+Commands for querying the throughput measurement results. These commands are available for all measurement screens. 
+Table 6.22-1  Throughput Measurement Commands 
+Function Command Query Response Remarks 
+DL Throughput ----- 
+TPUT? throughput throughput kbps 
+TPUT? PER throughput throughput % 
+ALL DL Throughput 
+----- 
+TPUT? TTL throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+DL Throughput Code Word0 ----- 
+TPUT_CW0? tputCW tputCW kbps 
+TPUT_CW0? PER tputCW tputCW % 
+DL Throughput Code Word1 ----- TPUT_CW1? tputCW tputCW kbps 
+TPUT_CW1? PER tputCW tputCW % 
+DL Block Error Rate ----- 
+TPUT_BLER? bler bler  Error/Transmitted 
+TPUT_BLER? EXP bler bler Exp (Error/Transmitted) 
+DL Error Count ----- TPUT_BLERCNT? cnt cnt  block 
+DL Error Counts - NACK ----- TPUT_BLERCNTNACK? cnt  
+DL Error Counts - DTX ----- TPUT_BLERCNTDTX? cnt  
+DL Error Counts - ANY ----- TPUT_BLERCNTANY? cnt  
+DL Transmitted/Sample - Transmitted ----- TPUT_BLERTRANSMIT? cnt cnt  block 
+DL Throughput Judgment ----- TPUTPASS? judge judge = PASS, FAIL, -, * 
+ 
+
+===== PDF_PAGE 3041 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.22
+ 
+Throughput Measurement Commands
+ 
+LTE
+ 6-147
+  
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+DL Throughput Monitor ----- TPUT_MONI? num,tput[1],…,tput[num
+] m 
+num: Number of measurement 
+result samples (up to 200)  
+tput[num]: Total Throughput of 
+100 subframes in specific number 
+(num) (Unit: kbps)  
+p[num]: PCC Throughput of 100 
+subframes in specific number (num) 
+(Unit: kbps)  
+s1[num]: SCC1 Throughput of 100 
+subframes in specific number (num) 
+(Unit: kbps)  
+s2[num]: SCC2 Throughput of 100 
+subframes in specific number (num) 
+(Unit: kbps)  
+ ----- TPUT_MONI? NUM num 
+ 
+----- 
+TPUT_MONI? DLCA num,tput[1],…,tput[num
+],p[1],…, 
+p[num],s1[1],…,s1[num] 
+ 
+----- 
+TPUT_MONI? DLCA_3CC num,tput[1],…,tput[num
+],p[1],…,p[num],s1[1],
+…,s1[num],s2[1],…,s2[n
+um] 
+PCC 
+ ALL DL Throughput  
+----- 
+TPUT? TTL,PCC throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+ DL Throughput ----- TPUT? PCC throughput throughput kbps 
+ TPUT? PER,PCC throughput throughput % 
+ DL Throughput 
+Codeword 0 
+----- TPUT_CW0? PCC tputCW tputCW kbps 
+ TPUT_CW0? PER,PCC tputCW tputCW % 
+ DL Throughput 
+Codeword 1 
+----- TPUT_CW1? PCC tputCW tputCW kbps 
+ TPUT_CW1? PER,PCC tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? PCC bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,PCC bler bler Exp (Error/Transmitted) 
+
+===== PDF_PAGE 3042 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-148
+ 
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+PCC (Cont’d) 
+ DL Error Count ----- TPUT_BLERCNT? PCC cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? PCC cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? PCC cnt  
+ DL Error Counts - ANY ----- TPUT_BLERCNTANY? PCC cnt  
+ DL Transmitted/Sample - 
+Transmitted 
+----- TPUT_BLERTRANSMIT? PCC cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? PCC judge judge = PASS, FAIL, -, * 
+SCC-1 
+ ALL DL Throughput  
+----- 
+TPUT? TTL,SCC1 throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+ DL Throughput ----- TPUT? SCC1 throughput throughput kbps 
+ TPUT? PER,SCC1 throughput throughput % 
+ DL Throughput 
+Codeword 0 
+----- TPUT_CW0? SCC1 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC1 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 
+----- TPUT_CW1? SCC1 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC1 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC1 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC1 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC1 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC1 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC1 cnt  
+ DL Error Counts - ANY ----- TPUT_BLERCNTANY? SCC1 cnt  
+ DL Transmitted/Sample - 
+Transmitted 
+----- TPUT_BLERTRANSMIT? 
+SCC1 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC1 judge judge = PASS, FAIL, -, * 
+  
+
+===== PDF_PAGE 3043 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.22
+ 
+Throughput Measurement Commands
+ 
+LTE
+ 6-149
+  
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+SCC-2 
+ ALL DL Throughput  
+----- 
+TPUT? TTL,SCC2 throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+ DL Throughput ----- TPUT? SCC2 throughput throughput kbps 
+ TPUT? PER,SCC2 throughput throughput % 
+ DL Throughput 
+Codeword 0 
+----- TPUT_CW0? SCC2 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC2 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 
+----- TPUT_CW1? SCC2 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC2 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC2 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC2 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC2 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC2 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC2 cnt  
+ DL Transmitted/Sample - 
+Transmitted 
+----- TPUT_BLERTRANSMIT? SCC2 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC2 judge judge = PASS, FAIL, -, * 
+
+===== PDF_PAGE 3044 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-150
+ 
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+SCC-3 
+ ALL DL Throughput  
+----- 
+TPUT? TTL,SCC3 throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), bler, 
+bler(EXP), 
+error_count, nack, dtx, 
+transmitted 
+ 
+ DL Throughput ----- TPUT? SCC3 throughput throughput kbps 
+ TPUT? PER,SCC3 throughput throughput % 
+ DL Throughput 
+Codeword 0 
+----- TPUT_CW0? SCC3 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC3 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 
+----- TPUT_CW1? SCC3 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC3 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC3 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC3 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC3 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC3 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC3 cnt  
+ DL Transmitted/Sample - 
+Transmitted ----- TPUT_BLERTRANSMIT? SCC3 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC3 judge judge = PASS, FAIL, -, * 
+  
+
+===== PDF_PAGE 3045 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.22
+ 
+Throughput Measurement Commands
+ 
+LTE
+ 6-151
+  
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+SCC-4 
+ DL Throughput ----- TPUT? SCC4 throughput throughput kbps 
+ TPUT? PER,SCC4 throughput throughput % 
+ DL Throughput 
+Codeword 0 ----- TPUT_CW0? SCC4 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC4 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 ----- TPUT_CW1? SCC4 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC4 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC4 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC4 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC4 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC4 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC4 cnt  
+ DL Transmitted/Sample - 
+Transmitted ----- TPUT_BLERTRANSMIT? SCC4 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC4 judge judge = PASS, FAIL, -, * 
+SCC-5 
+ DL Throughput ----- TPUT? SCC5 throughput throughput kbps 
+ TPUT? PER,SCC5 throughput throughput % 
+ DL Throughput 
+Codeword 0 ----- TPUT_CW0? SCC5 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC5 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 ----- TPUT_CW1? SCC5 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC5 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC5 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC5 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC5 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC5 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC5 cnt  
+ DL Transmitted/Sample - 
+Transmitted ----- TPUT_BLERTRANSMIT? SCC5 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC5 judge judge = PASS, FAIL, -, * 
+ 
+
+===== PDF_PAGE 3046 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-152
+ 
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+SCC-6 
+ DL Throughput ----- TPUT? SCC6 throughput throughput kbps 
+ TPUT? PER,SCC6 throughput throughput % 
+ DL Throughput 
+Codeword 0 ----- TPUT_CW0? SCC6 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC6 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 ----- TPUT_CW1? SCC6 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC6 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC6 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC6 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC6 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC6 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC6 cnt  
+ DL Transmitted/Sample - 
+Transmitted ----- TPUT_BLERTRANSMIT? SCC6 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC6 judge judge = PASS, FAIL, -, * 
+SCC-7 
+ DL Throughput ----- TPUT? SCC7 throughput throughput kbps 
+ TPUT? PER,SCC7 throughput throughput % 
+ DL Throughput 
+Codeword 0 ----- TPUT_CW0? SCC7 tputCW tputCW kbps 
+ TPUT_CW0? PER,SCC7 tputCW tputCW % 
+ DL Throughput 
+Codeword 1 ----- TPUT_CW1? SCC7 tputCW tputCW kbps 
+ TPUT_CW1? PER,SCC7 tputCW tputCW % 
+ DL Block Error Rate ----- TPUT_BLER? SCC7 bler bler  Error/Transmitted 
+ TPUT_BLER? EXP,SCC7 bler bler Exp (Error/Transmitted) 
+ DL Error Count ----- TPUT_BLERCNT? SCC7 cnt cnt  block 
+ DL Error Counts - NACK ----- TPUT_BLERCNTNACK? SCC7 cnt  
+ DL Error Counts - DTX ----- TPUT_BLERCNTDTX? SCC7 cnt  
+ DL Transmitted/Sample - 
+Transmitted ----- TPUT_BLERTRANSMIT? SCC7 cnt cnt  block 
+ DL Throughput Judgment ----- TPUTPASS? SCC7 judge judge = PASS, FAIL, -, * 
+ 
+  
+
+===== PDF_PAGE 3047 =====
+ 
+ 
+6 
+LTE Remote Commands
+ 
+ 
+6.22
+ 
+Throughput Measurement Commands
+ 
+LTE
+ 6-153
+  
+Table 6.22-1  Throughput Measurement Commands (Cont’d) 
+Function Command Query Response Remarks 
+PCC 
+ UL Throughput ----- UL_TPUT? PCC throughput throughput kbps 
+ UL_TPUT? PER,PCC throughput throughput % 
+ UL Block Error Rate ----- UL_TPUT_BLER? PCC bler bler  Error/Receive 
+ UL_TPUT_BLER? EXP,PCC bler bler exp(Error/Receive) 
+ UL Error Count ----- UL_TPUT_BLERCNT? PCC cnt cnt   block 
+ UL Received/Sample ----- UL_TPUT_BLERRECEIVE? 
+PCC 
+cnt cnt   block 
+SCC-1 
+ UL Throughput ----- UL_TPUT? SCC1 throughput throughput kbps 
+ UL_TPUT? PER,SCC1 throughput throughput % 
+ UL Block Error Rate ----- UL_TPUT_BLER? SCC1 bler bler  Error/Receive 
+ UL_TPUT_BLER? EXP,SCC1 bler bler exp(Error/Receive) 
+ UL Error Count ----- UL_TPUT_BLERCNT? SCC1 cnt cnt   block 
+ UL Received/Sample ----- UL_TPUT_BLERRECEIVE? 
+SCC1 
+cnt cnt   block 
+Throughput Monitor Current Data ----- TPUTVW? type data type = DL_TTL, DL_PCC, 
+DL_SCC1, DL_SCC2, 
+DL_SCC3, DL_SCC4, 
+DL_SCC5, DL_SCC6, 
+DL_SCC7, UL_TTL, 
+UL_PCC, UL_SCC1 
+data  kbps 
+ 
+  
+
+===== PDF_PAGE 3048 =====
+ 
+ 
+ Chapter 6
+  
+LTE Remote Commands
+ 
+LTE 
+6-154
+ 
+ CQI Measurement Commands 
+Commands for querying the CQI measurement results. These commands are available for all measurement screens. 
+Table 6.23-1  CQI Measurement Commands 
+Function Command Query Response Remarks 
+CQI 
+Average 
+----- 
+CQI? AVG 
+avg  CQI? 
+Median CQI? MEDIAN median  
+Max. CQI? MAX max  
+Min. CQI? MIN min  
+Avg, Median, Max, Min, CQI? TTL avg, median, max, min,  
+CQI - Sum in Median CQI±N ----- CQI_SUM? sum  
+CQI - Rate ----- CQI_RATE? rate rate % 
+PMI ----- PMI? n count n = 0 to 3 
+RI ----- RI? n count n = 1 or 2 
+Received/Sample - Received ----- CQI_RECEIVE number number  block 
+CQI COUNT? ----- CQI_COUNT? start,number cqi(1),cqi(2),… 
+,cqi(number) 
+start = 1 to 15  
+Starting Position  
+number = 1 to 15 
+Reading count  
+ 
+  

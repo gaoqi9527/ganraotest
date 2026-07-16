@@ -1,0 +1,236 @@
+{
+  "kind": "band_channel_scan",
+  "title": "S14 频段全信道扫描",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "output_level_dbm": -55.0,
+  "target_bler": 0.05,
+  "measurements_per_step": 100,
+  "debounce_repeat_count": 3,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "channel_scan_kind": "ul",
+  "channel_scan_start_ul": 19200,
+  "channel_scan_end_ul": 19949,
+  "channel_scan_step": 50,
+  "channel_results": [
+    {
+      "dl_channel": 1200,
+      "ul_channel": 19200,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1250,
+      "ul_channel": 19250,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1300,
+      "ul_channel": 19300,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1350,
+      "ul_channel": 19350,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1400,
+      "ul_channel": 19400,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1450,
+      "ul_channel": 19450,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1500,
+      "ul_channel": 19500,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1550,
+      "ul_channel": 19550,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1600,
+      "ul_channel": 19600,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1650,
+      "ul_channel": 19650,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1700,
+      "ul_channel": 19700,
+      "ok": true,
+      "sensitivity_dbm": -87.0,
+      "sensitivity_rsrp_report": null,
+      "achieved_bler": 1.0,
+      "points": 7,
+      "measurement_time_s": 146.01517580001382,
+      "sweep_data": [
+        {
+          "power_dbm": -85.0,
+          "bler": 0.0,
+          "subframes": 100,
+          "callstat": null,
+          "registered": true,
+          "rsrp_report": 0,
+          "rsrp_raw": "0.0000",
+          "retry_count": 1,
+          "bler_raw": "0.0000",
+          "bler_abnormal": false
+        },
+        {
+          "power_dbm": -87.0,
+          "bler": 0.0,
+          "subframes": 100,
+          "callstat": null,
+          "registered": true,
+          "rsrp_report": null,
+          "rsrp_raw": null,
+          "retry_count": 0,
+          "bler_raw": "0",
+          "bler_abnormal": false
+        },
+        {
+          "power_dbm": -89.0,
+          "bler": 1.0,
+          "subframes": 100,
+          "callstat": null,
+          "registered": false,
+          "rsrp_report": null,
+          "rsrp_raw": null,
+          "retry_count": 0,
+          "bler_raw": "999999",
+          "bler_abnormal": true
+        },
+        {
+          "power_dbm": -89.0,
+          "bler": 0.6666666666666666,
+          "subframes": 100,
+          "callstat": null,
+          "registered": true,
+          "rsrp_report": 0.0,
+          "rsrp_raw": "0.0000",
+          "retry_count": 1,
+          "bler_raw": "0.0000",
+          "bler_abnormal": false,
+          "samples": [
+            1.0,
+            1.0,
+            0.0
+          ],
+          "all_fail": false,
+          "has_pass": true,
+          "stage": "first_fail_confirm"
+        },
+        {
+          "power_dbm": -89.0,
+          "bler": 1.0,
+          "subframes": 100,
+          "callstat": null,
+          "registered": false,
+          "rsrp_report": 0.0,
+          "rsrp_raw": "0",
+          "retry_count": 1,
+          "bler_raw": "999999",
+          "bler_abnormal": true,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "all_fail": true,
+          "has_pass": false,
+          "stage": "fine_from_first_fail"
+        },
+        {
+          "power_dbm": -89.1,
+          "bler": 1.0,
+          "subframes": 100,
+          "callstat": null,
+          "registered": false,
+          "rsrp_report": 0.0,
+          "rsrp_raw": null,
+          "retry_count": 1,
+          "bler_raw": "999999",
+          "bler_abnormal": true,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "all_fail": true,
+          "has_pass": false,
+          "stage": "fine_from_first_fail"
+        },
+        {
+          "power_dbm": -89.2,
+          "bler": 1.0,
+          "subframes": 100,
+          "callstat": null,
+          "registered": false,
+          "rsrp_report": 0.0,
+          "rsrp_raw": "0",
+          "retry_count": 0,
+          "bler_raw": "999999",
+          "bler_abnormal": true,
+          "samples": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "all_fail": true,
+          "has_pass": false,
+          "stage": "fine_from_first_fail",
+          "sensitivity_dbm": -87.0,
+          "sensitivity_rsrp_report": null
+        }
+      ]
+    },
+    {
+      "dl_channel": 1750,
+      "ul_channel": 19750,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1800,
+      "ul_channel": 19800,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1850,
+      "ul_channel": 19850,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    },
+    {
+      "dl_channel": 1900,
+      "ul_channel": 19900,
+      "ok": false,
+      "error": "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+    }
+  ],
+  "summary": "B3 全信道扫描完成：成功 1/15，TX(UL) 19200->19949 step 50",
+  "id": "939f8537-b41b-4048-8692-160024187626",
+  "created_at": "2026-07-09T10:04:23+08:00",
+  "updated_at": "2026-07-09T10:04:23+08:00"
+}

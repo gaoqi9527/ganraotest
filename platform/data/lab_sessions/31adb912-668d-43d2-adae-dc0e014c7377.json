@@ -1,0 +1,60 @@
+{
+  "kind": "bler_sweep",
+  "title": "S13 BLER 扫功率 / 灵敏度探底（示例）",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "output_level_dbm": -55,
+  "measurements_per_step": 100,
+  "target_bler": 0.05,
+  "sweep_start_dbm": -85.0,
+  "sweep_stop_dbm": -95.0,
+  "sweep_step_db": 2.0,
+  "sensitivity_dbm": -89.2,
+  "achieved_bler": 0.42,
+  "measurement_time_s": 12.3,
+  "sweep_data": [
+    {
+      "power_dbm": -85.0,
+      "bler": 0.0,
+      "subframes": 100
+    },
+    {
+      "power_dbm": -87.0,
+      "bler": 0.01,
+      "subframes": 100
+    },
+    {
+      "power_dbm": -89.0,
+      "bler": 0.04,
+      "subframes": 100
+    },
+    {
+      "power_dbm": -91.0,
+      "bler": 0.12,
+      "subframes": 100
+    },
+    {
+      "power_dbm": -93.0,
+      "bler": 0.35,
+      "subframes": 100
+    },
+    {
+      "power_dbm": -95.0,
+      "bler": 0.42,
+      "subframes": 100
+    }
+  ],
+  "summary": "示例数据：仅用于验证判读页 UI，非正式测量",
+  "id": "31adb912-668d-43d2-adae-dc0e014c7377",
+  "created_at": "2026-07-08T17:25:39+08:00",
+  "updated_at": "2026-07-08T17:25:39+08:00",
+  "analysis": {
+    "point_count": 6,
+    "target_bler": 0.05,
+    "all_near_100pct": false,
+    "all_below_target": false,
+    "crosses_target": true,
+    "floor_hit": false,
+    "judge_hint": "曲线穿越目标 BLER，灵敏度约 -89.2 dBm，可据此判读"
+  }
+}

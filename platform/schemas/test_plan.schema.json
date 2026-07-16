@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DesenseTestPlan",
+  "description": "Desense 自动化测试计划，字段对齐手机端 ScenarioConfig",
+  "type": "object",
+  "required": ["name", "baseline", "steps"],
+  "properties": {
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "device": {
+      "type": "object",
+      "properties": {
+        "serial": { "type": "string" },
+        "package": { "type": "string", "default": "com.emc.testtool" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "max_desense_db": {
+          "type": "number",
+          "description": "允许的最大 Desense 增量（dB）"
+        },
+        "unit": { "type": "string", "default": "dBm" }
+      }
+    },
+    "instrument": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["manual", "mock", "scpi"],
+          "default": "manual"
+        },
+        "metric": {
+          "type": "string",
+          "description": "测量指标名称，如 RX Level、Noise Floor"
+        },
+        "scpi_resource": { "type": "string" }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "required": ["settle_seconds"],
+      "properties": {
+        "module_id": {
+          "type": "string",
+          "description": "基准场景模块 ID，空或省略表示 IDLE（STOP 全部）"
+        },
+        "screen_off": {
+          "type": "boolean",
+          "default": false,
+          "description": "基准前是否 ADB 灭屏 keyevent 26"
+        },
+        "settle_seconds": { "type": "number", "minimum": 0 },
+        "label": { "type": "string", "default": "baseline" }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["module_id", "settle_seconds"],
+        "properties": {
+          "module_id": { "type": "string" },
+          "name": { "type": "string" },
+          "settle_seconds": { "type": "number", "minimum": 0 },
+          "measure_seconds": { "type": "number", "minimum": 0, "default": 0 },
+          "enabled": { "type": "boolean", "default": true }
+        }
+      }
+    }
+  }
+}

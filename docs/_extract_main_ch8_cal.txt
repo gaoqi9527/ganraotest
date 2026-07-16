@@ -1,0 +1,71 @@
+
+===== PDF_PAGE 367 =====
+ 
+ 
+8 
+Main Remote Commands
+ 
+ 
+8.7
+ 
+Calibration Execution Commands
+  
+M
+ain
+ 8-7  
+ Calibration Execution Commands 
+The commands for executing calibration before starting measurement are listed in the table below. The commands are available on 
+all measurement screens. 
+Table 8.7-1  Calibration Execution Commands 
+Function Command Query Response Remarks 
+Full Calibration FULLCAL ----- -----  
+Band Calibration BANDCAL ----- ----- 
+Band Calibration (Auto) BANDCAL_TEMP 
+temperature 
+----- ----- temperature = 1.0 to 50.0 
+Calibration Judgement ----- CALJUDGEHIST? result result = PASS, FAIL 
+  
+
+===== PDF_PAGE 368 =====
+ 
+ 
+Main
+ 8-8 
+ 
+Chapter 8
+  
+Main Remote Commands
+ 
+ System Setting Commands 
+The commands for setting the MT8821C systems and interfaces on the System Configuration screen are listed in the table below. The 
+commands are available on all screens. 
+Table 8.8-1  System Setting Commands 
+Function Command Query Response Remarks 
+Primary - Secondary  
+operating mode 
+Off PS_OPEMODE OFF PS_OPEMODE? OFF 
+ 
+Primary PS_OPEMODE PRIMARY PRIMARY 
+Secondary1 PS_OPEMODE SECONDARY SECONDARY 
+Secondary2 PS_OPEMODE 
+SECONDARY2 
+SECONDARY2 
+Secondary3 PS_OPEMODE 
+SECONDARY3 
+SECONDARY3 
+NSA PS_OPEMODE NSA NSA 
+ Off MS_OPEMODE OFF MS_OPEMODE? OFF 
+ 
+Master MS_OPEMODE MASTER MASTER 
+Slave1 MS_OPEMODE SLAVE SLAVE 
+Slave2 MS_OPEMODE SLAVE2 SLAVE2 
+Slave3 MS_OPEMODE SLAVE3 SLAVE3 
+NSA MS_OPEMODE NSA NSA 
+Primary - Secondary operating mode for 
+Phone2 
+PS_OPEMODE_P2 mode PS_OPEMODE_P2? mode mode = OFF, NSA 
+MS_OPEMODE_P2 mode MS_OPEMODE_P2? mode  
+Phone2 Configuration mode PHONE2_CNF mode PHONE2_CNF? mode mode = PPM, SPM 
+IP Address of NSA mode NSAIP n1,n2,n3,n4 NSAIP? n1,n2,n3,n4  
+IP Address of NSA mode (Phone 2) NSAIP_P2 n1,n2,n3,n4 NSAIP_P2? n1,n2,n3,n4  
+  

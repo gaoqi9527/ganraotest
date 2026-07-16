@@ -1,0 +1,1599 @@
+
+===== PDF_PAGE 2685 =====
+ 
+LTE 3-1 
+3 
+ 
+LTE Call Processing 
+ 
+  LTE Call Processing 
+ 
+This chapter explains call processing between the MT8820C/MT8821C and the UE. 
+ 
+3.1 UE Report .................................................................................................... 3-2 
+ General ............................................................................................ 3-5 
+ PCC  .............................................................................................. 3-7 
+ SCC  .............................................................................................. 3-9 
+ Neighbour Cell ............................................................................... 3-11 
+ Antenna Information Response ..................................................... 3-17 
+3.2 Sequence Monitor [21C only] .................................................................... 3-20 
+3.3 Signaling Trace .......................................................................................... 3-21 
+ General .......................................................................................... 3-29 
+3.4 UE Capability Information [21C only]......................................................... 3-31 
+ General .......................................................................................... 3-33 
+3.5 Bulk Handover All CC ................................................................................ 3-35 
+3.6 Call Processing .......................................................................................... 3-36 
+ General .......................................................................................... 3-36 
+ SMS  ............................................................................................ 3-39 
+ VoLTE [21C only] .......................................................................... 3-41 
+ 
+ 
+ 
+ 
+
+===== PDF_PAGE 2686 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-2 
+3.1 UE Report 
+This sets the UE information display on the UE Report window of the Fundamental 
+Measurement screen.  
+Refer to “Measurement Report [1xC]”  in Section 2.5.1  “General”. 
+ 
+Figure 3.1-1  UE Report Screen Display  
+ 
+
+
+===== PDF_PAGE 2687 =====
+ 
+3.1 UE Report 
+LTE 3-3 
+3 
+ 
+LTE Call Processing 
+UE Report 
+1. IMSI (DEC) 
+Displays IMSI (International Mobile Subscriber Identity)  
+2. IMEI 
+Displays IMEI (International Mobile Equipment Identity) 
+3. UE Category 
+Displays a category of the UE.  
+4. UE Category DL 
+Displays UE Category DL.  
+5. UE Category UL 
+Displays UE Category UL.  
+6. PDN Type 
+Displays UE PDN Type (Packet Data Network Type). 
+7. RSRP (PCC, SCC-1, SCC-2, SCC-3, SCC-4, SCC-5, SCC-6, SCC-7) 
+Displays RSRP (Reference Signal Received Power) and the measurement values 
+corresponding to RSRP in round brackets.  
+8. RSRQ (PCC, SCC-1, SCC-2, SCC-3, SCC-4, SCC-5, SCC-6, SCC-7) 
+Displays RSRQ (Reference Signal Received Quality) and the measurement values 
+corresponding to RSRQ in round brackets.  
+9. RSSI (SCC-1, SCC-2, SCC-3, SCC-4, SCC-5, SCC-6, SCC-7) 
+Displays RSSI (Received Signal Strength Indicator) and the measurement values 
+corresponding to RSSI in round brackets.  
+RSSI of PCC cannot be queried because the RSSI measurement is valid only for LAA 
+cells. 
+10. Cell ID (LTE, W-CDMA/TD-SCDMA, 1xEV-DO, NR) 
+Displays Cell ID of each Cell reported by the UE. 
+11. RSRP (LTE) 
+Displays RSRP (Reference Signal Received Power) of Neighbour LTE Cell reported by 
+the UE. 
+12. RSRQ (LTE) 
+Displays RSRQ (Reference Signal Received Quality) of Neighbour LTE Cell reported by 
+the UE. 
+13. RAT (Radio Access Technology) 
+Displays RAT (W-CDMA or TD-SCDMA). 
+14. RSCP 
+Displays RSCP (Received Signal Code Power) of W-CDMA Cell or TD-SCDMA Cell 
+reported by the UE. 
+15. Band 
+Displays Band of GSM Cell reported by the UE. 
+
+===== PDF_PAGE 2688 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-4 
+16. ARFCN 
+Displays ARFCN (Absolute Radio Frequency Channel Number ) of GSM Cell reported 
+by the UE. 
+17. NCC 
+Displays NCC (Network Color Code) of GSM Cell reported by the UE. 
+18. BCC 
+Displays BCC (Base station Color Code) of GSM Cell reported by the UE. 
+19. RXLEV 
+Displays RXLEV (Rx Level) of GSM Cell reported by the UE. 
+20. PilotStrength 
+Displays Pilot Strength of 1xEV-DO reported by the UE. 
+21. SS-RSRP 
+Displays SS (Synchronization Signal)-RSRP (Reference Signal Received Power) of NR 
+cells reported by the UE and their converted values in dBm.  
+22. SS-RSRQ 
+Displays SS-RSRQ (Reference Signal Received Quality) of NR cells reported by the UE 
+and their converted values in dB. 
+23. SSB Channel 
+Displays the SSB center channel of NR cells reported by the UE. 
+ 
+ 
+ 
+ 
+ 
+
+===== PDF_PAGE 2689 =====
+ 
+3.1 UE Report 
+LTE 3-5 
+3 
+ 
+LTE Call Processing 
+ General 
+ 
+IMSI (DEC) / IMEI [1xC] 
+This displays IMSI (DEC) / IMEI, which location registrations are finished. 
+ Command/Query Argument Response Stat 
+UE_IMSI? 
+ 
+UE_IMEI? 
+ 
+----- 
+FLAG 
+----- 
+CHECK_DIGIT 
+FLAG 
+identity 
+receive 
+identity 
+identity_cd 
+receive 
+- 
+    receive Reception status 
+1 Received identifier 
+0 Did not receive identifier 
+identity Mobile identifier (15 digits, decimal number) 
+Range 0 to 999999999999999, (- when not received) 
+Resolution 1 
+identity_cd Mobile identifier with check digit. (15 digits, decimal number) 
+Range 0 to 999999999999999, (- when not received) 
+Resolution 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2690 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-6 
+UE Category [1xC] 
+This displays UE Category and UE Category DL/UL. 
+ Command/Query Argument Response Stat 
+UE_CAT? 
+----- 
+DL 
+UL 
+FLAG 
+category 
+categorydl 
+categoryul 
+receive 
+- 
+    receive Reception status 
+1 Received UE Category 
+0 Did not receive UE Category 
+category UE Category 
+Range 1 to 12 (0 when not received) 
+Resolution 1 
+categorydl UE Category DL 
+Range 1 to 21, 100 (0 when not received) 
+Resolution 1 
+categoryul UE Category UL 
+Range 1 to 14, 100 (0 when not received) 
+Resolution 1 
+ Remarks 
+In UE Category DL and UE Category UL, the response value for UE Category 1bis is 100.  
+ 
+ 
+ 
+PDN Type [1xC] 
+This displays PDN Type. 
+ Command/Query Argument Response Stat 
+UE_PDNTYPE? ----- 
+FLAG 
+type 
+receive - 
+    receive Reception status 
+1 Received PDN Type 
+0 Did not receive PDN Type 
+type UE PDN Type 
+IPV4 IPv4 
+IPV6 IPv6 
+IPV4V6 IPv4v6 
+ Remarks 
+----- 
+ 
+ 
+ 
+ 
+ 
+
+===== PDF_PAGE 2691 =====
+ 
+3.1 UE Report 
+LTE 3-7 
+3 
+ 
+LTE Call Processing 
+ PCC 
+ 
+RSRP [1xC] 
+This queries PCC – RSRP. Displays the received RSRP value that is converted according to the 
+table below. 
+Refer to  Table 3.1.2-1 “RSRP measurement report mapping ( Extract from  3GPP TS36.133) ”. 
+ Command/Query Argument Response Stat 
+RSRP? 
+----- 
+count 
+FLAG 
+value1 
+value2 
+receive 
+- 
+    count Delay time 
+Range 1 to 10 s 
+Resolution 1 s 
+value1 Current PCC – RSRP value 
+value2 PCC – RSRP value after counting 
+Range 0 to 97 (0 when not received) 
+Resolution 1 
+receive Reception status 
+1 Receives PCC-RSRP  
+0 Does not receive PCC-RSRP  
+ Remarks 
+When timeout is indicated, the value is 999999. 
+ 
+ 
+Table 3.1.2-1 RSRP measurement report mapping (Extract from 3GPP TS36.133) 
+Reported value Measured quantity value Unit 
+RSRP_00 RSRP < –140 dBm 
+RSRP_01 –140 ≤ RSRP < –139 dBm 
+RSRP_02 –139 ≤ RSRP < –138 dBm 
+… … … 
+RSRP_95 –46 ≤ RSRP < –45 dBm 
+RSRP_96 –45 ≤ RSRP < –44 dBm 
+RSRP_97 –44 ≤ RSRP dBm 
+ 
+  
+
+===== PDF_PAGE 2692 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-8 
+RSRQ [1xC] 
+This queries PCC – RSRQ. Displays the received RSRQ value that is converted according to the 
+table below. 
+Refer to  Table 3.1.2-2 "RSRQ measurement report mapping ( Extract from  3GPP TS36.133) ”. 
+ Command/Query Argument Response Stat 
+RSRQ? 
+----- 
+count 
+FLAG 
+value1 
+value2 
+receive 
+– 
+    count Delay time 
+Range 1 to 10 s 
+Resolution 1 s 
+value1 Current PCC – RSRQ value 
+value2 PCC – RSRQ value after counting 
+Range 0 to 34 (0 when not received) 
+Resolution 1 
+receive Reception status 
+1 Receives PCC-RSRQ  
+0 Does not receive PCC-RSRQ 
+ Remarks 
+When timeout is indicated, the value is 999999. 
+  
+Table 3.1.2-2 RSRQ measurement report mapping (Extract from 3GPP TS36.133) 
+Reported value Measured quantity value Unit 
+RSRQ_00 RSRQ < –19.5 dB 
+RSRQ_01 –19.5 ≤ RSRQ < –19 dB 
+RSRQ_02 –19 ≤ RSRQ < –18.5 dB 
+… … … 
+RSRQ_32 –4 ≤ RSRQ < –3.5 dB 
+RSRQ_33 –3.5 ≤ RSRQ < –3 dB 
+RSRQ_34 –3 ≤ RSRQ dB 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2693 =====
+ 
+3.1 UE Report 
+LTE 3-9 
+3 
+ 
+LTE Call Processing 
+ SCC 
+ 
+SCC-1/2/3/4/5/6/7 - RSRP/RSRQ/RSSI [1xC] 
+This queries SCC-1/2/3/4/5/6/7 – RSRP/RSRQ/RSSI. Displays the received RSRP /RSRQ value 
+that is converted according to the table below. 
+Refer to Table 3.1.2-1 "RSRP measurement report mapping ( Extract from  3GPP TS36.133) ”. 
+Refer to Table 3.1.2-2 "RSRQ measurement report mapping (Extract from 3GPP TS36.133)”. 
+Refer to  Table 3.1.3-1 “RSSI measurement report mapping ( Extract from  3GPP TS36.133) ”. 
+ Command/Query Argument Response Stat 
+RSRP_SCC1? 
+RSRP_SCC2? 
+RSRP_SCC3? 
+RSRP_SCC4? 
+RSRP_SCC5? 
+RSRP_SCC6? 
+RSRP_SCC7? 
+RSRQ_SCC1? 
+RSRQ_SCC2? 
+RSRQ_SCC3? 
+RSRQ_SCC4? 
+RSRQ_SCC5? 
+RSRQ_SCC6? 
+RSRQ_SCC7? 
+RSSI_SCC1? 
+RSSI_SCC2? 
+RSSI_SCC3? 
+RSSI_SCC4? 
+RSSI_SCC5? 
+RSSI_SCC6? 
+RSSI_SCC7? 
+----- 
+count 
+FLAG 
+value1 
+value2 
+receive 
+– 
+    count Delay time 
+Range 1 to 10 s 
+Resolution 1 s 
+value1 Current SCC-1/2/3/4/5/6/7 - RSRP/RSRQ/RSSI value 
+value2 Current SCC-1/2/3/4/5/6/7 - RSRP/RSRQ/RSSI value after counting 
+Range 0 to 97 (RSRP), 0 to 34 (RSRQ), 0 to 76 (RSSI), 0 when not received 
+Resolution 1 
+receive Reception status 
+1 Receives SCC-1/2/3/4/5/6/7 - RSRP/RSRQ/RSSI 
+0 Does not receive SCC-1/2/3/4/5/6/7 - RSRP/RSRQ/RSSI 
+ Remarks 
+When timeout is indicated, the value is 999999. 
+RSSI is valid only for SCC that functions as LAA. 
+ 
+ 
+  
+
+===== PDF_PAGE 2694 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-10 
+Table 3.1.3-1  RSSI measurement report mapping (Extract from 3GPP TS36.133) 
+Reported value Measured quantity 
+value Unit 
+RSSI_00 RSSI < –100 dBm 
+RSSI_01 –100 ≤ RSSI < –99 dBm 
+RSSI_02 –99 ≤ RSSI < –98 dBm 
+… … … 
+RSSI_74 –27 ≤ RSSI < –26 dBm 
+RSSI_75 –26 ≤ RSSI < –25 dBm 
+RSSI_76 –25 ≤ RSSI dBm 
+ 
+  
+
+===== PDF_PAGE 2695 =====
+ 
+3.1 UE Report 
+LTE 3-11 
+3 
+ 
+LTE Call Processing 
+ Neighbour Cell 
+ 
+LTE [1xC] 
+This displays the measurement report results of Neighbour Cell - LTE.  
+It also displays the received RSRP/RSRQ values converted according to the table below. 
+Refer to Table 3.1.2-1 “RSRP measurement report mapping ( Extract from  3GPP TS36.133) ”. 
+Refer to Table 3.1.2-2 "RSRQ measurement report mapping ( Extract from  3GPP TS36.133) ”. 
+ Command/Query Argument Response Stat 
+MREP_LTE? FLAG 
+----- 
+receive 
+cellid,rsrp,rsrq - 
+    type  
+INTRAFREQ Queries values of Intra Frequency Neighbour Cell. 
+INTERFREQ Queries values of Inter Frequency Neighbour Cell. 
+index  
+Range 1 to 16 For INTRAFREQ 
+ 1 to 8 For INTERFREQ 
+receive Reception status 
+1 Receives LTE - Cell ID, RSRP , RSRQ 
+0 Does not receive LTE - Cell ID, RSRP , RSRQ 
+cellid Cell ID 
+Range 0 to 503, (0 when not received) 
+Resolution 1 
+rsrp RSRP 
+Range 0 to 97, (0 when not received) 
+Resolution 1 
+rsrq RSRP 
+Range 0 to 34, (0 when not received) 
+Resolution 1 
+ Remarks 
+Type and index are omittable. 
+When type is omitted, it is handled as INTRAFREQ in case where Neighbour Cell Measurement 
+is Any/IntraFreq. It is handled as INTERFREQ in case where Neighbour Cell Measurement is 
+InterFreq. 
+When index is omitted, it is handled as 1. 
+ 
+ 
+  
+
+===== PDF_PAGE 2696 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-12 
+W-CDMA [1xC] 
+This displays the measurement report results of Neighbour Cell - W-CDMA. It also displays the 
+received RSCP value converted according to the table below. 
+Refer to Table 3.1.1-2 “CPICH RSCP ” in “W-CDMA”. 
+ Command/Query Argument Response Stat 
+MREP_WCDMA? FLAG 
+----- 
+receive 
+cellid,rscp - 
+    receive Reception status 
+1 Receives W-CDMA - Cell ID, RSCP 
+0 Does not receive W-CDMA - Cell ID, RSCP 
+cellid Cell ID 
+Range 0 to 511, (0 when not received) 
+Resolution 1 
+rscp RSCP 
+Range –5 to 91, (–5 when not received) 
+Resolution 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+TD-SCDMA [1xC] 
+This displays the measurement report results of Neighbour Cell - TD-SCDMA. It also displays 
+the received RSCP value converted according to the table below. 
+Refer to Table 3.1.1-3 “RSCP(TD-SCDMA)” in “TD -SCDMA”. 
+ Command/Query Argument Response Stat 
+MREP_TDSCDMA? FLAG 
+----- 
+receive 
+cellid,rscp - 
+    receive Reception status 
+1 Receives TD-SCDMA - Cell ID, RSCP 
+0 Does not receive TD-SCDMA - Cell ID, RSCP 
+cellid Cell ID 
+Range 0 to 127, (0 when not received) 
+Resolution 1 
+rscp RSCP 
+Range –5 to 91, (–5 when not received) 
+Resolution 1 
+ Remarks 
+----- 
+ 
+ 
+ 
+
+===== PDF_PAGE 2697 =====
+ 
+3.1 UE Report 
+LTE 3-13 
+3 
+ 
+LTE Call Processing 
+UTRA RAT [1xC] 
+This displays the RAT (W-CDMA or TD-SCDMA) of Neighbour Cell. 
+ Command/Query Argument Response Stat 
+MREP_UTRARAT? ----- rat - 
+    rat RAT 
+WCDMA W-CDMA 
+TDSCDMA TD-SCDMA 
+Not receive - 
+ Remarks 
+----- 
+ 
+ 
+GSM [1xC] 
+This displays the measurement report results of Neighbour Cell - GSM. It also displays the 
+received RXLEV value converted according to the table below. 
+Refer to Table 3.1.1-1 “RXLEV mapping (extract from 3GPP TS45.008) ” in “GSM” 
+ Command/Query Argument Response Stat 
+MREP_GSM? 
+ 
+MREP_GSM_BAND? 
+ 
+FLAG 
+----- 
+FLAG 
+----- 
+receive 
+dl_ch,ncc,bcc,rxlev 
+receive 
+band 
+- 
+    receive Reception status 
+1 Receives GSM - ARFCN, NCC, BCC, RxLevel and Band 
+0 Does not receive GSM - ARFCN, NCC, BCC, RxLevel and Band 
+dl_ch ARFCN 
+Range 0 to 1023, (0 when not received) 
+Resolution 1 
+ncc NCC 
+Range 0 to 7, (0 when not received) 
+Resolution 1 
+bcc BCC 
+Range 0 to 7, (0 when not received) 
+Resolution 1 
+rxlev RXLEV 
+Range 0 to 63, (0 when not received) 
+Resolution 1 
+band Band 
+DCS1800 DCS1800 
+PCS1900 PCS1900 
+ Remarks 
+----- 
+   
+
+===== PDF_PAGE 2698 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-14 
+1xEV-DO [1xC] 
+This displays the measurement report results of Neighbour Cell 1xEV -DO. It also displays the 
+received PilotStrength value converted according to the table below. 
+Refer to Table 3.1.4-1 “ Pilot Strength”. 
+ Command/Query Argument Response Stat 
+MREP_EVDO? FLAG 
+----- 
+receive 
+cellid,pilotstrength - 
+    receive Reception status 
+1 Receives 1xEV-DO - Cell ID, POWER 
+0 Does not receive 1xEV-DO - Cell ID, POWER 
+cellid Cell ID 
+Range 0 to 511, (0 when not received) 
+Resolution 1 
+pilotstrength Pilot Strength 
+Range 0 to 63, (0 when not received) 
+Resolution 1 
+ Remarks 
+----- 
+ 
+ 
+Table 3.1.4-1  Pilot Strength 
+Pilot Strength dB 
+0 0 dB 
+1 –0.5 dB 
+2 –1.0 dB 
+… … 
+61 –30.5 dB 
+62 –31.0 dB 
+63 –31.5 dB 
+ 
+  
+
+===== PDF_PAGE 2699 =====
+ 
+3.1 UE Report 
+LTE 3-15 
+3 
+ 
+LTE Call Processing 
+NR [1xC] 
+This displays the measurement report results of Neighbour Cell - NR.  
+It also displays the received RSRP/RSRQ values converted according to the table below.  
+Refer to Table 3.1.4-2  SS -RSRP measurement report mapping ( Extract 3GPP TS38.133)  
+Refer to Table 3.1.4-3  SS-RSRQ measurement report mapping ( Extract 3GPP TS38.133)  
+ Command/Query Argument Response Stat 
+MREP_NR? FLAG,index 
+index 
+receive 
+cellid,rsrp,rsrq,scs, 
+chan 
+– 
+    index  
+Range 0 to 503, (0 when not received) 
+Resolution 1 
+Omitted 1 
+receive Reception status 
+1 Receives NR - Cell ID, SS-RSRP , SS-RSRQ 
+0 Does not receive NR - Cell ID, SS-RSRP , SS-RSRQ  
+cellid Cell ID 
+Range 0 to 1007, (0 when not received) 
+Resolution 1 
+rsrp SS-RSRP 
+rsrq RSRQ 
+Range 0 to 127, (0 when not received) 
+Resolution 1 
+scs SS Block Subcarrier Spacing, (0 when not received) 
+15KHZ 15 kHz 
+30KHZ 30 kHz 
+120KHZ 120 kHz 
+240KHZ 240 kHz 
+chan SSB Center Channel, (0 when not received) 
+Resolution 1 
+ Remarks 
+––––– 
+ 
+ 
+  
+
+===== PDF_PAGE 2700 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-16 
+Table 3.1.4-2  SS-RSRP measurement report mapping (Extract 3GPP TS38.133) 
+Reported value Measured quantity 
+value Unit 
+RSRP_000 SS-RSRP < –156 dBm 
+RSRP_001 –156 ≤ SS-RSRP < –155 dBm 
+RSRP_002 –155 ≤ SS-RSRP < –154 dBm 
+… … … 
+RSRP_125 –32 ≤ SS-RSRP < –31 dBm 
+RSRP_126 –31 ≤ SS-RSRP dBm 
+RSRP_127 Infinity dBm 
+ 
+Note: 
+RSRP_127 is used only to set Inter RAT (NR) Cell - eventB1-ThresholdNR (SS-RSRP), 
+it is not used as a result of the measurement report. 
+ 
+Table 3.1.4-3  SS-RSRQ measurement report mapping (Extract 3GPP TS38.133) 
+Reported value Measured quantity 
+value Unit 
+SS-RSRQ_000 SS-RSRQ < –43 dB 
+SS-RSRQ_001 –43 ≤ SS-RSRQ < –42.5 dB 
+SS-RSRQ_002 –42.5 ≤ SS-RSRQ < –42 dB 
+… … … 
+SS-RSRQ_125 19 ≤ SS-RSRQ < 19.5 dB 
+SS-RSRQ_126 19.5 ≤ SS-RSRQ < 20 dB 
+SS-RSRQ_127 20 ≤ SS-RSRQ dB 
+ 
+  
+
+===== PDF_PAGE 2701 =====
+ 
+3.1 UE Report 
+LTE 3-17 
+3 
+ 
+LTE Call Processing 
+ Antenna Information Response 
+ 
+Number of Receives (NR) [1xC] [21C only] 
+This queries the Number of Receives (NR) of the target Carrier Number in the received Antenna 
+Information Response and the status of the Number of Receives. 
+ Command/Query Argument Response Stat 
+ANTINFO_NR? cnindex nr – 
+    cnindex Index of Carrier Number 
+Range 0 to 4 
+Resolution 1 
+nr Number of Receives (NR) value 
+Range 1 to 8, 999999 when not received. 
+Resolution 1 
+ Remarks 
+This function can be used only by remote control. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2702 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-18 
+RSAP [1xC] [21C only] 
+This queries the value or status of RSAP in the received Antenna Information Response. 
+ Command/Query Argument Response Stat 
+ANTINFO_RSAP? 
+FLAG,cnindex,rxindex 
+cnindex,rxindex 
+FLAG,cnindex 
+cnindex 
+receive 
+rsap 
+receive 
+nr,rsap[0],…,rsap[nr-
+1] 
+– 
+    receive Reception status 
+1 Received identifier 
+0 Did not receive identifier 
+cnindex Index of Carrier Number 
+Range 0 to 4 
+Resolution 1 
+rxindex Index of Receiver Antenna 
+Range 0 to 7 
+Resolution 1 
+rsap RSAP 
+Range 120.00 to 0.00 [dBm], 999999 when not received. 
+Resolution 0.01 [dBm] 
+nr Number of Receives (NR) value 
+Range 1 to 8, 999999 when not received. 
+Resolution 1 
+rsap[x] RSAP value in index of Receiver Antenna order  
+(0 ≥ x ≥ NR-1) 
+Range 120.00 to 0.00 [dBm], no return value when not received. 
+Resolution 0.01 [dBm] 
+ Remarks 
+rxindex is omittable.  When rxindex is omitted, the received RSAP values are outputted in  
+rxindex order according to the obtained Number of Receives (NR) value.  
+This function can be used only by remote control. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2703 =====
+ 
+3.1 UE Report 
+LTE 3-19 
+3 
+ 
+LTE Call Processing 
+RSARP [1xC] [21C only] 
+This queries the value or status of RSARP in the received Antenna Information Response.  
+ Command/Query Argument Response Stat 
+ANTINFO_RSARP? 
+FLAG,cnindex,rxindex 
+cnindex,rxindex 
+FLAG,cnindex 
+cnindex 
+receive 
+rsarp 
+receive 
+nr,rsarp[0],…,rsarp[n
+r-1] 
+– 
+    receive Reception status 
+1 Received identifier 
+0 Did not receive identifier 
+cnindex Index of Carrier Number 
+Range 0 to 4 
+Resolution 1 
+rxindex Index of Receiver Antenna 
+Range 0 to 7 
+Resolution 1 
+rsarp RSARP 
+Range 0.00 to 359.99 [degree] , 999999 when not received.  
+Resolution 0.01 [degree] 
+nr Number of Receives (NR) value 
+Range 1 to 8, 999999 when not received. 
+Resolution 1 
+rsarp[x] RSARP value in index of Receiver Antenna order 
+(0 ≤ x ≤ NR-1) 
+Range 0.00 to 359.99 [degree] , no return value when not received. 
+Resolution 0.01 [degree] 
+ Remarks 
+rxindex is omittable. When rxindex is omitted, the received RSARP values are outputted in 
+rxindex order according to the received Number of Receives (NR) value.  
+A fixed value ”0.00” is outputted as rsarp[0].  
+This function can be used only by remote control. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2704 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-20 
+3.2 Sequence Monitor [21C only] 
+The MT8821C has a screen to monitor the UE and call processing state. The Sequence 
+Monitor allows the user to easily monitor the current call processing state and sequence 
+progress.  
+ 
+Figure 3.2-1  Sequence Monitor 
+  
+
+
+===== PDF_PAGE 2705 =====
+ 
+3.3 Signaling Trace 
+LTE 3-21 
+3 
+ 
+LTE Call Processing 
+3.3 Signaling Trace 
+This displays the trace information for L3 message.  
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”.  
+ 
+ 
+Figure 3.3-1  Signaling Trace Display Screen  (MT8820C) 
+ 
+  
+Figure 3.3-2  Signaling Trace Display Screen (MT8821C) 
+  
+
+
+===== PDF_PAGE 2706 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-22 
+Signaling Trace 
+1. U-S 
+Displays transmission direction  
+Refer to Table 3.3-1 “Direction”. 
+2. Message 
+Displays trace message  
+Refer to Table 3.3-2 “Message”. 
+3. Description 
+Displays trace message details  
+Refer to Table 3.3-3 “Description”. 
+4. Time at RRC 
+Displays time difference in ( ) from previous time message sent by RRC 
+ 
+Push Encoder to change the scroll mode 
+In MT8820C, Pushing the encoder in the Signalling Trace tag and scrolling the encoder 
+can scroll the line. 
+ 
+Table 3.3-1  Direction  
+Value Display Remarks 
+0 Blank  (Direction none)  
+1 -->  (UE->SS : UE_TO_SS)  
+2 <--  (UE<-SS : SS_TO_UE)  
+ 
+  
+
+===== PDF_PAGE 2707 =====
+ 
+3.3 Signaling Trace 
+LTE 3-23 
+3 
+ 
+LTE Call Processing 
+Table 3.3-2  Message  
+value Display Remarks 
+0 Blank (Message none)  
+1 CounterCheck  
+2 CounterCheckResponse   
+3 CSFBParametersRequestCDMA2000  
+4 CSFBParametersResponseCDMA2000  
+5 DLInformationTransfer   
+6 HO.FromEUTRAPreparationRequest (*) 
+7 MeasurementReport  
+8 MobilityFromEUTRACommand  
+9 Paging   
+10 RRCCONNReconfiguration  (*) 
+11 RRCCONNReconfigurationComplete (*) 
+12 RRCCONNReestablishment  (*) 
+13 RRCCONNReestablishmentComplete (*) 
+14 RRCCONNReestablishmentReject (*) 
+15 RRCCONNReestablishmentRequest (*) 
+16 RRCConnectionReject   
+17 RRCConnectionRelease  
+18 RRCConnectionRequest  
+19 RRCConnectionSetup   
+20 RRCConnectionSetupComplete   
+21 SecurityModeCommand  
+22 SecurityModeComplete  
+23 SecurityModeFailure  
+24 UECapabilityEnquiry   
+25 UECapabilityInformation  
+26 ULHandoverPreparationTransfer   
+(*): Abbreviated as follows. 
+ HandoverFromEUTRAPreparationRequest → HO.FromEUTRAPreparationRequest 
+ RRCConnection***  →  RRCCONN*** 
+ 
+
+===== PDF_PAGE 2708 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-24 
+Table 3.3-2  Message (Cont’d) 
+value Display Remarks 
+27 ULInformationTransfer   
+28 Paging (CS)  
+   
+101 L2 message  
+   
+201 IP message  
+   
+301 Act/Deact MAC CE  
+   
+503 ---Registration---  
+504 ---UE Origination---  
+505 ---NW Origination---  
+512 ---Reconfiguration---  
+513 ---Reconfiguration(HO)---  
+514 ---NW Release---  
+515 ---UE Release---  
+516 ---Detach---  
+517 ---Setup---  
+518 ---CS Fallback---  
+   
+601 RRCCONNReconfiguration - SCG Add  
+602 RRCCONNReconfiguration - SCG Rel  
+603 RRCCONNRComplete - SCG Add  
+604 RRCCONNRComplete - SCG Rel  
+   
+999 not defined  
+   
+
+===== PDF_PAGE 2709 =====
+ 
+3.3 Signaling Trace 
+LTE 3-25 
+3 
+ 
+LTE Call Processing 
+Table 3.3-3  Description  
+value Display Remarks 
+0 Blank (Description_none)  
+1 Random Access Preamble  
+2 Random Access Response  
+   
+11 Redirection(W-CDMA)  
+12 Redirection(GSM)  
+13 Redirection(CDMA2000)  
+14 Redirection(TD-SCDMA)  
+15 Redirection(LTE)  
+   
+101 ATTACH ACCEPT  
+102 ATTACH COMPLETE  
+103 ATTACH REJECT  
+104 ATTACH REQUEST  
+105 AUTHENTICATION FAILURE   
+106 AUTHENTICATION REJECT  
+107 AUTHENTICATION REQUEST  
+108 AUTHENTICATION RESPONSE  
+109 CS SERVICE NOTIFICATION  
+110 DETACH ACCEPT(originating detach)  (*) 
+111 DETACH ACCEPT(terminated detach)  (*) 
+112 DETACH REQUEST(originating detach) (*) 
+113 DETACH REQUEST(terminated detach) (*) 
+114 DOWNLINK TRANSPORT  
+115 EMM INFORMATION  
+116 EMM STATUS   
+117 EXTENDED SERVICE REQUEST   
+118 GUTI REALLOCATION COMMAND  
+119 GUTI REALLOCATION COMPLETE  
+120 IDENTITY REQUEST  
+121 IDENTITY RESPONSE  
+122 SECURITY MODE COMMAND  
+123 SECURITY MODE COMPLETE  
+124 SECURITY MODE REJECT  
+125 SERVICE REJECT   
+(*): Abbreviated as follows. 
+ UE originating detach → originating detach 
+ UE terminated detach → terminated detach 
+ EPS BEARER CONTEXT → E_B_C 
+ MODIFICATION → MOD. 
+  
+
+===== PDF_PAGE 2710 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-26 
+Table 3.3-3  Description  (Cont’d) 
+value Display Remarks 
+126 SERVICE REQUEST  
+127 TRACKING AREA UPDATE ACCEPT  
+128 TRACKING AREA UPDATE COMPLETE  
+129 TRACKING AREA UPDATE REJECT  
+130 TRACKING AREA UPDATE REQUEST   
+131 UPLINK TRANSPORT   
+132 ATTACH REQUEST (Combined)  
+201 ACTIVATE DEDICATED E_B_C ACCEPT  (*) 
+202 ACTIVATE DEDICATED E_B_C REJECT  (*) 
+203 ACTIVATE DEDICATED E_B_C REQUEST (*) 
+204 ACTIVATE DEFAULT E_B_C ACCEPT (*) 
+205 ACTIVATE DEFAULT E_B_C REJECT (*) 
+206 ACTIVATE DEFAULT E_B_C REQUEST  (*) 
+207 BEARER RESOURCE ALLOCATION 
+REJECT 
+ 
+208 BEARER RESOURCE ALLOCATION 
+REQUEST 
+ 
+209 BEARER RESOURCE MOD. REJECT  (*) 
+210 BEARER RESOURCE MOD. REQUEST (*) 
+211 DEACTIVATE E_B_C ACCEPT (*) 
+212 DEACTIVATE E_B_C REQUEST (*) 
+213 ESM INFORMATION REQUEST   
+214 ESM INFORMATION RESPONSE   
+215 ESM STATUS  
+216 MODIFY EPS BEARER CONTEXT 
+ACCEPT 
+ 
+217 MODIFY EPS BEARER CONTEXT 
+REJECT  
+ 
+218 MODIFY EPS BEARER CONTEXT 
+REQUEST  
+ 
+219 PDN CONNECTIVITY REJECT   
+220 PDN CONNECTIVITY REQUEST  
+221 PDN DISCONNECT REJECT  
+222 PDN DISCONNECT REQUEST  
+301 ACTIVATE TEST MODE  
+302 ACTIVATE TEST MODE COMPLETE  
+303 CLOSE UE TEST LOOP   
+304 CLOSE UE TEST LOOP COMPLETE   
+305 DEACTIVATE TEST MODE  
+306 DEACTIVATE TEST MODE COMPLETE  
+ 
+
+===== PDF_PAGE 2711 =====
+ 
+3.3 Signaling Trace 
+LTE 3-27 
+3 
+ 
+LTE Call Processing 
+Table 3.3-3  Description  (Cont’d) 
+value Display Remarks 
+307 OPEN UE TEST LOOP   
+308 OPEN UE TEST LOOP COMPLETE   
+   
+401 1xRTT CS Registration Request  
+402 1xRTT CS Registration Response  
+403 1xRTT CS Paging message  
+   
+501 ARP (Request)  
+502 ARP (Reply)  
+   
+510 ICMP (Echo Reply)  
+513 ICMP (Destination Unreachable)  
+518 ICMP (Echo)  
+521 ICMP (Time Exceeded)  
+522 ICMP (Parameter Problem)  
+530 ICMPv6 (Destination Unreachable)  
+531 ICMPv6 (Packet Too Big)  
+532 ICMPv6 (Time Exceeded)  
+533 ICMPv6 (Parameter Problem)  
+540 ICMPv6 (Echo Request)  
+541 ICMPv6 (Echo Reply)  
+542 ICMPv6 (Router Solicitation)  
+543 ICMPv6 (Router Advertisement)  
+544 ICMPv6 (Neighbor Solicitation)  
+545 ICMPv6 (Neighbor Advertisement)  
+   
+605 Beamlock  
+606 BeamlockComplete  
+  
+
+===== PDF_PAGE 2712 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-28 
+Table 3.3-3  Description  (Cont’d) 
+value Display Remarks 
+999 not defined  
+*2 SFN : xxxx   Subframe : y  xxxx =  
+0 to 1023,  
+y = 0 to 9 
+*3 xxxxxxxx (Activated SCC : y) xxxxxxxx = 
+00000000b to 
+11111111b 
+y = 1, -  
+(Activated SCC 
+number) 
+*2: When the message is “Paging”, a response in the following format is returned for the 
+remote command SIG_TRACE? instead of a value in the table above. 
+1xxxx000y 
+ SFN: System Frame Number 
+*3: When the message is “Act/Deact MAC CE”, a response in the following format is 
+returned for the remote command SIG_TRACE? instead of a value in the table above.  
+xxxxxxxx 
+
+===== PDF_PAGE 2713 =====
+ 
+3.3 Signaling Trace 
+LTE 3-29 
+3 
+ 
+LTE Call Processing 
+ General 
+ 
+Signal Trace [1xC] 
+This queries the trace information for Signaling Trace. 
+ Command/Query Argument Response Stat 
+SIG_TRACE? n 
+direction,message, 
+description,time, 
+time(difference) 
+- 
+    n Line number of trace information 
+Range 0 to 99 
+Resolution 1 
+direction Returns value as shown in Table 3.3-1 “Direction” 
+message Returns value as shown in Table 3.3-2 “Message” 
+description Returns value as shown in Table 3.3-3 “Description” 
+time hh:mm:ss.sss 
+ Returns Time at RRC when message sent 
+time(difference)  mm:ss.sss 
+ Returns time difference from time when message sent 
+ Remarks 
+If the number of lines specified at n does not exist, the response value is –1,–1,–
+1,--:--:--.---,--:--.---. 
+ 
+ 
+ 
+Trace Clear [1xC] 
+This clears the trace information for Signaling Trace. 
+ Command/Query Argument Response Stat 
+TRACECLR ----- ----- - 
+    -----  
+ Remarks 
+----- 
+ 
+ 
+ 
+
+===== PDF_PAGE 2714 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-30 
+Trace Type [1xC] [20C only] 
+This sets whether to display Description (Desc.) or Time (Time) at the trace information. 
+ Command/Query Argument Response Stat 
+TRACETYPE type ----- - 
+TRACETYPE? ----- type  
+type Trace information 
+DESC Displays Description in Signaling Trace 
+ Refer to Table 3.3-3 “Description”. 
+TIME Displays Signaling Trace in Time 
+Initial value DESC 
+ Remarks 
+The MT8821C always displays Description (Desc.) and Time (Time). 
+ 
+ 
+ 
+Number of Trace [1xC] 
+This queries total lines for the trace information. 
+ Command/Query Argument Response Stat 
+N_SIG_TRACE? ----- n - 
+    n Total lines for trace information 
+Range 0 to 100 
+Resolution 1 
+ Remarks 
+n = 0 indicates there are no trace information. 
+ 
+ 
+ 
+ 
+ 
+
+===== PDF_PAGE 2715 =====
+ 
+3.4 UE Capability Information [21C only] 
+LTE 3-31 
+3 
+ 
+LTE Call Processing 
+3.4 UE Capability Information [21C only] 
+The MT8821C analyzes the UE Capability Information message received from the UE and 
+displays Release Version, UE Category, Band, and Band Combination information supported 
+by LTE Carrier Aggregation.  
+Click UE Capability Information of the function menu in the Signaling tab to display the 
+Detail window.  
+The Detail window displays the decoded data of the UE-CapabilityRAT-Container.  
+ 
+Figure 3.4-1  Detail Window  
+ 
+[1] Decoded data of the UE-CapabilityRAT-Container 
+[2] Drop Down List 
+ Switches the view of Rel8, Rel9 or Rel10. When the UE conforms to Rel9 and Rel10, the 
+details of Rel8, Rel9, and Rel10 can be displayed.  
+[3] UE Capability Information 
+ Open the UE Capability Information Viewer to display the following information 
+received from the UE. 
+ ● Release Version of the UE 
+● UE Category 
+● Band 
+● Band Combination supported by LTE Carrier Aggregation 
+ 
+[1] 
+[2] 
+ [3] 
+[4] 
+
+===== PDF_PAGE 2716 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-32 
+ 
+Figure 3.4-2  UE Capability Information Viewe r 
+ 
+[4] View 
+ Displays the Feature Group Indicators Viewer (Figure 3.4-3) that shows the details of 
+Feature Group Indicators included in the UE-EUTRA-Capability messages on the 
+RRC1 (RRC) tab.  
+ 
+ 
+Figure 3.4-3  Feature Group Indicators Viewer  
+ 
+
+
+===== PDF_PAGE 2717 =====
+ 
+3.4 UE Capability Information [21C only] 
+LTE 3-33 
+3 
+ 
+LTE Call Processing 
+ General 
+ 
+UE Capability Information [1xC] [21C only] 
+Queries the result of UE Capability Information. 
+ Command/Query Argument Response Stat 
+UE_CAP? 
+REL 
+UECAT 
+UECAT_DL 
+UECAT_UL 
+BAND 
+DLCA_CNF 
+ULCA_CNF 
+rel 
+un,cat[1],cat[2],…,cat[un] 
+udln,catdl[1],catdl[2],…,catdl[udln] 
+uuln,catul[1],catul[2],…,catul[uuln] 
+bn,band[1],band[2],…,band[bn] 
+cn,dlcnf[1],dlcnf[2],…,dlcnf[cn] 
+cn,ulcnf[1],ulcnf[2],…,ulcnf[cn] 
+- 
+    rel Access Stratum Release 
+un Number of UE Categories  
+cat[un] UE Category 
+udln Number of UE Category DL 
+catdl[udln] UE Category DL 
+uuln Number of UE Category UL 
+catdl[uuln] UE Category UL 
+bn Number of bands 
+band[bn] Band 
+cn Number of band combinations 
+dlcnf[cn] DL Band Combination 
+ulcnf[cn] UL Band Combination  
+ Remarks 
+“-” is returned when no capability information has been received from the UE. 
+Refer to Table 3.4.1-1 “Examples of Query Response of UE Capability Information”.  
+Available band combinations are shown by the DLCA_CNF and ULCA_CNF responses. 
+Refer to Table 3.4.1-2 "Band Combination for Examples in Table 3.4.1-1”. 
+ 
+ 
+Table 3.4.1-1  Examples of Query Response of UE Capability Information 
+Query Response 
+UE_CAP? REL Rel10 
+UE_CAP? UECAT 2,4,6 
+UE_CAP? BAND 4,1,2,3,7 
+UE_CAP? DLCA_CNF 5,1A,2A,3C,1A-3A,3A-7A 
+UE_CAP? ULCA_CNF 5,1A,2A,3A,1A,3A-7A 
+ 
+ 
+  
+
+===== PDF_PAGE 2718 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-34 
+Table 3.4.1-2  Band Combination for Examples in Table 3.4.1-1 
+Response 
+Band Combination UE_CAP? 
+DLCA_CNF 
+UE_CAP? 
+ULCA_CNF 
+1A 1A nonCA of Band1 is available. 
+2A 2A nonCA of Band2 is available. 
+3C 3A Intra Band DL 2CCs of Band3 used as PCell is available. 
+1A-3A 1A Intra Band DL 2CCs of Band1 used as PCell is available. 
+3A-7A 3A-7A Inter Band DL 2CCs/UL 2CCs of Band3 and Band7 are 
+available. 
+ 
+ 
+  
+
+===== PDF_PAGE 2719 =====
+ 
+3.5 Bulk Handover All CC 
+LTE 3-35 
+3 
+ 
+LTE Call Processing 
+3.5 Bulk Handover All CC 
+This specifies DL Channel and Channel Bandwidth of each CC and performs handover of all 
+CCs simultaneously. 
+Display the Signaling tab and click the Bulk Handover All CC button of Function Menu. The 
+Bulk Handover All CC window is displayed. 
+ 
+Figure 3.5-1  Bulk Handover All CC Window  
+ 
+The current set values of L Channel, Operation Band, and Channel Bandwidth are 
+displayed per CC in the Current column. Edit the parameters in the Target column and 
+touch the Bulk Handover button to perform handover on multiple CCs simultaneously. 
+When the call processing state is not Connected, only parameter values are replaced.   
+The similar processing can be performed by the CHBWDLCHAN command. 
+Refer to “Channel Bandwidth and DL Channel [1xC] [21C only]” in Section 2.1.2 “Frequency”. 
+  
+
+
+===== PDF_PAGE 2720 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-36 
+3.6 Call Processing 
+This section explains the remote control, which queries the measurement start and status. 
+This function is available for all measurement screens. 
+ General 
+ 
+Start CALL [1xC] 
+This starts the call processing. 
+ Command/Query Argument Response Stat 
+CALLSA ----- ----- - 
+    -----  
+ Remarks 
+When Measurement Item is set to Normal, the measurement is terminated if Start Call or End 
+Call is performed during the Continuous measurement. 
+ 
+ 
+ 
+End CALL [1xC] 
+This finishes call processing. 
+ Command/Query Argument Response Stat 
+CALLSO ----- ----- - 
+    -----  
+ Remarks 
+When Measurement Item is set to Normal, the measurement is terminated if Start Call or End 
+Call is performed during the Continuous measurement 
+ 
+ 
+ 
+Refresh Call Status [1xC] 
+This clears UE Report and Call Processing error codes. 
+ Command/Query Argument Response Stat 
+CALLRFR ----- ----- - 
+    -----  
+ Remarks 
+----- 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2721 =====
+ 
+3.6 Call Processing 
+LTE 3-37 
+3 
+ 
+LTE Call Processing 
+Call Processing Status [1xC] 
+This queries call processing status and returns the status when querying.  
+ Command/Query Argument Response Stat 
+CALLSTAT? ----- seq_code - 
+    seq_code Status 
+0 Off Call processing function Off 
+1 Idle In idle state 
+2 Idle (Regist) In idle state after finishing 
+3 Registration During UE location registration 
+4 UE Origination Connecting from UE 
+5 NW Origination Connecting from MT8820C/MT8821C 
+6 Connected During transmission 
+13 Handover During handover 
+14 NW Release Terminating from MT8820C/MT8821C 
+15 UE Release Terminating from UE 
+16 Detach During detach 
+17 Setup Status transition state 
+ Remarks 
+----- 
+ 
+ 
+ 
+Call Processing Static Status [1xC] 
+This queries the call processing static status. A response is returned when the Call Processing 
+status is static (Off, Idle, Idle(Regist), or Connected). 
+ Command/Query Argument Response Stat 
+CALLSTATIC? ----- seq_code - 
+    seq_code Status 
+0 Off Call processing function Off 
+1 Idle In idle state 
+2 Idle (Regist) In idle state  after registering UE 
+location 
+6 Connected Communicating 
+ Remarks 
+This function can be used only by remote control. 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2722 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-38 
+CS Fallback / Redirection [1xC] 
+This executes CS Fallback to W-CDMA / GSM / CDMA2000 /TD-SCDMA and Redirection to LTE 
+/ W-CDMA / GSM / CDMA2000 /1xEV-DO /TD-SCDMA. 
+ Command/Query Argument Response Stat 
+CSFB ----- ----- - 
+    -----  
+ Remarks 
+Specify the target for CS Fallback or Redirection with the Call Processing Parameter Inter RAT 
+Mobility setting value. 
+Refer to Section 2.5.15 “Inter RAT Mobility”.  
+ 
+On the Signaling tab, in the function menu, execute the Handover according to the Inter RAT 
+Mobility settings. The button name changes according to the setting value.  
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”. 
+  
+ 
+Swap Handover [1xC] [21C only] 
+This executes Swap Handover. Swap Handover swaps the values between Common Parameters 
+and Physical Channel Parameter s for the CC specified by Source CC for Swap Handover  and 
+Target CC for Swap Handover. 
+Refer to “Target CC for Swap Handover [1xC] [21C only]” in Section 2.5.15 “Carrier Aggregati
+on [21C] ”. 
+Refer to “Source CC for Swap Handover [1xC] [21C only]”  in Section 2.5.15 “ Carrier Aggrega
+tion [21C] ”.  
+ Command/Query Argument Response Stat 
+SWAPHO ––––– ––––– 1 
+    –––––  
+ Remarks 
+This executes Swap Handover for Carrier Aggregation.  
+When call processing state is not Connected, only the parameters of Source CC and Target CC 
+for Swap Handover are replaced.  
+It cannot be executed if the parameters are set as below. 
+● Tx Signal Source = duplicated DL signal 
+● Antenna Combination = Individual 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2723 =====
+ 
+3.6 Call Processing 
+LTE 3-39 
+3 
+ 
+LTE Call Processing 
+ SMS 
+ 
+Send SMS Message 
+This sends SMS Message. 
+ Command/Query Argument Response Stat 
+SENDSMS ----- ----- 1 
+    -----  
+ Remarks 
+This function is available only during remote control. 
+ 
+ 
+ 
+Send SMS Message (User Defined) [1xC] [21C only] 
+Sends a SMS message. Sends an arbitrary message as a command argument. 
+ Command/Query Argument Response Stat 
+SENDSMS_USER string ----- 3 
+    string SMS message to send. 
+ Remarks 
+Put the argument of SENDSMS_USER command in double quotes (“). 
+(Example) SENDSMS_USER “HELLO WORLD” 
+To use a double quote (“) inside a message, input it twice. 
+(Example) Message to send: ab”cd 
+Command: SENDSMS_USER “ab””cd” 
+Word Limit: Up to 160 alphanumeric characters and symbols.  
+ 
+On the Signaling tab, in the function menu, selecting SMS will display a screen for sending and 
+receiving SMS messages. 
+Refer to Section 5.7.2.1 “SMS” in “Mainframe”. 
+ 
+ 
+  
+
+===== PDF_PAGE 2724 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-40 
+Read SMS Message [1xC] [21C only] 
+Queries the received SMS (Short Message Service) Message. 
+ Command/Query Argument Response Stat 
+SMS_MSG? ----- 
+FLAG 
+string 
+receive - 
+    string Received word string 
+Initial value - 
+receive SMS reception state 
+1 Received 
+0 Not received 
+Initial value 0 
+ Remarks 
+Initial value is restored by Preset, SMSCLR command, or CALLREFRESH command. 
+A SMS message can be loaded by ASCII code in the range of 0x20 to 0x7E. A code outside the 
+range is converted to 0x20(SP). 
+ 
+ 
+ 
+SMS Message Clear [1xC] [21C only] 
+Clears the received message and flag value. 
+ Command/Query Argument Response Stat 
+SMSCLR ----- ----- – 
+    -----  
+ Remarks 
+----- 
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2725 =====
+ 
+3.6 Call Processing 
+LTE 3-41 
+3 
+ 
+LTE Call Processing 
+ VoLTE [21C only] 
+This section explains about remote commands to start/end a VoLTE Echoback call and to query 
+the call status. All remote commands in this section are available only if the MX882164C is 
+installed.   
+ 
+VoLTE Start CALL [1xC] [21C only] 
+This starts a VoLTE call. 
+ Command/Query Argument Response Stat 
+IMS_CALLSA ––––– ––––– 3 
+    –––––  
+ Remarks 
+The VoLTE Start CALL button is displayed in the Function Menu on the Signaling tab. 
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”. 
+ 
+ 
+ 
+VoLTE End CALL [1xC] [21C only] 
+This ends a VoLTE call. 
+ Command/Query Argument Response Stat 
+IMS_CALLSO ––––– ––––– 3 
+    –––––  
+ Remarks 
+The VoLTE End CALL button is displayed in the Function Menu on the Signaling tab. 
+Refer to Section 5.7.2 “Signaling tab” in “Mainframe”. 
+ 
+ 
+
+===== PDF_PAGE 2726 =====
+ 
+Chapter 3  LTE Call Processing 
+LTE 3-42. 
+IMS Status [1xC] [21C only] 
+This queries the IMS status during a VoLTE call. 
+ Command/Query Argument Response Stat 
+IMS_CALLSTAT? ––––– seq_code – 
+    seq_code Status 
+0 Off No VoLTE call is connected.  
+1 Idle In idle state   
+2 Calling Connecting from UE 
+3 Ringing Connecting from MT8821C 
+4 Connected During communication 
+254 None  
+ Remarks 
+IMS status is shown by the call status indicator.  
+Refer to Section 5.2.7 “Call processing status” in “Mainframe”.  
+ 
+ 
+ 
+IMS Static Status [1xC] [21C only] 
+This queries the steady IMS status during a VoLTE call.  The status is returned when the IMS 
+status is in a steady state (Off, Idle, or Connected). 
+ Command/Query Argument Response Stat 
+IMS_CALLSTATIC? ––––– seq_code – 
+    seq_code Status 
+0 Off No VoLTE call is connected.  
+1 Idle In idle state  
+4 Connected During communication 
+-1 Timeout Timeout occurred. 
+ Remarks 
+This function can be used only by remote control. 
+ 
+ 
+ 

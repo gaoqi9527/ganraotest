@@ -1,0 +1,29 @@
+# Instrument connection configurations
+# Each entry defines name, type, and transport
+
+instruments:
+  cmw500_sim:
+    name: "CMW500 (Simulated)"
+    instrument_type: cmw500
+    transport:
+      type: simulated
+      host: "127.0.0.1"
+      port: 5025
+
+  cmw500_main:
+    name: "CMW500 Main"
+    instrument_type: cmw500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.100"
+      port: 5025
+      timeout: 5.0
+
+  cmx500_main:
+    name: "CMX500 Main"
+    instrument_type: cmx500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.101"
+      port: 5025
+      timeout: 5.0

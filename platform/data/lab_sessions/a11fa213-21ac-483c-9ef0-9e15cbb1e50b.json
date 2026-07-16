@@ -1,0 +1,83 @@
+{
+  "kind": "channel_e2e",
+  "title": "单信道 E2E B3 DL1575",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "phone_serial": "00360365F000034",
+  "output_level_dbm": -55.0,
+  "measurements_per_step": 100,
+  "target_bler": 0.05,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "sweep_stop_dbm": -120.0,
+  "dl_channel": 1575,
+  "ul_channel": 19575,
+  "sensitivity_dbm": null,
+  "sensitivity_rsrp_report": null,
+  "achieved_bler": null,
+  "sweep_data": [],
+  "measurement_time_s": 319.6259623998776,
+  "steps": [
+    {
+      "step": "phone_baseline",
+      "ok": true,
+      "registered": true
+    },
+    {
+      "step": "attach_recovery",
+      "ok": true,
+      "level": 2,
+      "actions": [
+        "phone.recover_network_registration",
+        "callbox.refresh_call_status",
+        "callbox.end_call"
+      ]
+    },
+    {
+      "step": "attach_recovery",
+      "ok": true,
+      "level": 3,
+      "actions": [
+        "phone.recover_network_registration",
+        "callbox.refresh_call_status",
+        "callbox.end_call",
+        "callbox.start_cell"
+      ]
+    },
+    {
+      "step": "attach",
+      "ok": false,
+      "error": "驻网失败 CALLSTATIC=1（尝试 3/3）"
+    },
+    {
+      "step": "failed",
+      "ok": false,
+      "error": "驻网失败 CALLSTATIC=1（尝试 3/3）"
+    },
+    {
+      "step": "teardown",
+      "ok": true
+    }
+  ],
+  "phone_registered": true,
+  "instrument_registered": null,
+  "ok": false,
+  "error": "驻网失败 CALLSTATIC=1（尝试 3/3）",
+  "test_run_id": "405f39c9-8623-4bd4-9bed-83db3cc474c3",
+  "task_record_id": 40,
+  "result_id": null,
+  "summary": "E2E 失败: 驻网失败 CALLSTATIC=1（尝试 3/3）",
+  "id": "a11fa213-21ac-483c-9ef0-9e15cbb1e50b",
+  "created_at": "2026-07-15T17:24:50+08:00",
+  "updated_at": "2026-07-15T17:24:50+08:00",
+  "analysis": {
+    "point_count": 0,
+    "target_bler": 0.05,
+    "all_near_100pct": false,
+    "all_below_target": false,
+    "crosses_target": false,
+    "floor_hit": false,
+    "sensitivity_rsrp_report": null,
+    "judge_hint": "无扫功率数据"
+  }
+}

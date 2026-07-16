@@ -1,0 +1,16 @@
+# 实验室固定仪表配置（长期不变项）
+# 每个测试运行前会自动下发，避免 SIM Model / MCC / MNC 等人手误配
+#
+# 可变项（Band、EARFCN、线损、输出功率）写在测试计划的 instrument 段，不放在这里。
+# SCPI 命令模板见 instruments.yaml 的 scpi_profile。
+
+instruments:
+  mt8821_lte:
+    # SIM / 网络身份（实验室统一白卡）
+    sim_profile: SIM1
+    sim_model: "p0250"   # 全实验室白卡固定型号
+    mcc: "460"
+    mnc: "01"
+    auth: true
+    tac: 12345
+    cell_id: 1

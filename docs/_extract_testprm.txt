@@ -1,0 +1,46 @@
+ 
+Chapter 2  LTE Parameters 
+LTE 2-368 
+Test Parameters 
+This sets test parameters. When changing the setting of the Test Parameter, other parameter 
+settings are changed as shown in the Table 2.9.2-1. 
+ Command/Query Argument Response Stat 
+TESTPRM test_prm ----- 1 
+TESTPRM? ----- test_prm  
+test_prm Test parameter  Test No 
+NORMAL Normal 
+IDLE_PRACH_TMASK Idle/Call -PRACH Time Mask (1) 
+IDLE_PRACHEVM1 Idle/Call - PRACH EVM(Test Point1) (2) 
+IDLE_PRACHEVM2 Idle/Call -PRACH EVM(Test Point2) (3) 
+TX_MAXPWR_Q_1 TX1 - Max. Power(QPSK/1RB) (4) 
+TX_MAXPWR_Q_P TX1 - Max. Power(QPSK/PartialRB) (5) 
+TX_MAXPWR_Q_F TX1 - Max. Power(QPSK/FullRB) (6) 
+TX_MAXPWR_16_P TX1 - Max. Power(16QAM/PartialRB) (7) 
+TX_MAXPWR_16_F TX1 - Max. Power(16QAM/FullRB) (8) 
+TX_MAXPWR_64_P TX1 - Max. Power(64QAM/PartialRB) (9) 
+TX_MAXPWR_64_F TX1 - Max. Power(64QAM/FullRB) (10) 
+TX_MAXPWR_256_F TX1 - Max. Power(256QAM/FullRB) (11) 
+TX_MINPWR TX1 - Min. Power (12) 
+TX_10DBM TX1 - IBE/LEAK @ 10dBm (13) 
+TX_0DBM TX1 - IBE/LEAK @ 0dBm (14) 
+TX_M30DBM TX1 - IBE/LEAK @ –30dBm (15) 
+TX_M40DBM_Q_P TX1 - EVM/IBE/LEAK @ –40dBm (QPSK/PartialRB) (16) 
+TX_M40DBM_Q_F TX1 - EVM @ –40dBm(QPSK/Full RB) (17) 
+TX_M40DBM_16_P TX1 - EVM @ –40dBm(16QAM/Partial RB) (18) 
+TX_M40DBM_16_F TX1 - EVM @ –40dBm(16QAM/Full RB) (19) 
+TX_M40DBM_64_P TX1 - EVM @ –40dBm(64QAM/Partial RB) (20) 
+TX_M40DBM_64_F TX1 - EVM @ –40dBm(64QAM/Full RB) (21) 
+TX_GEN_TMASK TX2 - General Time Mask (22) 
+TX_CONF_PWR1 TX2 - Configured Power(Test Point 1) (23) 
+TX_CONF_PWR2 TX2 - Configured Power(Test Point 2) (24) 
+TX_CONF_PWR3 TX2 - Configured Power(Test Point 3) (25) 
+TX_PUCCH_MAX TX2 - PUCCH EVM @ MAX (26) 
+TX_PUCCH_10DBM TX2 - PUCCH IBE @ 10dBm (27) 
+TX_PUCCH_0DBM TX2 - PUCCH IBE @ 0dBm (28) 
+TX_PUCCH_M30DBM TX2 - PUCCH IBE @ –30dBm (29) 
+TX_PUCCH_M40DBM TX2 - PUCCH EVM/IBE @ –40dBm (30) 
+TX_PCTABS1 TX3 - Absolute Power(Test Point1) (31) 
+TX_PCTABS2 TX3 - Absolute Power(Test Point2) (32) 
+TX_PCTREL_A TX3 - Relative Power(Sub-test A) (33) 
+TX_PCTREL_B TX3 - Relative Power(Sub-test B) (34) 
+TX_PCTREL_C TX3 - Relative Power(Sub-test C) (35) 

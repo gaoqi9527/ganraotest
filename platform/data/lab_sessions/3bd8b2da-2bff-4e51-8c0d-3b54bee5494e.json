@@ -1,0 +1,227 @@
+{
+  "kind": "bler_sweep",
+  "title": "S13 BLER 扫功率 / 灵敏度",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "output_level_dbm": -55.0,
+  "measurements_per_step": 50,
+  "target_bler": 0.05,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "sweep_stop_dbm": -120.0,
+  "sensitivity_dbm": -103.3,
+  "sensitivity_rsrp_report": 0.0,
+  "achieved_bler": 0.04936666666666667,
+  "sweep_data": [
+    {
+      "power_dbm": -85.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -87.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -89.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -91.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -93.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -95.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -97.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -99.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -101.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -103.0,
+      "bler": 0.0,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -105.0,
+      "bler": 0.9815,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0"
+    },
+    {
+      "power_dbm": -105.0,
+      "bler": 0.9938333333333333,
+      "subframes": 50,
+      "callstat": null,
+      "registered": false,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "samples": [
+        1.0,
+        0.9815,
+        1.0
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "first_fail_confirm"
+    },
+    {
+      "power_dbm": -104.0,
+      "bler": 0.5926,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "samples": [
+        0.5926
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "binary"
+    },
+    {
+      "power_dbm": -103.5,
+      "bler": 0.1111,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "samples": [
+        0.1111
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "binary"
+    },
+    {
+      "power_dbm": -103.2,
+      "bler": 0.037,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "samples": [
+        0.037
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "binary"
+    },
+    {
+      "power_dbm": -103.3,
+      "bler": 0.1667,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0,
+      "rsrp_raw": "0",
+      "samples": [
+        0.1667
+      ],
+      "all_fail": true,
+      "has_pass": false,
+      "stage": "binary"
+    },
+    {
+      "power_dbm": -103.3,
+      "bler": 0.04936666666666667,
+      "subframes": 50,
+      "callstat": null,
+      "registered": true,
+      "rsrp_report": 0.0,
+      "rsrp_raw": "0",
+      "samples": [
+        0.037,
+        0.0741,
+        0.037
+      ],
+      "all_fail": false,
+      "has_pass": true,
+      "stage": "fine",
+      "sensitivity_dbm": -103.3,
+      "sensitivity_rsrp_report": 0.0
+    }
+  ],
+  "measurement_time_s": 44.77977149997605,
+  "summary": "5% BLER 灵敏度 ≈ -103.3 dBm，RSRP 报告值≈ 0.0（共 17 点，跨越目标即停）",
+  "id": "3bd8b2da-2bff-4e51-8c0d-3b54bee5494e",
+  "created_at": "2026-07-08T18:27:49+08:00",
+  "updated_at": "2026-07-08T18:27:49+08:00",
+  "analysis": {
+    "point_count": 17,
+    "target_bler": 0.05,
+    "all_near_100pct": false,
+    "all_below_target": false,
+    "crosses_target": true,
+    "floor_hit": false,
+    "sensitivity_rsrp_report": 0.0,
+    "judge_hint": "已跨越目标 BLER 并提前停止，灵敏度约 -103.3 dBm，对应 RSRP 报告值≈ 0.0"
+  }
+}

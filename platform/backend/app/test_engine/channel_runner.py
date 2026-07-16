@@ -1,0 +1,493 @@
+"""Phase3 单信道端到端探底：手机 → 仪表 → SearchEngine → 结果。"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.instruments.drivers.callbox.base import SensitivityResult
+from app.instruments.setup import InstrumentSetup, build_instrument_setup
+from app.models import SessionLocal
+from app.phone.controller import PhoneController, PhoneState
+from app.services.task_persistence import (
+    ChannelTaskHandle,
+    deserialize_channel_config,
+    reopen_channel_task,
+    save_run_channel_config,
+    start_channel_task,
+)
+from app.test_engine.recovery import RecoveryContext, RecoveryEngine
+from app.test_engine.search.engine import LinkLostError
+
+
+@dataclass
+class ChannelRunConfig:
+    """单信道探底参数。"""
+
+    instrument_id: str
+    band: str
+    phone_serial: str = ""
+    output_level_dbm: float = -55.0
+    ext_loss_ul_db: float = 25.0
+    ext_loss_dl_db: float = 25.0
+    dl_channel: int | None = None
+    ul_channel: int | None = None
+    target_bler: float = 0.05
+    sweep_start_dbm: float = -85.0
+    sweep_stop_dbm: float = -120.0
+    sweep_step_db: float = 2.0
+    measurements_per_step: int = 100
+    debounce_repeat_count: int = 3
+    wait_registration_s: float = 60.0
+    attach_retries: int = 2
+    # 持久化 / Task
+    persist: bool = True
+    scenario: str = "idle"
+    is_reference: bool = True
+    technology: str = "LTE"
+    channel_label: str | None = None
+    iteration: int = 0
+    test_run_id: str | None = None
+    run_notes: str = ""
+    finalize_run: bool | None = None  # None=单任务自动收尾；批次复用 test_run_id 时由外层收尾
+    resume_task_id: int | None = None  # 续测：复用已有 TaskRecord
+    clear_points_on_resume: bool = False
+    recovery_profile: str = "default"
+    link_lost_retries: int = 1
+
+
+@dataclass
+class ChannelRunResult:
+    """统一输出（Phase3 关门结构）。"""
+
+    ok: bool
+    sensitivity: float | None = None
+    bler: float | None = None
+    band: str = ""
+    dl_channel: int | None = None
+    ul_channel: int | None = None
+    error: str | None = None
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    sweep_data: list[dict] = field(default_factory=list)
+    measurement_time_s: float = 0.0
+    sensitivity_rsrp_report: float | None = None
+    phone_registered: bool | None = None
+    instrument_registered: bool | None = None
+    test_run_id: str | None = None
+    task_record_id: int | None = None
+    result_id: int | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "ok": self.ok,
+            "sensitivity": self.sensitivity,
+            "bler": self.bler,
+            "band": self.band,
+            "dl_channel": self.dl_channel,
+            "ul_channel": self.ul_channel,
+            "error": self.error,
+            "steps": self.steps,
+            "measurement_time_s": round(self.measurement_time_s, 1),
+            "sensitivity_rsrp_report": self.sensitivity_rsrp_report,
+            "phone_registered": self.phone_registered,
+            "instrument_registered": self.instrument_registered,
+            "test_run_id": self.test_run_id,
+            "task_record_id": self.task_record_id,
+            "result_id": self.result_id,
+        }
+
+
+class SingleChannelRunner:
+    """单信道全自动探底编排器。"""
+
+    def _log_step(self, steps: list[dict], name: str, ok: bool, **extra) -> None:
+        steps.append({"step": name, "ok": ok, **extra})
+
+    def _build_setup(self, cfg: ChannelRunConfig) -> InstrumentSetup:
+        tc: dict[str, Any] = {
+            "output_level_dbm": cfg.output_level_dbm,
+            "ext_loss": {"ul_db": cfg.ext_loss_ul_db, "dl_db": cfg.ext_loss_dl_db},
+        }
+        if cfg.dl_channel is not None:
+            tc["dl_channel"] = int(cfg.dl_channel)
+        if cfg.ul_channel is not None:
+            tc["ul_channel"] = int(cfg.ul_channel)
+        return build_instrument_setup(cfg.instrument_id, cfg.band, tc)
+
+    async def _run_recovery(
+        self,
+        phone: PhoneController | None,
+        inst,
+        cfg: ChannelRunConfig,
+        *,
+        failure_type: str,
+        attempt: int,
+        persist: ChannelTaskHandle | None,
+    ) -> dict:
+        recovery = RecoveryEngine(profile=cfg.recovery_profile)
+        summary = await recovery.execute(
+            phone=phone,
+            callbox=inst,
+            ctx=RecoveryContext(
+                failure_type=failure_type,
+                attempt_index=attempt,
+                band_name=cfg.band,
+                scenario_name=cfg.scenario,
+                iteration=cfg.iteration,
+            ),
+        )
+        if persist:
+            persist.log_event(
+                "recovery",
+                f"Recovery L{summary['level']}: {', '.join(summary.get('actions') or [])}",
+                level="warning",
+                payload=summary,
+            )
+        return summary
+
+    async def _attach(
+        self,
+        inst,
+        setup: InstrumentSetup,
+        phone: PhoneController | None,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        persist: ChannelTaskHandle | None = None,
+    ) -> None:
+        retries = max(0, int(cfg.attach_retries))
+        last_err = "驻网失败"
+        for attempt in range(retries + 1):
+            if hasattr(inst, "apply_full_setup"):
+                await inst.apply_full_setup(setup, reset=(attempt == 0))
+            attached = False
+            if hasattr(inst, "wait_for_steady_registered"):
+                attached = await inst.wait_for_steady_registered(cfg.wait_registration_s)
+            if not attached and phone is not None:
+                await phone.recover_network_registration()
+                if hasattr(inst, "wait_for_steady_registered"):
+                    attached = await inst.wait_for_steady_registered(cfg.wait_registration_s)
+            static = None
+            if hasattr(inst, "query_callstatic"):
+                static, _ = await inst.query_callstatic()
+            if attached and static == 2:
+                self._log_step(
+                    steps,
+                    "attach",
+                    True,
+                    attempt=attempt + 1,
+                    callstatic=static,
+                )
+                return
+            last_err = f"驻网失败 CALLSTATIC={static}（尝试 {attempt + 1}/{retries + 1}）"
+            if attempt < retries:
+                phone_ok = True
+                if phone is not None:
+                    try:
+                        phone_ok = await phone.is_network_registered()
+                    except Exception:
+                        phone_ok = False
+                if not attached and not phone_ok:
+                    ftype = "attach_fail_both"
+                elif not attached:
+                    ftype = "attach_fail_instrument"
+                else:
+                    ftype = "attach_fail_phone"
+                rec = await self._run_recovery(phone, inst, cfg, failure_type=ftype, attempt=attempt, persist=persist)
+                self._log_step(steps, "attach_recovery", True, level=rec.get("level"), actions=rec.get("actions"))
+            await asyncio.sleep(2.0)
+        self._log_step(steps, "attach", False, error=last_err)
+        raise RuntimeError(last_err)
+
+    async def _start_measurement_call(
+        self,
+        inst,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        phone: PhoneController | None = None,
+        persist: ChannelTaskHandle | None = None,
+    ) -> None:
+        retries = max(0, int(cfg.attach_retries))
+        last_err = "Start Call 失败"
+        for attempt in range(retries + 1):
+            if hasattr(inst, "_bler_session_ready"):
+                inst._bler_session_ready = False
+            if hasattr(inst, "refresh_call_status"):
+                await inst.refresh_call_status()
+            if hasattr(inst, "start_call"):
+                await inst.start_call()
+            connected = True
+            if hasattr(inst, "wait_for_connected"):
+                connected = await inst.wait_for_connected(30.0)
+            static = None
+            if hasattr(inst, "query_callstatic"):
+                static, _ = await inst.query_callstatic()
+            if connected and static == 6:
+                self._log_step(steps, "start_call", True, callstatic=static, attempt=attempt + 1)
+                if hasattr(inst, "prepare_bler_measurement"):
+                    await inst.prepare_bler_measurement(cfg.measurements_per_step)
+                    self._log_step(steps, "bler_prepare", True)
+                return
+            last_err = f"Start Call 未进入 Connected，CALLSTATIC={static}"
+            if attempt < retries:
+                rec = await self._run_recovery(
+                    phone,
+                    inst,
+                    cfg,
+                    failure_type="measurement_fail",
+                    attempt=attempt,
+                    persist=persist,
+                )
+                self._log_step(steps, "start_call_recovery", True, level=rec.get("level"), actions=rec.get("actions"))
+            await asyncio.sleep(2.0)
+        self._log_step(steps, "start_call", False, callstatic=static, error=last_err)
+        raise RuntimeError(last_err)
+
+    @staticmethod
+    def _is_link_lost_error(exc: BaseException) -> bool:
+        if isinstance(exc, LinkLostError):
+            return True
+        msg = str(exc)
+        return "链路失效" in msg or "link_lost" in msg.lower()
+
+    async def _measure_sensitivity(
+        self,
+        inst,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        phone: PhoneController | None,
+        persist: ChannelTaskHandle | None,
+    ) -> SensitivityResult:
+        """探底；掉链时走 Recovery 并重试（默认 1 次）。"""
+        if not hasattr(inst, "measure_sensitivity"):
+            raise RuntimeError("仪表不支持 measure_sensitivity")
+
+        on_point = persist.record_point if persist else None
+        retries = max(0, int(cfg.link_lost_retries))
+        last_err: BaseException | None = None
+
+        for attempt in range(retries + 1):
+            try:
+                return await inst.measure_sensitivity(
+                    target_bler=cfg.target_bler,
+                    start_power=cfg.sweep_start_dbm,
+                    stop_power=cfg.sweep_stop_dbm,
+                    step=cfg.sweep_step_db,
+                    measurements_per_step=cfg.measurements_per_step,
+                    debounce_repeat_count=cfg.debounce_repeat_count,
+                    on_point_recorded=on_point,
+                )
+            except Exception as exc:
+                if not self._is_link_lost_error(exc):
+                    if persist and "超时" in str(exc):
+                        persist.log_event(
+                            "instrument",
+                            str(exc),
+                            level="error",
+                            payload={"failure_type": "instrument_timeout"},
+                        )
+                    raise
+                last_err = exc
+                self._log_step(
+                    steps,
+                    "search_link_lost",
+                    False,
+                    attempt=attempt + 1,
+                    error=str(exc),
+                )
+                if persist:
+                    persist.log_event(
+                        "recovery",
+                        str(exc),
+                        level="warning",
+                        payload={"failure_type": "link_lost", "attempt": attempt},
+                    )
+                if attempt >= retries:
+                    raise
+                rec = await self._run_recovery(
+                    phone,
+                    inst,
+                    cfg,
+                    failure_type="call_drop",
+                    attempt=attempt,
+                    persist=persist,
+                )
+                self._log_step(
+                    steps,
+                    "search_link_lost_recovery",
+                    True,
+                    level=rec.get("level"),
+                    actions=rec.get("actions"),
+                )
+                await self._start_measurement_call(inst, cfg, steps, phone, persist)
+
+        raise RuntimeError(str(last_err or "探底失败"))
+
+    async def _teardown(self, inst, steps: list[dict]) -> None:
+        try:
+            if hasattr(inst, "end_call"):
+                await inst.end_call()
+            if hasattr(inst, "teardown_round"):
+                await inst.teardown_round()
+            self._log_step(steps, "teardown", True)
+        except Exception as exc:
+            self._log_step(steps, "teardown", False, error=str(exc))
+
+    async def run(self, inst, cfg: ChannelRunConfig) -> ChannelRunResult:
+        """执行单信道端到端探底。"""
+        steps: list[dict] = []
+        t0 = time.monotonic()
+        setup = self._build_setup(cfg)
+        phone: PhoneController | None = None
+        phone_reg: bool | None = None
+        inst_reg: bool | None = None
+        db = None
+        persist: ChannelTaskHandle | None = None
+        sens: SensitivityResult | None = None
+        result_id: int | None = None
+        finalize_run = cfg.finalize_run
+        if finalize_run is None:
+            finalize_run = cfg.test_run_id is None
+
+        try:
+            if cfg.persist:
+                db = SessionLocal()
+                if cfg.resume_task_id and cfg.test_run_id:
+                    persist = reopen_channel_task(
+                        db,
+                        cfg.test_run_id,
+                        int(cfg.resume_task_id),
+                        clear_points=cfg.clear_points_on_resume,
+                    )
+                else:
+                    is_new_run = cfg.test_run_id is None
+                    persist = start_channel_task(
+                        db,
+                        instrument_id=cfg.instrument_id,
+                        phone_serial=cfg.phone_serial,
+                        band=cfg.band,
+                        setup=setup,
+                        scenario=cfg.scenario,
+                        is_reference=cfg.is_reference,
+                        technology=cfg.technology,
+                        channel_label=cfg.channel_label,
+                        iteration=cfg.iteration,
+                        test_run_id=cfg.test_run_id,
+                        run_notes=cfg.run_notes,
+                    )
+                    if is_new_run:
+                        save_run_channel_config(db, persist.test_run_id, cfg)
+
+            if cfg.phone_serial:
+                phone = PhoneController(serial=cfg.phone_serial)
+                try:
+                    await phone.apply_state(PhoneState(screen="off", camera="off"))
+                    phone_reg = await phone.is_network_registered()
+                    self._log_step(steps, "phone_baseline", True, registered=phone_reg)
+                except Exception as exc:
+                    self._log_step(steps, "phone_baseline", False, error=str(exc))
+                    if persist:
+                        persist.log_event(
+                            "system",
+                            f"手机控制失败: {exc}",
+                            level="error",
+                            payload={"failure_type": "adb_error"},
+                        )
+                    raise RuntimeError(f"手机控制失败: {exc}") from exc
+
+            await self._attach(inst, setup, phone, cfg, steps, persist)
+            if hasattr(inst, "query_callstatic"):
+                static, _ = await inst.query_callstatic()
+                inst_reg = static == 2
+            self._log_step(
+                steps,
+                "instrument_setup",
+                True,
+                band=setup.band,
+                dl_channel=setup.dl_channel,
+                ul_channel=setup.ul_channel,
+            )
+
+            await self._start_measurement_call(inst, cfg, steps, phone, persist)
+
+            sens = await self._measure_sensitivity(inst, cfg, steps, phone, persist)
+            payload = {
+                "sensitivity": round(float(sens.sensitivity_dbm), 2),
+                "bler": round(float(sens.achieved_bler), 4),
+                "points": len(sens.sweep_data),
+            }
+            self._log_step(steps, "search", True, **payload)
+            if persist:
+                result_id = persist.complete(sens, setup, finalize_run=finalize_run)
+                persist.log_event("system", "channel_task_done", payload=payload)
+
+            if phone is not None:
+                try:
+                    phone_reg = await phone.is_network_registered()
+                except Exception:
+                    pass
+
+            return ChannelRunResult(
+                ok=True,
+                sensitivity=payload["sensitivity"],
+                bler=payload["bler"],
+                band=setup.band,
+                dl_channel=int(setup.dl_channel),
+                ul_channel=int(setup.ul_channel),
+                steps=steps,
+                sweep_data=sens.sweep_data,
+                measurement_time_s=time.monotonic() - t0,
+                sensitivity_rsrp_report=sens.sensitivity_rsrp_report,
+                phone_registered=phone_reg,
+                instrument_registered=inst_reg,
+                test_run_id=persist.test_run_id if persist else None,
+                task_record_id=persist.task_record_id if persist else None,
+                result_id=result_id,
+            )
+        except Exception as exc:
+            self._log_step(steps, "failed", False, error=str(exc))
+            if persist:
+                persist.fail(str(exc), finalize_run=finalize_run)
+            sweep_data = sens.sweep_data if sens is not None else []
+            return ChannelRunResult(
+                ok=False,
+                band=setup.band,
+                dl_channel=int(setup.dl_channel),
+                ul_channel=int(setup.ul_channel),
+                error=str(exc),
+                steps=steps,
+                sweep_data=sweep_data,
+                measurement_time_s=time.monotonic() - t0,
+                phone_registered=phone_reg,
+                instrument_registered=inst_reg,
+                test_run_id=persist.test_run_id if persist else None,
+                task_record_id=persist.task_record_id if persist else None,
+            )
+        finally:
+            if db is not None:
+                db.close()
+            await self._teardown(inst, steps)
+
+
+def request_to_channel_config(name: str, req) -> ChannelRunConfig:
+    """Lab API 请求体 → ChannelRunConfig。"""
+    inst = req.instrument
+    ext = inst.ext_loss if isinstance(inst.ext_loss, dict) else {}
+    return ChannelRunConfig(
+        instrument_id=name,
+        band=str(req.band).upper(),
+        phone_serial=str(getattr(req, "phone_serial", "") or ""),
+        output_level_dbm=float(inst.output_level_dbm),
+        ext_loss_ul_db=float(ext.get("ul_db", 25.0)),
+        ext_loss_dl_db=float(ext.get("dl_db", 25.0)),
+        dl_channel=getattr(req, "dl_channel", None),
+        ul_channel=getattr(req, "ul_channel", None),
+        target_bler=float(req.target_bler),
+        sweep_start_dbm=float(req.sweep_start_dbm),
+        sweep_stop_dbm=float(req.sweep_stop_dbm or -120.0),
+        sweep_step_db=float(req.sweep_step_db),
+        measurements_per_step=int(req.measurements_per_step),
+        debounce_repeat_count=int(req.debounce_repeat_count),
+        wait_registration_s=float(req.wait_registration_s),
+    )

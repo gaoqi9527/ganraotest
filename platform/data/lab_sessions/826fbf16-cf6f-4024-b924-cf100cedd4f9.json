@@ -1,0 +1,36 @@
+{
+  "kind": "phase3_acceptance",
+  "status": "running",
+  "title": "Phase3 稳定性 B3 ×10",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "phone_serial": "00360365F000034",
+  "target_bler": 0.05,
+  "measurements_per_step": 100,
+  "debounce_repeat_count": 3,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "runs": 10,
+  "max_spread_db": 2.0,
+  "run_results": [
+    {
+      "run": 1,
+      "ok": true,
+      "sensitivity": -119.0,
+      "bler": 0.0,
+      "measurement_time_s": 70.9,
+      "child_session_id": "4dbe97ea-b97e-48f1-a175-7eaf8061e8dc",
+      "point_count": 18
+    }
+  ],
+  "stats": {
+    "runs": 10,
+    "success_count": 1,
+    "max_spread_db": 2.0
+  },
+  "passed": null,
+  "summary": "Phase3 运行中 1/10（成功 1）",
+  "id": "826fbf16-cf6f-4024-b924-cf100cedd4f9",
+  "created_at": "2026-07-10T15:27:52+08:00",
+  "updated_at": "2026-07-10T15:29:03+08:00"
+}

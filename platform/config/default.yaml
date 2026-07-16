@@ -1,0 +1,21 @@
+adb:
+  path: adb
+  package: com.emc.testtool
+  receiver: com.emc.automation.adb.AdbControlReceiver
+  activity: com.emc.testtool.MainActivity
+  log_remote_dirs:
+    - /data/local/tmp/emc
+    - /data/data/com.emc.testtool/files/emc_logs
+
+orchestrator:
+  launch_delay_seconds: 2
+  stop_delay_seconds: 1
+
+report:
+  output_dir: desense_reports
+
+instrument:
+  default_type: manual
+  scpi:
+    resource: "TCPIP0::192.168.1.100::INSTR"
+    timeout_ms: 10000

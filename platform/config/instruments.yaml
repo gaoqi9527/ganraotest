@@ -1,0 +1,112 @@
+# Instrument connection configurations
+# MT8821C 使用安立原生命令（非 CMW CONFigure:LTE:SIGN 风格）
+
+instruments:
+  mt8821_lte:
+    name: "MT8821 (LTE)"
+    instrument_type: mt8821c
+    transport:
+      type: tcpip_raw
+      host: "192.168.20.4"
+      # Phone1；S0 每次点击会先断开再重连。若无 SCPI 可改回 56002(Phone2)。
+      port: 56001
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    scpi_profile:
+      preset:
+        - "PRESET"
+      select_lte:
+        - "STDSEL LTE"
+      set_sim_model:
+        - "SIMMODELNUM {sim_model}"
+      set_ext_loss:
+        - "EXTLOSSW ON"
+        - "ULEXTLOSS {ext_loss_ul_db:.0f}"
+        - "DLEXTLOSS {ext_loss_dl_db:.0f}"
+      set_band:
+        - "BAND {band_num}"
+        - "DLCHAN {dl_channel}"
+        - "ULCHAN {ul_channel}"
+      set_bandwidth:
+        - "BANDWIDTH {bandwidth_label}"
+      set_cell_power:
+        - "OLVL {power_dbm:.1f}"
+      activate_cell:
+        - "CALLPROC ON"
+        - "CALLSO"
+      stop_cell:
+        - "CALLPROC OFF"
+      start_call:
+        - "CALLSA"
+      end_call:
+        - "CALLSO"
+      refresh_call:
+        - "CALLRFR"
+      connection_state_query:
+        - "CALLSTAT?"
+      connected_tokens: ["2"]
+      callstat_registered_codes: [2, 6]
+      callstat_registered_code: 2
+      callstat_idle_code: 1
+      # Desense：TPUT_BLER? 真 BLER 扫功率（对齐 DesenseTest_v1.0.2）
+      sensitivity_mode: bler
+      sensitivity_settle_s: 2.0
+      sensitivity_fine_step_db: 0.2
+      sensitivity_max_fine_steps: 5
+      connection_check_timeout_s: 3.0
+      bler_prepare:
+        - "TESTPRM RX_SENS"
+        - "TPUT_MEAS ON"
+        - "TPUT_SAMPLE {measurements_per_step}"
+      bler_measure:
+        - "SWP"
+      bler_query:
+        - "TPUT_BLER?"
+      rsrp_query:
+        - "RSRP?"
+      tx_power_query:
+        - "TXPWR?"
+      # OLVL 实务下限约 -120；S13 只需设 start/step，跨越 5% 即停
+      olvl_floor_dbm: -120.0
+      # 探底时每点门禁：TXPWR? 低于此值视为 UE 掉功率，立即停止扫频
+      min_tx_power_dbm: -50.0
+      per_query_timeout_s: 10.0
+      connect_probe_timeout_s: 10.0
+      assume_connected_when_unknown: false
+      bler_fallback: null
+      throughput_measurement:
+        prepare:
+          - "TESTPRM RX_SENS"
+          - "TPUT_SAMPLE {measurements_per_step}"
+          - "TPUT_EARLY ON"
+        measure:
+          - "SWP"
+        bler_query:
+          - "TPUT? PER"
+
+  mt8000_nr:
+    name: "MT8000 (NR)"
+    instrument_type: cmw500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.121"
+      port: 5025
+      timeout: 5.0
+
+  cmw500_wifi:
+    name: "CMW500 (WiFi)"
+    instrument_type: cmw500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.100"
+      port: 5025
+      timeout: 5.0
+
+  cmw500_sim:
+    name: "CMW500 (Simulated)"
+    instrument_type: cmw500
+    transport:
+      type: simulated
+      host: "127.0.0.1"
+      port: 5025

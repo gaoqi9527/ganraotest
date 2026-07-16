@@ -1,0 +1,123 @@
+{
+  "kind": "phase3_acceptance",
+  "status": "done",
+  "title": "Phase3 稳定性 B3 ×10",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "phone_serial": "00360365F000034",
+  "target_bler": 0.05,
+  "measurements_per_step": 100,
+  "debounce_repeat_count": 3,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "runs": 10,
+  "max_spread_db": 2.0,
+  "run_results": [
+    {
+      "run": 1,
+      "ok": true,
+      "sensitivity": -97.7,
+      "bler": 1.0,
+      "measurement_time_s": 112.2,
+      "child_session_id": "a268ca5e-b7c4-405b-afa3-6307c7855be1",
+      "point_count": 13
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "sensitivity": -97.1,
+      "bler": 1.0,
+      "measurement_time_s": 111.8,
+      "child_session_id": "aa8d7b36-f5d6-4f6b-83bd-79c146f52701",
+      "point_count": 13
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "sensitivity": -98.0,
+      "bler": 1.0,
+      "measurement_time_s": 96.6,
+      "child_session_id": "161de98b-3b4e-42bc-97f8-2de4a976cbbd",
+      "point_count": 13
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "sensitivity": -97.7,
+      "bler": 1.0,
+      "measurement_time_s": 46.8,
+      "child_session_id": "4432c462-ddc8-45eb-aedc-427191a702a0",
+      "point_count": 13
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "sensitivity": -97.8,
+      "bler": 1.0,
+      "measurement_time_s": 111.9,
+      "child_session_id": "0db01ded-ee67-484c-a0f1-f143b36fd066",
+      "point_count": 13
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "sensitivity": -96.9,
+      "bler": 1.0,
+      "measurement_time_s": 94.0,
+      "child_session_id": "064efd10-24a6-4bb2-b6f7-79a79a272aef",
+      "point_count": 12
+    },
+    {
+      "run": 7,
+      "ok": true,
+      "sensitivity": -98.1,
+      "bler": 1.0,
+      "measurement_time_s": 96.6,
+      "child_session_id": "5df945a8-3999-4199-8517-bb87ff5d68ab",
+      "point_count": 13
+    },
+    {
+      "run": 8,
+      "ok": true,
+      "sensitivity": -97.4,
+      "bler": 1.0,
+      "measurement_time_s": 106.6,
+      "child_session_id": "00de9c88-46d7-42bc-8c05-477e9e184de3",
+      "point_count": 14
+    },
+    {
+      "run": 9,
+      "ok": true,
+      "sensitivity": -98.2,
+      "bler": 1.0,
+      "measurement_time_s": 112.1,
+      "child_session_id": "27902902-55b2-4429-9804-0e4cd69783d6",
+      "point_count": 13
+    },
+    {
+      "run": 10,
+      "ok": true,
+      "sensitivity": -95.9,
+      "bler": 1.0,
+      "measurement_time_s": 93.8,
+      "child_session_id": "57b26dc1-f02e-4a11-aa66-42918b2170a8",
+      "point_count": 12
+    }
+  ],
+  "stats": {
+    "runs": 10,
+    "success_count": 10,
+    "max_spread_db": 2.0,
+    "min_dbm": -98.2,
+    "max_dbm": -95.9,
+    "spread_db": 2.3,
+    "stdev_db": 0.66,
+    "avg_time_s": 98.2
+  },
+  "passed": false,
+  "summary": "Phase3 FAIL: 10/10 成功，spread=2.3 dB（门限 2.0 dB），总耗时 1002.6s",
+  "id": "64e64dd4-1037-4aad-9ce0-b738b27a7202",
+  "created_at": "2026-07-10T15:44:24+08:00",
+  "updated_at": "2026-07-10T16:01:07+08:00",
+  "batch_time_s": 1002.6
+}

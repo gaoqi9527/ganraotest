@@ -1,0 +1,77 @@
+{
+  "kind": "phase3_acceptance",
+  "title": "Phase3 正式验收 B3 ×10",
+  "instrument_id": "mt8821_lte",
+  "band": "B3",
+  "target_bler": 0.05,
+  "measurements_per_step": 100,
+  "debounce_repeat_count": 3,
+  "sweep_start_dbm": -85.0,
+  "sweep_step_db": 2.0,
+  "runs": 10,
+  "max_spread_db": 2.0,
+  "run_results": [
+    {
+      "run": 1,
+      "ok": false,
+      "error": "BLER 查询超时"
+    },
+    {
+      "run": 2,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 3,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 4,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 5,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 6,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 7,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 8,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 9,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    },
+    {
+      "run": 10,
+      "ok": false,
+      "error": "驻网失败（等待 45s），请检查手机/飞行模式"
+    }
+  ],
+  "stats": {
+    "runs": 10,
+    "success_count": 0,
+    "max_spread_db": 2.0,
+    "spread_db": null
+  },
+  "passed": false,
+  "batch_time_s": 667.5,
+  "summary": "Phase3 FAIL: 0/10 成功，总耗时 667.5s",
+  "id": "82315cc1-f364-4871-894b-a815ae869023",
+  "created_at": "2026-07-10T14:42:12+08:00",
+  "updated_at": "2026-07-10T14:42:12+08:00"
+}

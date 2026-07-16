@@ -1,0 +1,64 @@
+# Phase2 标准频段配置（优先）
+# 说明：
+# - low/mid/high 默认按 DL(EARFCN) 解释
+# - 可选显式给出 ul_low/ul_mid/ul_high；若缺省由系统按频段偏移自动换算
+
+bands:
+  B1:
+    band: 1
+    low: 0
+    mid: 300
+    high: 599
+    bandwidth_mhz: 5
+
+  B3:
+    band: 3
+    low: 1200
+    mid: 1575
+    high: 1949
+    ul_low: 19200
+    ul_mid: 19575
+    ul_high: 19949
+    bandwidth_mhz: 5
+
+  B5:
+    band: 5
+    low: 2400
+    mid: 2525
+    high: 2649
+    bandwidth_mhz: 5
+
+  B8:
+    band: 8
+    low: 3450
+    mid: 3625
+    high: 3799
+    bandwidth_mhz: 5
+
+  B34:
+    band: 34
+    low: 36200
+    mid: 36350
+    high: 36499
+    bandwidth_mhz: 10
+
+  B39:
+    band: 39
+    low: 37750
+    mid: 38250
+    high: 38649
+    bandwidth_mhz: 10
+
+  B40:
+    band: 40
+    low: 38650
+    mid: 39150
+    high: 39649
+    bandwidth_mhz: 10
+
+  B41:
+    band: 41
+    low: 39650
+    mid: 40650
+    high: 41589
+    bandwidth_mhz: 10

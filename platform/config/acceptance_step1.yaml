@@ -1,0 +1,50 @@
+defaults:
+  instrument_id: mt8821_lte
+  runs: 3
+  attach_timeout_s: 60
+  preflight_wait_s: 90
+  poll_interval_s: 2
+  measurements_per_step: 100
+  max_bler: 0.10
+  output_level_dbm: -55.0
+  ext_loss_ul_db: 25.0
+  ext_loss_dl_db: 25.0
+  # 若留空，自动采用 band_checklist_nt.yaml 中对应 band 的中信道
+  dl_channel:
+  ul_channel:
+
+profiles:
+  b3_step1:
+    band: B3
+    dl_channel: 1575
+    ul_channel: 19575
+
+  # 常用单点验收 profile（信道留空时走 checklist 默认中信道）
+  b1_step1:
+    band: B1
+  b2_step1:
+    band: B2
+  b5_step1:
+    band: B5
+  b8_step1:
+    band: B8
+
+  # B3 三点（L/M/H）示例，便于快速切点验收
+  b3_l_step1:
+    band: B3
+    dl_channel: 1200
+    ul_channel: 19200
+  b3_m_step1:
+    band: B3
+    dl_channel: 1575
+    ul_channel: 19575
+  # 兼容旧命名
+  b3_step1_legacy:
+    band: B3
+    dl_channel: 1575
+    ul_channel: 19575
+  b3_h_step1:
+    band: B3
+    dl_channel: 1949
+    ul_channel: 19949
+

@@ -1,0 +1,65 @@
+{
+  "name": "Nothing Desense 标准场景",
+  "description": "Phase 4 半自动 POC：ADB 控制手机 + 人工输入仪表读数",
+  "device": {
+    "package": "com.emc.testtool"
+  },
+  "limits": {
+    "max_desense_db": 3.0,
+    "unit": "dBm"
+  },
+  "instrument": {
+    "type": "manual",
+    "metric": "RX Level"
+  },
+  "baseline": {
+    "module_id": "",
+    "screen_off": false,
+    "settle_seconds": 10,
+    "label": "IDLE 基准"
+  },
+  "steps": [
+    {
+      "module_id": "screen_on",
+      "name": "亮屏",
+      "settle_seconds": 10,
+      "enabled": true
+    },
+    {
+      "module_id": "cpu_stress",
+      "name": "CPU 满载",
+      "settle_seconds": 15,
+      "enabled": true
+    },
+    {
+      "module_id": "music",
+      "name": "音乐播放",
+      "settle_seconds": 10,
+      "enabled": true
+    },
+    {
+      "module_id": "front_camera",
+      "name": "前摄录像",
+      "settle_seconds": 15,
+      "enabled": true
+    },
+    {
+      "module_id": "rear_camera",
+      "name": "后摄录像",
+      "settle_seconds": 15,
+      "enabled": true
+    },
+    {
+      "module_id": "flashlight",
+      "name": "闪光灯",
+      "settle_seconds": 8,
+      "enabled": true
+    },
+    {
+      "module_id": "vibrator",
+      "name": "振动",
+      "settle_seconds": 5,
+      "enabled": true
+    }
+  ]
+}

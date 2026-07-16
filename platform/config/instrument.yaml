@@ -1,0 +1,17 @@
+# Phase2 标准仪表固定配置（优先）
+# 目标：修改配置文件即可生效，避免代码硬编码
+
+defaults:
+  loss: 25
+  mcc: "001"
+  mnc: "01"
+  sim_profile: "SIM1"
+  sim_model: "p0250"
+
+instruments:
+  mt8821_lte:
+    loss: 25
+    mcc: "001"
+    mnc: "01"
+    sim_profile: "SIM1"
+    sim_model: "p0250"

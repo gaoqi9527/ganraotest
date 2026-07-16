@@ -1,0 +1,606 @@
+
+===== PDF_PAGE 2806 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-80 
+4.7 Throughput 
+This measures the throughput for the UE.  
+When the measurement indicator displays Measuring (Spectrum) on the MT8821C, the 
+throughput is not measured. 
+Refer to Section 4.1.1 “Status and Error Messages ”. 
+ Screen Display of Measurement Results 
+4.7.1.1 non CA 
+Figure 4.7.1.1-1 shows the measurement results of throughput for non CA. 
+ 
+Figure 4.7.1.1-1  Screen Display for Throughput Result  
+ 
+Measurement Status 
+1. Measurement Status 
+Display Message  Explanation 
+Blank No measurement 
+Measuring During measurement  
+End Normal end measurement  
+Time out Timeout 
+Valid only when Call Processing is 
+On or Off 
+Invalid measurement (No 
+measurement) 
+Valid only when OBW,SEM,ACLR 
+are Off 
+Invalid measurement (No 
+measurement) 
+ 
+  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+2 
+3 
+4 
+5 
+6 
+7 
+8 
+9 
+10 
+11 
+ 
+1 
+
+===== PDF_PAGE 2807 =====
+ 
+4.7 Throughput 
+LTE 4-81 
+4 
+ 
+LTE Fundamental Measurements 
+DL Throughput 
+2. Throughput (kbps) (Throughput / Max.throughput) ×100 (%) 
+ 
+Code Word 0 
+3. Throughput (kbps), (Throughput (Code Word0)  
+/ Max. throughput (Code Word0)) ×100 (%) 
+ 
+Code Word 1 
+4. Throughput (kbps), (Throughput (Code Word1)  
+/ Max. throughput (Code Word1)) ×100 (%) 
+ 
+Block Error Rate 
+5. Block error rate (= Error Count / Transmitted) 
+6. Block error rate (= exp( Error Count / Transmitted )) 
+ 
+Error Count 
+7. Error count (NACK+DTX+ANY) 
+8. NACK :  Error count (NACK)  
+DTX :   Error count (DTX)  
+ANY :  Error count (ANY) 
+ 
+Transmitted/Sample 
+9. Transmission block count / Sample block count 
+Refer to “Number of Sample[1xC] ” in Section 2.7.2  “Throughput”. 
+UL Throughput 
+10. Throughput (kbps), (throughput / Max. throughput) ×100 (%) 
+ 
+Error Count/Received 
+11. Error Count (CRC Error + Detection Error) / Received block count 
+Refer to “Number of Sample[1xC]” in Section 2.7.2 “Throughput”. 
+ 
+  
+
+===== PDF_PAGE 2808 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-82 
+4.7.1.2 DL CA 
+For DL CA, the DL Throughput measurement results of PCC to SCC-7 are displayed as the 
+figure below. 
+ 
+Figure 4.7.1.2-1  Screen Display for DL CA Throughput Results  
+ 
+  
+
+
+===== PDF_PAGE 2809 =====
+ 
+4.7 Throughput 
+LTE 4-83 
+4 
+ 
+LTE Fundamental Measurements 
+4.7.1.3 UL CA [20C] 
+For the MT8820C, measure UL Throughput at the SCC phone or MT8820C. 
+ 
+4.7.1.4 UL CA [21C] 
+At UL CA on the MT8821C, the Throughput measurement of PCC and SCC-1 is enabled by 
+enabling the SCC UL Throughput measurement. Figure 4.7.1.4-1 shows the measurement 
+results on display at the SCC UL Throughput measurement. 
+Refer to “SCC UL Throughput Measurement” in Section 2.7.2 “Throughput”. 
+
+===== PDF_PAGE 2810 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-84 
+ 
+Figure 4.7.1.4-1  SCC UL Throughput Measurement Results on Display  
+ 
+  
+
+
+===== PDF_PAGE 2811 =====
+ 
+4.7 Throughput 
+LTE 4-85 
+4 
+ 
+LTE Fundamental Measurements 
+Note: 
+The SCC UL Throughput measurement and TX measurement cannot be performed 
+simultaneously. To measure SCC UL Throughput, set all the measurement items 
+except Throughput to Off. 
+Refer to Section 2.8.2 “Measurement Item”. 
+ 
+ DL Throughput 
+ 
+DL Throughput [1xC] 
+This queries the measurement result for the throughput. 
+ Command/Query Argument Response Stat 
+TPUT? unit,cc throughput - 
+    unit Storage mode 
+Omitted Displays by kbps unit 
+PER Displays by % unit 
+cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+throughput Measurement result 
+Resolution 1 kbps 
+ 0.01 % 
+Response unit kbps 
+ % 
+ Remarks 
+----- 
+ 
+ 
+  
+
+===== PDF_PAGE 2812 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-86 
+All DL Throughput [1xC] 
+This queries the measurement result for all the throughputs. 
+ Command/Query Argument Response Stat 
+TPUT? TTL,cc 
+throughput(kbps), 
+throughput(%), 
+tputCW0(kbps), 
+tputCW0(%), 
+tputCW1(kbps), 
+tputCW1(%), 
+bler,bler(EXP), 
+error_count,nack, 
+dtx,transmitted 
+- 
+     Measurement results Resolution Response unit 
+throughput(kbps) Throughput 1 kbps kbps 
+throughput(%) Throughput 0.01 % % 
+tputCW0(kbps) Cord Word0 Throughput 1 kbps kbps 
+tputCW0(%) Cord Word0 Throughput 0.01 % % 
+tputCW1(kbps) Cord Word1 Throughput 1 kbps kbps 
+tputCW1(%) Cord Word1 Throughput 0.01 % % 
+bler Error/Transmitted 0.0001  
+bler(EXP) exp(Error/Transmitted) 0.01 × 10-08  
+error_count Error Count 1 Block 
+nack Error Counts-Nack 1 Block 
+dtx Error Counts-DTX 1 Block 
+transmitted Transmitted Block 1 Block 
+cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+ Remarks 
+Even if specifying TTL as argument, Error Counts - ANY is not included  in the measurement 
+results. 
+ 
+ 
+ 
+
+===== PDF_PAGE 2813 =====
+ 
+4.7 Throughput 
+LTE 4-87 
+4 
+ 
+LTE Fundamental Measurements 
+DL Throughput (Code Word 0), (Code Word 1) [1xC] 
+This queries the DL Throughout measurement results for each Code Word. 
+Measurement is disabled when Antenna Configuration is not set to either 2x2 MIMO (Open 
+Loop), or 2x2 MIMO (Closed Loop Multi Layer). 
+ Command/Query Argument Response Stat 
+TPUT_CW0? 
+TPUT_CW1? unit,cc tputCW - 
+    unit Storage mode 
+Omitted kbps (unit) 
+PER % (unit) 
+cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+tputCW Measurement result 
+Resolution 1 kbps 
+ 0.01 % 
+Response unit kbps 
+ % 
+ Remarks 
+----- 
+ 
+ 
+ 
+
+===== PDF_PAGE 2814 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-88 
+DL Block Error Rate [1xC] 
+This displays the measurement result for the block error rate. 
+ Command/Query Argument Response Stat 
+TPUT_BLER? unit,cc bler - 
+    unit Storage mode 
+Omitted Error/Transmitted real number display 
+EXP exp (Error/Transmitted)  index display 
+cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+bler Measurement result 
+Resolution 0.0001 
+ 0.01×10–08 
+ Remarks 
+----- 
+ 
+ 
+ 
+
+===== PDF_PAGE 2815 =====
+ 
+4.7 Throughput 
+LTE 4-89 
+4 
+ 
+LTE Fundamental Measurements 
+DL Error Count [1xC] 
+This displays the measurement result for the error block count. 
+ Command/Query Argument Response Stat 
+TPUT_BLERCNT? cc cnt - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+----- 
+ 
+ 
+DL Error Counts - NACK [1xC] 
+This displays the measurement result for the error count (NACK). 
+ Command/Query Argument Response Stat 
+TPUT_BLERCNTNACK? cc cnt - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+----- 
+ 
+ 
+
+===== PDF_PAGE 2816 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-90 
+DL Error Counts - DTX [1xC] 
+This displays the measurement result for the error count (DTX). 
+ Command/Query Argument Response Stat 
+TPUT_BLERCNTDTX? cc cnt - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+----- 
+ 
+ 
+ 
+DL Error Counts - ANY [1xC] 
+This queries the measurement results for the error count (ANY). 
+ Command/Query Argument Response Stat 
+TPUT_BLERCNTANY? cc cnt – 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+––––– 
+ 
+ 
+ 
+
+===== PDF_PAGE 2817 =====
+ 
+4.7 Throughput 
+LTE 4-91 
+4 
+ 
+LTE Fundamental Measurements 
+DL Transmitted/Sample - Transmitted [1xC] 
+This displays the transmission block count (Transmitted).  
+Because DL throughput is measured by frames, the transmission block count may be over the 
+sample number 
+The sample number (Sample) is a value set by Number of Sample [1xC] in 2.7.2 “Throughput.” 
+ Command/Query Argument Response Stat 
+TPUT_BLERTRANSMIT? cc cnt - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+----- 
+ 
+ 
+ 
+
+===== PDF_PAGE 2818 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-92 
+DL Throughput Judgment [1xC] 
+This queries the Throughput Judgment. 
+ Command/Query Argument Response Stat 
+TPUTPASS? cc judge - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+SCC2 SCC-2 
+SCC3 SCC-3 
+SCC4 SCC-4 
+SCC5 SCC-5 
+SCC6 SCC-6 
+SCC7 SCC-7 
+judge  
+PASS Pass 
+FAIL Fail 
+- No measurement 
+* Measurement error 
+ Remarks 
+Only when the corresponding test parameter is selected, the Pass/Fail judgment result can be 
+obtained.  
+Refer to Section 2.9 “Test Parameters”. 
+ 
+ 
+ 
+
+===== PDF_PAGE 2819 =====
+ 
+4.7 Throughput 
+LTE 4-93 
+4 
+ 
+LTE Fundamental Measurements 
+DL Throughput Monitor [1xC] 
+This monitors the measurement results of throughput per 100 subframe.  
+It can be set only by remote commands. 
+ Command/Query Argument Response Stat 
+TPUT_MONI? 
+––––– 
+DLCA 
+ 
+DLCA_3CC 
+ 
+ 
+NUM 
+num,tput[1],…,tput[num] 
+num,tput[1],…,tput[num], 
+p[1],…, p[num],s1[1],…,s1[num] 
+num,tput[1],…,tput[num], 
+p[1],…,p[num],s1[1],…,s1[num], 
+s2[1],…,s2[num] 
+num 
+- 
+    num Number of measurement result samples 
+Range 1 to 200 
+Resolution 1 
+tput[num] Total Throughput of 100 subframes of specific number (num) 
+Resolution 1 kbps 
+Response unit kbps 
+p[num] PCC Throughput of 100 subframes of specific number (num) 
+Resolution 1 kbps 
+Response unit kbps 
+s1[num] SCC-1 Throughput of 100 subframes of specific number (num) 
+Resolution 1 kbps 
+Response unit kbps 
+s2[num] SCC-2 Throughput of 100 subframes of specific number (num) 
+Resolution 1 kbps 
+Response unit kbps 
+ Remarks 
+After executing Throughput Monitor by this command, the monitored results are cleared. By 
+querying measurement results regularly, Throughput of 20000 subframes or more can be 
+monitored. 
+If Early Decision is On, monitoring of all CCs will stop when reaching the Early Decision.   
+ 
+ 
+ 
+  
+
+===== PDF_PAGE 2820 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-94 
+ UL Throughput 
+ 
+UL Throughput [1xC] 
+This queries the UL throughput (kbps). 
+ Command/Query Argument Response Stat 
+UL_TPUT? unit,cc throughput - 
+    unit Storage mode 
+Omitted kbps 
+PER % 
+cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+throughput Measurement results 
+Resolution 1 kbps 
+ 0.01 % 
+Response unit kbps 
+ % 
+ Remarks 
+Pass/Fail evaluation can be acquired only when the applicable test parameter is selected.  
+Refer to Section 2.9 “Test Parameters”. 
+ 
+ 
+UL Block Error Rate [1xC] 
+This queries the measurement results of UL block error rate. In addition, this can be set only by 
+remote commands. 
+ Command/Query Argument Response Stat 
+UL_TPUT_BLER? unit,cc bler - 
+    unit Storage mode 
+Omitted Error/Received Actual number 
+EXP exp (Error/Received) Index number 
+cc CC selection  
+Omitted Total  
+PCC PCC  
+SCC1 SCC-1  
+bler Measurement results 
+Resolution 0.0001 
+ 0.01 × 10–08 
+ Remarks 
+Only for remote control 
+ 
+ 
+
+===== PDF_PAGE 2821 =====
+ 
+4.7 Throughput 
+LTE 4-95 
+4 
+ 
+LTE Fundamental Measurements 
+UL Error Count [1xC] 
+This queries the measurement result for the UL error count (CRC Error + Detection Error).  
+ Command/Query Argument Response Stat 
+UL_TPUT_BLERCNT? cc cnt - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+----- 
+ 
+ 
+ 
+UL Received/Sample [1xC] 
+This queries the measurement results of the number of Rx blocks and sample blocks.  
+The number of samples is the value set at Section 2.7.2 “Throughput - Number of Sample”. 
+Throughput - Number of Sample [1xC] 
+ Command/Query Argument Response Stat 
+UL_TPUT_BLERRECEIVE? cc cnt - 
+    cc CC selection 
+Omitted Total 
+PCC PCC 
+SCC1 SCC-1 
+cnt Measurement result 
+Resolution 1 
+Response unit Block 
+ Remarks 
+----- 
+ 
+ 
+  
+
+===== PDF_PAGE 2822 =====
+ 
+Chapter 4  LTE Fundamental Measurements 
+LTE 4-96 
+ Throughput Monitor 
+Figure 4.7.4-1 shows Throughput Monitor. 
+ 
+Figure 4.7.4-1  Throughput Monitor  
+ 
+Note: 
+Because Throughput Monitor is updated every 500 ms, set the sample number of 
+Throughput measurement to a multiple of 500 when using the monitor. 
+Refer to “Number of Sample [1xC]”  in Section 2.7.2 “ Throughput”. 
+  
+
