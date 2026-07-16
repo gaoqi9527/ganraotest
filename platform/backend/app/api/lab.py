@@ -1,9 +1,10 @@
 """实验室分步调试 API — 保持仪表连接，逐步下发 SCPI 并返回原始响应。"""
 
 import asyncio
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from io import StringIO
 import csv
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
@@ -38,9 +39,11 @@ from app.test_engine.channel_runner import (
     SingleChannelRunner,
     request_to_channel_config,
 )
+from app.phone.controller import PhoneController
 
 router = APIRouter()
 inst_manager = InstrumentManager()
+INITIAL_HANDSHAKE_TIMEOUT_S = 300.0
 
 # 一键读取仪表状态（实验室实测常用查询）
 SNAPSHOT_QUERIES = [
@@ -193,6 +196,24 @@ class ChannelSensitivityRequest(LabStepRequest):
     phone_serial: str = ""
     dl_channel: int | None = None
     ul_channel: int | None = None
+
+
+class ScenarioChannelItem(BaseModel):
+    """测试配置页选中的一个手机场景。"""
+
+    name: str
+    display_name: str = ""
+    reference: bool = False
+    phone_state: dict[str, Any] = Field(default_factory=dict)
+
+
+class ScenarioChannelBatchRequest(ChannelSensitivityRequest):
+    """同一信道下，按场景顺序执行单信道灵敏度探底。"""
+
+    scenarios: list[ScenarioChannelItem] = Field(default_factory=list)
+    iterations: int = 1
+    stabilisation_delay_s: float = 3.0
+    recovery_profile: str = "default"
 
 
 class LabResumeRequest(BaseModel):
@@ -505,6 +526,72 @@ async def run_channel_sensitivity(name: str, req: ChannelSensitivityRequest):
         "test_run_id": result.test_run_id,
         "task_record_id": result.task_record_id,
         "summary": session["summary"],
+    }
+
+
+@router.post("/{name}/scenario-channel-batch")
+async def start_scenario_channel_batch(name: str, req: ScenarioChannelBatchRequest):
+    """在同一 DL/UL 信道下，按测试配置所选场景顺序执行探底并边测边落库。"""
+    if not req.phone_serial.strip():
+        raise HTTPException(status_code=400, detail="请选择被测手机")
+    if req.dl_channel is None or req.ul_channel is None:
+        raise HTTPException(status_code=400, detail="单信道测试必须填写 DL Channel 与 UL Channel")
+    if not req.scenarios:
+        raise HTTPException(status_code=400, detail="请至少选择一个测试场景")
+
+    references = [scenario for scenario in req.scenarios if scenario.reference]
+    if len(references) != 1 or references[0].name != "screen_off":
+        raise HTTPException(
+            status_code=400,
+            detail="单信道场景批次必须且只能包含 screen_off 作为基准态",
+        )
+
+    cfg = request_to_channel_config(name, req)
+    cfg.recovery_profile = req.recovery_profile
+    cfg.stabilisation_delay_s = max(0.0, float(req.stabilisation_delay_s))
+    cfg.scenario_phone_states = {
+        scenario.name: dict(scenario.phone_state)
+        for scenario in req.scenarios
+    }
+    cfg.run_notes = (
+        f"scenario-channel batch {cfg.band} DL{req.dl_channel} "
+        f"scenarios={','.join(scenario.name for scenario in req.scenarios)}"
+    )
+
+    db = SessionLocal()
+    try:
+        test_run_id = create_lab_test_run(
+            db,
+            instrument_id=resolve_instrument_id(name),
+            phone_serial=cfg.phone_serial,
+            notes=cfg.run_notes,
+        )
+        cfg.test_run_id = test_run_id
+        cfg.finalize_run = False
+        save_run_channel_config(db, test_run_id, cfg)
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "scenario_channel_batch_started",
+            payload={
+                "band": cfg.band,
+                "dl_channel": req.dl_channel,
+                "ul_channel": req.ul_channel,
+                "iterations": 1,
+                "scenarios": [scenario.model_dump() for scenario in req.scenarios],
+            },
+        )
+    finally:
+        db.close()
+
+    asyncio.create_task(_run_scenario_channel_batch_bg(name, req, test_run_id))
+    return {
+        "ok": True,
+        "status": "running",
+        "test_run_id": test_run_id,
+        "poll_url": f"/api/lab/runs/{test_run_id}/status",
+        "export_url": f"/api/export/run/{test_run_id}/sensitivity.xlsx",
     }
 
 
@@ -883,6 +970,10 @@ async def _resume_lab_run_bg(
             is_reference=bool(task.is_reference),
             technology=task.technology,
             channel_label=task.channel_label,
+            phone_state=(config_dict.get("scenario_phone_states") or {}).get(
+                task.scenario,
+                {"screen": "off"},
+            ),
         )
         try:
             result = await runner.run(inst, cfg)
@@ -933,6 +1024,202 @@ async def _resume_lab_run_bg(
         )
     finally:
         db.close()
+
+
+async def _wait_for_initial_cell_connection(
+    inst,
+    runner: SingleChannelRunner,
+    cfg: ChannelRunConfig,
+    *,
+    timeout_s: float,
+) -> tuple[bool, dict[str, Any]]:
+    """场景开始前完成驻网与 Start Call，不应用任何手机场景。"""
+    setup = runner._build_setup(cfg)
+    if hasattr(inst, "apply_full_setup"):
+        await inst.apply_full_setup(setup, reset=True)
+    elif hasattr(inst, "set_cell_power"):
+        await inst.set_cell_power(float(cfg.output_level_dbm))
+
+    phone = PhoneController(cfg.phone_serial)
+    deadline = asyncio.get_running_loop().time() + timeout_s
+    last_state: dict[str, Any] = {
+        "phone_registered": False,
+        "instrument_registered": False,
+        "callstatic": None,
+    }
+    while asyncio.get_running_loop().time() < deadline:
+        remaining = max(1.0, deadline - asyncio.get_running_loop().time())
+        instrument_registered = False
+        callstatic = None
+        if hasattr(inst, "wait_for_steady_registered"):
+            instrument_registered = await inst.wait_for_steady_registered(min(10.0, remaining))
+        if hasattr(inst, "query_callstatic"):
+            callstatic, _ = await inst.query_callstatic()
+            instrument_registered = instrument_registered and callstatic == 2
+        phone_registered = await phone.is_network_registered()
+        last_state = {
+            "phone_registered": phone_registered,
+            "instrument_registered": instrument_registered,
+            "callstatic": callstatic,
+        }
+        if phone_registered and instrument_registered:
+            preflight_steps: list[dict[str, Any]] = []
+            try:
+                await runner._start_measurement_call(inst, cfg, preflight_steps, phone)
+                callstatic, _ = await inst.query_callstatic()
+                last_state.update(
+                    {
+                        "callstatic": callstatic,
+                        "start_call": True,
+                        "preflight_steps": preflight_steps,
+                    }
+                )
+                return callstatic == 6, last_state
+            except Exception as exc:
+                last_state.update(
+                    {
+                        "start_call": False,
+                        "error": str(exc),
+                        "preflight_steps": preflight_steps,
+                    }
+                )
+                # Start Call 未连通时继续等待/重试，不重启手机。
+                await asyncio.sleep(2.0)
+                continue
+        await asyncio.sleep(2.0)
+    return False, last_state
+
+
+async def _run_scenario_channel_batch_bg(
+    name: str,
+    req: ScenarioChannelBatchRequest,
+    test_run_id: str,
+) -> None:
+    """后台依次执行 screen_off 基准态与所选手机场景，全部归入同一 TestRun。"""
+    runner = SingleChannelRunner()
+    base_cfg = request_to_channel_config(name, req)
+    base_cfg.test_run_id = test_run_id
+    base_cfg.finalize_run = False
+    base_cfg.recovery_profile = req.recovery_profile
+    base_cfg.stabilisation_delay_s = max(0.0, float(req.stabilisation_delay_s))
+    base_cfg.scenario_phone_states = {
+        scenario.name: dict(scenario.phone_state)
+        for scenario in req.scenarios
+    }
+    base_cfg.run_notes = f"scenario-channel batch {base_cfg.band} DL{req.dl_channel}"
+    results: list[dict[str, Any]] = []
+
+    try:
+        # S0：每个新的场景批次先释放旧 Raw Socket，再建立干净会话。
+        await inst_manager.disconnect(name)
+        await asyncio.sleep(0.5)
+        inst = await inst_manager.connect(name)
+        db = SessionLocal()
+        try:
+            log_run_event(
+                db,
+                test_run_id,
+                "instrument",
+                "s0_raw_socket_reconnected",
+                payload={"instrument_id": resolve_instrument_id(name)},
+            )
+        finally:
+            db.close()
+
+        connected, connection_state = await _wait_for_initial_cell_connection(
+            inst,
+            runner,
+            base_cfg,
+            timeout_s=INITIAL_HANDSHAKE_TIMEOUT_S,
+        )
+        if not connected:
+            db = SessionLocal()
+            try:
+                log_run_event(
+                    db,
+                    test_run_id,
+                    "system",
+                    "initial_cell_connection_timeout",
+                    level="warning",
+                    payload=connection_state,
+                )
+            finally:
+                db.close()
+        if not connected:
+            raise RuntimeError(
+                "手机与仪表在 300 秒驻网 + Start Call 握手后仍未连接；未开始任何场景测试"
+            )
+        db = SessionLocal()
+        try:
+            log_run_event(
+                db,
+                test_run_id,
+                "system",
+                "initial_cell_connection_ready",
+                payload=connection_state,
+            )
+        finally:
+            db.close()
+
+        for scenario in req.scenarios:
+            cfg = replace(
+                base_cfg,
+                scenario=scenario.name,
+                is_reference=bool(scenario.reference),
+                iteration=0,
+                phone_state=dict(scenario.phone_state),
+                # 首个场景前已完成全配置、驻网与 Start Call，所有场景均复用业务连接。
+                reuse_registered_cell=True,
+                reuse_connected_call=True,
+            )
+            result = await runner.run(inst, cfg)
+            results.append(
+                {
+                    "scenario": scenario.name,
+                    "iteration": 0,
+                    "task_record_id": result.task_record_id,
+                    "ok": result.ok,
+                    "sensitivity": result.sensitivity,
+                    "bler": result.bler,
+                    "error": result.error,
+                }
+            )
+            await asyncio.sleep(0.5)
+    except Exception as exc:
+        results.append({"ok": False, "error": str(exc)})
+    finally:
+        try:
+            if base_cfg.phone_serial:
+                await PhoneController(base_cfg.phone_serial).stop_all_scenarios()
+        except Exception as exc:
+            results.append({"ok": False, "cleanup_error": str(exc)})
+
+        db = SessionLocal()
+        try:
+            task_count = sum(1 for result in results if result.get("task_record_id") is not None)
+            if task_count == 0:
+                run = db.query(TestRun).filter_by(id=test_run_id).first()
+                if run:
+                    run.status = "failed"
+                    run.completed_at = now_utc()
+                    db.commit()
+            else:
+                finalize_lab_run(db, test_run_id)
+            success_count = sum(1 for result in results if result.get("ok"))
+            log_run_event(
+                db,
+                test_run_id,
+                "system",
+                "scenario_channel_batch_done",
+                level="info" if success_count == len(results) else "warning",
+                payload={
+                    "task_count": len(results),
+                    "success_count": success_count,
+                    "results": results,
+                },
+            )
+        finally:
+            db.close()
 
 
 async def _run_phase3_acceptance_bg(

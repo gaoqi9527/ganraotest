@@ -1,6 +1,6 @@
-# Full Desense Sweep Test Plan — 11 scenarios
+# Full Desense Sweep Test Plan — APK module IDs
 name: "全频段 Desense 扫描"
-description: "11 个场景覆盖所有 LTE 和 NR 频段"
+description: "场景名称与 EMC Test Tool APK TestModule ID 完全一致"
 
 settings:
   target_bler: 0.05
@@ -22,91 +22,43 @@ technologies:
     bands: [N1, N3, N28, N41, N77, N78, N79]
 
 scenarios:
-  - name: reference
-    display_name: "灭屏（基准态）"
+  - name: screen_off
+    display_name: "screen_off（灭屏）"
     reference: true
     phone_state:
       screen: off
-      camera: off
-      vibration: false
-      audio: false
-      cpu_load: false
-      glyph: false
 
   - name: screen_on
-    display_name: "亮屏（最大亮度）"
+    display_name: "screen_on（亮屏）"
     phone_state:
       screen: on
-      brightness: 255
-      camera: off
-      vibration: false
-      audio: false
-      cpu_load: false
-      glyph: false
 
-  - name: camera_rear_main
-    display_name: "后主摄录像"
+  - name: rear_camera
+    display_name: "rear_camera（后摄录像）"
     phone_state:
       emc_module: rear_camera
       screen: on
-      brightness: 128
-      camera: preview
-      vibration: false
-      audio: false
-      cpu_load: false
-      glyph: false
 
-  - name: vibration
-    display_name: "马达振动"
+  - name: vibrator
+    display_name: "vibrator（振动）"
     phone_state:
       emc_module: vibrator
       screen: off
-      camera: off
-      vibration: true
-      audio: false
-      cpu_load: false
-      glyph: false
 
-  - name: audio_max
-    display_name: "音频播放（最大音量）"
+  - name: music
+    display_name: "music（音乐播放）"
     phone_state:
       emc_module: music
       screen: off
-      camera: off
-      vibration: false
-      audio: true
-      cpu_load: false
-      glyph: false
 
-  - name: cpu_full
-    display_name: "CPU 满载"
+  - name: cpu_stress
+    display_name: "cpu_stress（CPU 满载）"
     phone_state:
       emc_module: cpu_stress
       screen: off
-      camera: off
-      vibration: false
-      audio: false
-      cpu_load: true
-      glyph: false
 
-  - name: glyph_on
-    display_name: "Glyph 灯带常亮"
+  - name: glyph_torch
+    display_name: "glyph_torch（灯带常亮）"
     phone_state:
       emc_module: glyph_torch
       screen: off
-      camera: off
-      vibration: false
-      audio: false
-      cpu_load: false
-      glyph: true
-
-  - name: combined
-    display_name: "亮屏+音频+振动"
-    phone_state:
-      screen: on
-      brightness: 255
-      camera: off
-      vibration: true
-      audio: true
-      cpu_load: false
-      glyph: false

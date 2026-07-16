@@ -1,12 +1,26 @@
 import { useEffect, useState } from 'react';
 import { Card, Form, Input, Select, Button, message, Space, Tabs, Checkbox, Row, Col, InputNumber, Radio, Tooltip } from 'antd';
-import { PlayCircleOutlined, SaveOutlined } from '@ant-design/icons';
+import { DownloadOutlined, PlayCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { dump as yamlDump } from 'js-yaml';
 import api from '../api/client';
 
 const ALL_LTE_BANDS = ['B1','B2','B3','B4','B5','B7','B8','B12','B13','B17','B20','B25','B26','B28','B66','B38','B40','B41'];
 const ALL_NR_BANDS = ['N1','N2','N3','N5','N7','N8','N12','N20','N25','N26','N28','N66','N38','N40','N41','N77','N78','N79'];
+const APK_SCENARIOS = [
+  { id: 'screen_off', label: '灭屏', screen: 'off', control: 'adb' },
+  { id: 'screen_on', label: '亮屏', screen: 'on', control: 'adb' },
+  { id: 'cpu_stress', label: 'CPU 满载', screen: 'off', control: 'apk' },
+  { id: 'music', label: '音乐播放', screen: 'off', control: 'apk' },
+  { id: 'front_camera', label: '前摄录像', screen: 'on', control: 'apk' },
+  { id: 'rear_camera', label: '后摄录像', screen: 'on', control: 'apk' },
+  { id: 'wide_preview', label: '广角预览', screen: 'on', control: 'apk' },
+  { id: 'tele_preview', label: '长焦预览', screen: 'on', control: 'apk' },
+  { id: 'flashlight', label: '闪光灯', screen: 'off', control: 'apk' },
+  { id: 'glyph_torch', label: '灯带常亮', screen: 'off', control: 'apk' },
+  { id: 'vibrator', label: '振动', screen: 'off', control: 'apk' },
+] as const;
+const DEFAULT_APK_SCENARIOS = ['screen_off', 'screen_on', 'rear_camera', 'vibrator', 'glyph_torch'];
 
 function toYaml(obj: Record<string, unknown>): string {
   return yamlDump(obj, { indent: 2, lineWidth: -1, noRefs: true });
@@ -20,10 +34,16 @@ export default function TestConfig() {
   const [plans, setPlans] = useState<any[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>();
   const [techMode, setTechMode] = useState<'LTE' | 'NR' | 'WIFI'>('LTE');
-  const [selectedLte, setSelectedLte] = useState<string[]>(['B3','B7','B41']);
+  const [selectedLte, setSelectedLte] = useState<string[]>(['B3']);
   const [selectedNr, setSelectedNr] = useState<string[]>(['N78']);
   const [starting, setStarting] = useState(false);
   const [quickStarting, setQuickStarting] = useState(false);
+  const [scenarioDebugging, setScenarioDebugging] = useState(false);
+  const [scenarioStopping, setScenarioStopping] = useState(false);
+  const [apkInstalling, setApkInstalling] = useState(false);
+  const [apkVerifying, setApkVerifying] = useState(false);
+  const [scenarioRunId, setScenarioRunId] = useState<string>();
+  const [scenarioRunStatus, setScenarioRunStatus] = useState<string>();
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -40,60 +60,21 @@ export default function TestConfig() {
     }).catch(() => message.error('加载配置失败'));
   }, []);
 
+  const selectedScenarios = (values: any) => APK_SCENARIOS
+    .filter(({ id }) => values[`include_${id}`])
+    .map(({ id, label, screen, control }) => ({
+      name: id,
+      display_name: `${id}（${label}）`,
+      reference: id === 'screen_off',
+      phone_state: control === 'adb' ? { screen } : { emc_module: id, screen },
+    }));
+
   const buildYaml = (values: any) => {
     const techs = [];
     if (techMode === 'LTE' && selectedLte.length) techs.push({ name: 'LTE', bands: selectedLte });
     if (techMode === 'NR' && selectedNr.length) techs.push({ name: 'NR', bands: selectedNr });
     if (techMode === 'WIFI') techs.push({ name: 'WIFI', bands: ['WIFI_2G', 'WIFI_5G'] });
-    const scenarios = [];
-    if (values.include_reference) {
-      scenarios.push({
-        name: 'reference', display_name: '基准态（熄屏）', reference: true,
-        phone_state: { screen: 'off', camera: 'off', charging: false, usb_data: false },
-      });
-    }
-    if (values.include_screen_on) {
-      scenarios.push({
-        name: 'screen_on_bright', display_name: '亮屏-最大亮度',
-        phone_state: { screen: 'on', brightness: 100, camera: 'off', charging: false, usb_data: false },
-      });
-    }
-    if (values.include_camera_preview) {
-      scenarios.push({
-        name: 'camera_preview', display_name: '相机预览',
-        phone_state: { screen: 'on', brightness: 50, camera: 'preview', charging: false, usb_data: false },
-      });
-    }
-    if (values.include_camera_recording) {
-      scenarios.push({
-        name: 'camera_recording', display_name: '相机录像',
-        phone_state: { screen: 'on', camera: 'recording', charging: false, usb_data: false },
-      });
-    }
-    if (values.include_vibration) {
-      scenarios.push({
-        name: 'vibration', display_name: '马达振动（灭屏）',
-        phone_state: { emc_module: 'vibrator', screen: 'off', camera: 'off', charging: false, usb_data: false },
-      });
-    }
-    if (values.include_glyph_on) {
-      scenarios.push({
-        name: 'glyph_on', display_name: '灯带常亮（灭屏）',
-        phone_state: { emc_module: 'glyph_torch', screen: 'off', camera: 'off', charging: false, usb_data: false },
-      });
-    }
-    if (values.include_usb_charging) {
-      scenarios.push({
-        name: 'usb_charging', display_name: 'USB 充电',
-        phone_state: { screen: 'off', camera: 'off', charging: true, usb_data: false },
-      });
-    }
-    if (values.include_usb_data) {
-      scenarios.push({
-        name: 'usb_data', display_name: 'USB 数据传输',
-        phone_state: { screen: 'off', camera: 'off', charging: true, usb_data: true },
-      });
-    }
+    const scenarios = selectedScenarios(values);
     return {
       name: values.plan_name || '自定义测试计划',
       description: values.plan_description || '',
@@ -118,41 +99,77 @@ export default function TestConfig() {
     setStarting(true);
     try {
       const values = await form.validateFields();
-      if (techMode === 'LTE' && !selectedLte.length) {
-        message.error('请至少选择一个 LTE 频段');
-        setStarting(false);
+      const bands = techMode === 'LTE' ? selectedLte : selectedNr;
+      if (techMode === 'WIFI' || bands.length !== 1) {
+        message.error('单信道场景探底仅支持选择一个 LTE 或 NR 频段');
         return;
       }
-      if (techMode === 'NR' && !selectedNr.length) {
-        message.error('请至少选择一个 NR 频段');
-        setStarting(false);
+      if (!values.phone_serial || !values.callbox_name) {
+        message.error('请选择仪表和被测手机');
         return;
       }
-      const yamlObj = buildYaml(values);
-      const yamlStr = toYaml(yamlObj);
 
-      const planRes = await api.post('/test-plans/', {
-        project_id: values.project_id,
-        name: values.plan_name || '快速测试',
-        description: values.plan_description || '',
-        yaml_config: yamlStr,
-      });
+      const scenarios = selectedScenarios(values);
+      if (!scenarios.some((scenario) => scenario.name === 'screen_off')) {
+        message.error('请保留 screen_off（灭屏）作为灵敏度基准态');
+        return;
+      }
 
-      const runRes = await api.post('/test-runs/', {
-        project_id: values.project_id,
-        test_plan_id: planRes.data.id,
+      const res = await api.post(`/lab/${values.callbox_name}/scenario-channel-batch`, {
+        band: bands[0],
         phone_serial: values.phone_serial,
-        phone_model: values.phone_model || '',
-        callbox_name: values.callbox_name,
-        notes: values.notes || '',
+        dl_channel: values.dl_channel,
+        ul_channel: values.ul_channel,
+        target_bler: values.target_bler,
+        sweep_start_dbm: values.power_start,
+        sweep_stop_dbm: values.power_stop,
+        sweep_step_db: values.power_step,
+        measurements_per_step: values.subframes,
+        debounce_repeat_count: 3,
+        wait_registration_s: 60,
+        iterations: values.iterations,
+        stabilisation_delay_s: values.stab_delay,
+        recovery_profile: values.recovery_profile,
+        scenarios,
       });
-
-      await api.post(`/test-runs/${runRes.data.id}/start`);
-      navigate(`/monitor/${runRes.data.id}`);
+      setScenarioRunId(res.data.test_run_id);
+      setScenarioRunStatus('running');
+      message.success(`单信道场景批次已启动：${res.data.test_run_id.slice(0, 8)}`);
+      pollScenarioRun(res.data.test_run_id);
     } catch (e: any) {
       message.error(e?.response?.data?.detail || '启动测试失败');
+    } finally {
       setStarting(false);
     }
+  };
+
+  const pollScenarioRun = (runId: string) => {
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await api.get(`/lab/runs/${runId}/status`);
+        const status = String(res.data.status || '');
+        setScenarioRunStatus(status);
+        if (status !== 'running') {
+          window.clearInterval(timer);
+          if (status === 'completed') {
+            message.success('单信道场景批次已完成，可导出完整灵敏度 Excel');
+          } else {
+            message.warning(`批次结束，状态：${status}`);
+          }
+        }
+      } catch {
+        window.clearInterval(timer);
+        setScenarioRunStatus('unknown');
+      }
+    }, 4000);
+  };
+
+  const exportScenarioRun = () => {
+    if (!scenarioRunId) {
+      message.warning('请先启动单信道场景批次');
+      return;
+    }
+    window.open(`/api/export/run/${scenarioRunId}/sensitivity.xlsx`, '_blank');
   };
 
   const handleQuickStart = async () => {
@@ -196,6 +213,97 @@ export default function TestConfig() {
     }
   };
 
+  const handleScenarioDebug = async () => {
+    const values = form.getFieldsValue(true);
+    const selectedScenarios = APK_SCENARIOS.filter(
+      ({ id }) => values[`include_${id}`],
+    );
+
+    if (selectedScenarios.length === 0) {
+      message.warning('请选择一个场景后再调试');
+      return;
+    }
+    if (selectedScenarios.length > 1) {
+      message.warning('场景调试一次仅支持勾选一个场景，请取消其他勾选项');
+      return;
+    }
+    if (!values.phone_serial) {
+      message.error('请选择被测手机');
+      return;
+    }
+
+    const scenario = selectedScenarios[0];
+    setScenarioDebugging(true);
+    try {
+      await api.post('/devices/scenario-debug', {
+        phone_serial: values.phone_serial,
+        module_id: scenario.id,
+        screen: scenario.screen,
+      });
+      message.success(`已在手机 APK 启动 ${scenario.id}（${scenario.label}）`);
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || '场景调试启动失败');
+    } finally {
+      setScenarioDebugging(false);
+    }
+  };
+
+  const handleScenarioStop = async () => {
+    const values = form.getFieldsValue(true);
+    if (!values.phone_serial) {
+      message.error('请选择被测手机');
+      return;
+    }
+
+    setScenarioStopping(true);
+    try {
+      await api.post('/devices/scenario-debug/stop', {
+        phone_serial: values.phone_serial,
+      });
+      message.success('已停止手机 APK 当前场景');
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || '场景停止失败');
+    } finally {
+      setScenarioStopping(false);
+    }
+  };
+
+  const handleApkInstall = async () => {
+    const values = form.getFieldsValue(true);
+    if (!values.phone_serial) {
+      message.error('请选择被测手机');
+      return;
+    }
+
+    setApkInstalling(true);
+    try {
+      await api.post('/devices/emc-apk/install', { phone_serial: values.phone_serial });
+      message.success('EMC_Test.apk 安装成功，请再执行 APK 校验');
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || 'APK 安装失败');
+    } finally {
+      setApkInstalling(false);
+    }
+  };
+
+  const handleApkVerify = async () => {
+    const values = form.getFieldsValue(true);
+    if (!values.phone_serial) {
+      message.error('请选择被测手机');
+      return;
+    }
+
+    setApkVerifying(true);
+    try {
+      await api.post('/devices/emc-apk/verify', { phone_serial: values.phone_serial });
+      message.success('APK 校验完成：Glyph 灯带权限已授权');
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || 'APK 校验失败');
+    } finally {
+      setApkVerifying(false);
+    }
+  };
+
   return (
     <div>
       <h1>测试配置</h1>
@@ -204,13 +312,11 @@ export default function TestConfig() {
         project_id: projects[0]?.id,
         callbox_name: instruments[0]?.name,
         phone_serial: devices[0]?.serial,
-        target_bler: 0.05, stab_delay: 3, iterations: 3,
+        target_bler: 0.05, stab_delay: 3, iterations: 1,
         recovery_profile: 'default',
         power_start: -80, power_stop: -110, power_step: 1, subframes: 200,
-        include_reference: true, include_screen_on: true,
-        include_camera_preview: true, include_camera_recording: true,
-        include_vibration: true, include_glyph_on: true,
-        include_usb_charging: true, include_usb_data: true,
+        dl_channel: 1575, ul_channel: 19575,
+        ...Object.fromEntries(DEFAULT_APK_SCENARIOS.map((id) => [`include_${id}`, true])),
       }}>
         <Card title="已有计划快速运行" size="small" style={{ marginBottom: 16 }}>
           <Row gutter={16}>
@@ -288,6 +394,17 @@ export default function TestConfig() {
           </Row>
         </Card>
 
+        <Card title="APK 安装与校验" size="small" style={{ marginBottom: 16 }}>
+          <Space>
+            <Button onClick={handleApkInstall} loading={apkInstalling}>
+              安装 EMC_Test.apk
+            </Button>
+            <Button onClick={handleApkVerify} loading={apkVerifying}>
+              APK 校验（授权 Glyph）
+            </Button>
+          </Space>
+        </Card>
+
         <Card title="选择频段" size="small" style={{ marginBottom: 16 }}>
           <Form.Item label="测试技术" style={{ marginBottom: 12 }}>
             <Radio.Group
@@ -336,24 +453,65 @@ export default function TestConfig() {
           ]} />
         </Card>
 
-        <Card title="测试场景" size="small" style={{ marginBottom: 16 }}>
+        <Card title="单信道设置" size="small" style={{ marginBottom: 16 }}>
+          <div style={{ color: '#666', marginBottom: 12 }}>
+            开始测试将只在此 DL/UL Channel 下，依次执行所选场景并保存完整探底 Log。
+          </div>
           <Row gutter={16}>
-            <Col span={8}><Form.Item name="include_reference" valuePropName="checked"><Checkbox>基准态（熄屏、无充电、无 USB）</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_screen_on" valuePropName="checked"><Checkbox>亮屏 - 最大亮度</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_camera_preview" valuePropName="checked"><Checkbox>相机预览模式</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_camera_recording" valuePropName="checked"><Checkbox>相机录像模式</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_vibration" valuePropName="checked"><Checkbox>马达振动（强制灭屏）</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_glyph_on" valuePropName="checked"><Checkbox>灯带常亮（强制灭屏）</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_usb_charging" valuePropName="checked"><Checkbox>USB 充电</Checkbox></Form.Item></Col>
-            <Col span={8}><Form.Item name="include_usb_data" valuePropName="checked"><Checkbox>USB 数据传输</Checkbox></Form.Item></Col>
+            <Col span={6}>
+              <Form.Item name="dl_channel" label="DL Channel" rules={[{ required: true, message: '请输入 DL Channel' }]}>
+                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={6}>
+              <Form.Item name="ul_channel" label="UL Channel" rules={[{ required: true, message: '请输入 UL Channel' }]}>
+                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
           </Row>
+        </Card>
+
+        <Card title="测试场景" size="small" style={{ marginBottom: 16 }}>
+          <div style={{ color: '#666', marginBottom: 12 }}>
+            除 screen_off / screen_on 由平台 ADB 控制外，其余场景 ID 与 EMC Test Tool APK 的 TestModule ID 完全一致；开始测试会按勾选顺序逐个执行，每个场景仅测一次。
+          </div>
+          <Row gutter={16}>
+            {APK_SCENARIOS.map(({ id, label }) => (
+              <Col span={8} key={id}>
+                <Form.Item name={`include_${id}`} valuePropName="checked">
+                  <Checkbox>{id}（{label}）</Checkbox>
+                </Form.Item>
+              </Col>
+            ))}
+          </Row>
+          <Space>
+            <Button
+              icon={<PlayCircleOutlined />}
+              onClick={handleScenarioDebug}
+              loading={scenarioDebugging}
+            >
+              场景调试
+            </Button>
+            <Button
+              danger
+              onClick={handleScenarioStop}
+              loading={scenarioStopping}
+            >
+              停止场景
+            </Button>
+          </Space>
         </Card>
 
         <Card title="灵敏度测试参数" size="small" style={{ marginBottom: 16 }}>
           <Row gutter={16}>
             <Col span={4}><Form.Item name="target_bler" label="目标 BLER"><InputNumber min={0.01} max={0.20} step={0.01} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={4}><Form.Item name="stab_delay" label="稳定时间 (秒)"><InputNumber min={0.5} max={10} step={0.5} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={4}><Form.Item name="iterations" label="迭代次数"><InputNumber min={1} max={10} style={{ width: '100%' }} /></Form.Item></Col>
+            <Col span={4}>
+              <Form.Item name="iterations" label="每场景次数">
+                <InputNumber min={1} max={1} disabled style={{ width: '100%' }} />
+              </Form.Item>
+              <span style={{ color: '#888', fontSize: 12 }}>单信道批次固定只测一次</span>
+            </Col>
             <Col span={4}><Form.Item name="power_start" label="起始功率 (dBm)"><InputNumber min={-90} max={-40} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={4}><Form.Item name="power_stop" label="终止功率 (dBm)"><InputNumber min={-130} max={-80} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={4}><Form.Item name="power_step" label="步长 (dB)"><InputNumber min={0.5} max={5} step={0.5} style={{ width: '100%' }} /></Form.Item></Col>
@@ -385,7 +543,20 @@ export default function TestConfig() {
           <Button type="primary" size="large" icon={<PlayCircleOutlined />} onClick={handleStart} loading={starting}>
             开始测试
           </Button>
+          <Button
+            size="large"
+            icon={<DownloadOutlined />}
+            onClick={exportScenarioRun}
+            disabled={!scenarioRunId}
+          >
+            导出完整灵敏度 Excel
+          </Button>
           <Button size="large" icon={<SaveOutlined />}>保存计划</Button>
+          {scenarioRunId && (
+            <span style={{ color: '#666' }}>
+              批次 {scenarioRunId.slice(0, 8)} · {scenarioRunStatus || 'running'}
+            </span>
+          )}
         </Space>
       </Form>
     </div>

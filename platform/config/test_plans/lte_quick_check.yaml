@@ -23,30 +23,19 @@ technologies:
       - B41
 
 scenarios:
-  - name: reference
-    display_name: "Reference"
+  - name: screen_off
+    display_name: "screen_off"
     reference: true
     phone_state:
       screen: off
-      camera: off
-      charging: false
-      usb_data: false
 
-  - name: screen_on_bright
-    display_name: "Screen On"
+  - name: screen_on
+    display_name: "screen_on"
     phone_state:
       screen: on
-      brightness: 100
-      camera: off
-      charging: false
-      usb_data: false
 
-  - name: camera_preview
-    display_name: "Camera Preview"
+  - name: rear_camera
+    display_name: "rear_camera"
     phone_state:
       emc_module: rear_camera
       screen: on
-      brightness: 50
-      camera: preview
-      charging: false
-      usb_data: false

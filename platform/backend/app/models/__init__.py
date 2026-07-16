@@ -133,7 +133,7 @@ class TestResult(Base):
     technology: Mapped[str] = mapped_column(String(10))   # "LTE", "NR"
     band: Mapped[str] = mapped_column(String(10))         # "B3", "N78"
     channel_label: Mapped[str | None] = mapped_column(String(8), nullable=True)  # L/M/H
-    scenario: Mapped[str] = mapped_column(String(64))     # "reference", "screen_on_bright", "camera_preview"
+    scenario: Mapped[str] = mapped_column(String(64))     # APK TestModule ID，如 "screen_off" / "rear_camera"
     is_reference: Mapped[bool] = mapped_column(Boolean, default=False)
     iteration: Mapped[int] = mapped_column(Integer, default=0)
     sensitivity_dbm: Mapped[float] = mapped_column(Float)

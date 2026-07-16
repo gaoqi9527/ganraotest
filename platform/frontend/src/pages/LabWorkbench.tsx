@@ -704,52 +704,13 @@ export default function LabWorkbench() {
             </Card>
           )}
 
-          <Card title="Phase3 单信道 E2E（推荐）" size="small" style={{ marginBottom: 16 }}>
-            <Space direction="vertical" style={{ width: '100%' }}>
-              <Text type="secondary">
-                一键完成：手机基线 → 仪表配置/驻网 → 起呼 → SearchEngine 探底 → 输出 {'{sensitivity, bler}'}。
-                无需先点下方分步按钮，会自动连接仪表。
-              </Text>
-              {!connected && (
-                <Alert type="warning" showIcon message="仪表未连接 — 点击下面按钮将自动连接" />
-              )}
-              <Button
-                type="primary"
-                block
-                size="large"
-                loading={e2eRunning}
-                disabled={e2eRunning || phase3Running}
-                onClick={runChannelE2e}
-              >
-                单信道自动探底（约 3~8 分钟）
-              </Button>
-              {e2eResult && (
-                <Alert
-                  type="success"
-                  showIcon
-                  message={`结果: sensitivity=${e2eResult.sensitivity} dBm, bler=${e2eResult.bler}`}
-                  description={
-                    e2eResult.test_run_id ? (
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        test_run_id={e2eResult.test_run_id}
-                        {e2eResult.task_record_id != null
-                          ? ` · task_record_id=${e2eResult.task_record_id}`
-                          : ''}
-                        {' · '}
-                        <a
-                          href={`/api/lab/tasks/${e2eResult.task_record_id}/search-log`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          search-log
-                        </a>
-                      </Text>
-                    ) : undefined
-                  }
-                />
-              )}
-            </Space>
-          </Card>
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="单信道自动探底已迁移至“测试配置”页"
+            description="在测试配置中选择一个频段、填写 DL/UL Channel 和测试场景后，点击“开始测试”。"
+          />
 
           <Card title="Phase3 稳定性（10 次后台）" size="small" style={{ marginBottom: 16 }}>
             <Space direction="vertical" style={{ width: '100%' }}>

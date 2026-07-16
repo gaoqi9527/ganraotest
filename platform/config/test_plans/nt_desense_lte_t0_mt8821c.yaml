@@ -37,20 +37,18 @@ technologies:
       # - B41
 
 scenarios:
-  - name: reference
-    display_name: "基准-LCD灭屏"
+  - name: screen_off
+    display_name: "screen_off（灭屏）"
     reference: true
     phone_state:
-      emc_module: screen_off
       screen: off
       camera: off
       charging: false
       usb_data: false
 
-  - name: lcd_on
-    display_name: "LCD亮屏"
+  - name: screen_on
+    display_name: "screen_on（亮屏）"
     phone_state:
-      emc_module: screen_on
       screen: on
       brightness: 100
       camera: off
@@ -123,13 +121,4 @@ scenarios:
       screen: off
       camera: off
       charging: false
-      usb_data: false
-
-  - name: charging
-    display_name: "无线充电"
-    phone_state:
-      emc_module: charging
-      screen: off
-      camera: off
-      charging: true
       usb_data: false

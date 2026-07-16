@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
-from app.models import TestRun, TestResult, TaskRecord, SearchLog
+from app.models import EventLog, SearchLog, TestRun, TestResult, TaskRecord
 from app.services.task_persistence import search_log_to_points
 
 
@@ -24,8 +24,20 @@ class ExportService:
         top=Side(style="thin"), bottom=Side(style="thin"),
     )
 
+    @staticmethod
+    def _final_power_dbm(db: Session, task: TaskRecord) -> float | None:
+        """最终选中灵敏度功率；过程扫点仍只存在 search_log。"""
+        if task.result_id:
+            result = db.query(TestResult).filter_by(id=task.result_id).first()
+            if result is not None:
+                return float(result.sensitivity_dbm)
+        return None
+
     def export_search_log_csv(self, db: Session, run_id: str) -> str:
-        """导出一次 TestRun 下全部探底原始点（CSV）。"""
+        """导出 TestRun 最终探底结果 CSV（仅 band / dl_channel / power_dbm）。
+
+        扫点过程不写入本 CSV，完整过程数据保留在 search_log 表。
+        """
         run = db.query(TestRun).filter_by(id=run_id).first()
         if not run:
             raise ValueError("Run not found")
@@ -38,90 +50,187 @@ class ExportService:
         )
         buf = StringIO()
         writer = csv.writer(buf)
-        writer.writerow(
-            [
-                "test_run_id",
-                "task_id",
-                "iteration",
-                "band",
-                "dl_channel",
-                "scenario",
-                "seq",
-                "power_dbm",
-                "bler",
-                "stage",
-                "tx_power_dbm",
-                "rsrp_report",
-                "callstatic",
-                "link_lost",
-                "measured_at",
-            ]
-        )
+        writer.writerow(["band", "dl_channel", "power_dbm"])
         for task in tasks:
-            rows = (
-                db.query(SearchLog)
-                .filter_by(task_record_id=task.id)
-                .order_by(SearchLog.seq)
-                .all()
-            )
-            for r in rows:
-                writer.writerow(
-                    [
-                        run_id,
-                        task.id,
-                        task.iteration,
-                        task.band,
-                        task.dl_channel,
-                        task.scenario,
-                        r.seq,
-                        r.power_dbm,
-                        r.bler,
-                        r.stage or "",
-                        r.tx_power_dbm if r.tx_power_dbm is not None else "",
-                        r.rsrp_report if r.rsrp_report is not None else "",
-                        r.callstatic if r.callstatic is not None else "",
-                        "Y" if r.link_lost else "N",
-                        r.measured_at.isoformat() if r.measured_at else "",
-                    ]
-                )
-        return buf.getvalue()
-
-    def export_task_search_log_csv(self, db: Session, task_id: int) -> str:
-        """导出单个 Task 的探底点 CSV。"""
-        task = db.query(TaskRecord).filter_by(id=task_id).first()
-        if not task:
-            raise ValueError("Task not found")
-        points = search_log_to_points(db, task_id)
-        buf = StringIO()
-        writer = csv.writer(buf)
-        writer.writerow(
-            [
-                "seq",
-                "power_dbm",
-                "bler",
-                "stage",
-                "tx_power_dbm",
-                "rsrp_report",
-                "callstatic",
-                "link_lost",
-                "link_abort_reason",
-            ]
-        )
-        for i, pt in enumerate(points, start=1):
+            power = self._final_power_dbm(db, task)
             writer.writerow(
                 [
-                    i,
-                    pt.get("power_dbm"),
-                    pt.get("bler"),
-                    pt.get("stage") or "",
-                    pt.get("tx_power_dbm", ""),
-                    pt.get("rsrp_report", ""),
-                    pt.get("callstatic", ""),
-                    "Y" if pt.get("link_lost") else "N",
-                    pt.get("link_abort_reason") or "",
+                    task.band,
+                    task.dl_channel,
+                    "" if power is None else power,
                 ]
             )
         return buf.getvalue()
+
+    def export_task_search_log_csv(self, db: Session, task_id: int) -> str:
+        """导出单个 Task 最终探底结果 CSV（仅 band / dl_channel / power_dbm）。
+
+        扫点过程不写入本 CSV，完整过程数据保留在 search_log 表。
+        """
+        task = db.query(TaskRecord).filter_by(id=task_id).first()
+        if not task:
+            raise ValueError("Task not found")
+        power = self._final_power_dbm(db, task)
+        buf = StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["band", "dl_channel", "power_dbm"])
+        writer.writerow(
+            [
+                task.band,
+                task.dl_channel,
+                "" if power is None else power,
+            ]
+        )
+        return buf.getvalue()
+
+    def export_sensitivity_workbook(self, db: Session, run_id: str) -> bytes:
+        """导出最终灵敏度与完整测试过程 Log 到同一个 Excel 工作簿。"""
+        run = db.query(TestRun).filter_by(id=run_id).first()
+        if not run:
+            raise ValueError("Run not found")
+
+        tasks = (
+            db.query(TaskRecord)
+            .filter_by(test_run_id=run_id)
+            .order_by(TaskRecord.id)
+            .all()
+        )
+        task_by_id = {task.id: task for task in tasks}
+
+        wb = Workbook()
+        self._write_final_sensitivity_sheet(wb.active, db, tasks)
+        self._write_process_log_sheet(wb, db, run_id, task_by_id)
+
+        output = BytesIO()
+        wb.save(output)
+        return output.getvalue()
+
+    def _write_final_sensitivity_sheet(self, ws, db: Session, tasks: list[TaskRecord]) -> None:
+        """Sheet 1：每个成功 Task 仅保留最终选中的探底功率。"""
+        ws.title = "最终灵敏度"
+        headers = ["band", "dl_channel", "power_dbm"]
+        self._write_header_row(ws, headers)
+
+        row = 2
+        for task in tasks:
+            power = self._final_power_dbm(db, task)
+            if power is None:
+                continue
+            ws.append([task.band, task.dl_channel, power])
+            row += 1
+
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:C{max(row - 1, 1)}"
+        self._set_column_widths(ws, [16, 16, 16])
+
+    def _write_process_log_sheet(
+        self,
+        wb: Workbook,
+        db: Session,
+        run_id: str,
+        task_by_id: dict[int, TaskRecord],
+    ) -> None:
+        """Sheet 2：合并 search_log 探底过程与 event_log 系统事件。"""
+        ws = wb.create_sheet("测试过程Log")
+        headers = [
+            "system_time_utc",
+            "log_type",
+            "task_id",
+            "band",
+            "dl_channel",
+            "seq",
+            "power_dbm",
+            "bler",
+            "stage",
+            "event_category",
+            "event_level",
+            "message",
+            "details",
+        ]
+        self._write_header_row(ws, headers)
+
+        rows: list[tuple] = []
+        search_logs = (
+            db.query(SearchLog)
+            .filter_by(test_run_id=run_id)
+            .order_by(SearchLog.measured_at, SearchLog.id)
+            .all()
+        )
+        for log in search_logs:
+            task = task_by_id.get(log.task_record_id)
+            rows.append(
+                (
+                    log.measured_at,
+                    [
+                        self._format_time(log.measured_at),
+                        "search_log",
+                        log.task_record_id,
+                        task.band if task else "",
+                        task.dl_channel if task else "",
+                        log.seq,
+                        log.power_dbm,
+                        log.bler,
+                        log.stage or "",
+                        "",
+                        "",
+                        "",
+                        log.link_abort_reason or log.extra_json or "",
+                    ],
+                )
+            )
+
+        event_logs = (
+            db.query(EventLog)
+            .filter_by(test_run_id=run_id)
+            .order_by(EventLog.created_at, EventLog.id)
+            .all()
+        )
+        for event in event_logs:
+            task = task_by_id.get(event.task_record_id)
+            rows.append(
+                (
+                    event.created_at,
+                    [
+                        self._format_time(event.created_at),
+                        "event_log",
+                        event.task_record_id or "",
+                        task.band if task else "",
+                        task.dl_channel if task else "",
+                        "",
+                        "",
+                        "",
+                        "",
+                        event.category,
+                        event.level,
+                        event.message,
+                        event.payload_json or "",
+                    ],
+                )
+            )
+
+        for _, values in sorted(rows, key=lambda item: item[0]):
+            ws.append(values)
+
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:M{max(ws.max_row, 1)}"
+        self._set_column_widths(ws, [22, 14, 10, 12, 14, 8, 14, 12, 14, 18, 14, 46, 46])
+
+    def _write_header_row(self, ws, headers: list[str]) -> None:
+        for column, header in enumerate(headers, start=1):
+            cell = ws.cell(row=1, column=column, value=header)
+            cell.font = self.HEADER_FONT
+            cell.fill = self.HEADER_FILL
+            cell.border = self.THIN_BORDER
+            cell.alignment = Alignment(horizontal="center")
+
+    @staticmethod
+    def _format_time(value) -> str:
+        return value.isoformat(timespec="seconds") if value else ""
+
+    @staticmethod
+    def _set_column_widths(ws, widths: list[int]) -> None:
+        for column, width in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(column)].width = width
 
     def export_run(self, db: Session, run_id: str) -> bytes:
         run = db.query(TestRun).filter_by(id=run_id).first()

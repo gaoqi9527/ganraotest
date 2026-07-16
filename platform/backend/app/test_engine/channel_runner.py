@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 from app.instruments.drivers.callbox.base import SensitivityResult
@@ -56,6 +56,14 @@ class ChannelRunConfig:
     clear_points_on_resume: bool = False
     recovery_profile: str = "default"
     link_lost_retries: int = 1
+    # 场景化单信道批次：将 TestConfig 的 phone_state 原样带入执行与续测。
+    phone_state: dict[str, Any] = field(default_factory=dict)
+    scenario_phone_states: dict[str, dict[str, Any]] = field(default_factory=dict)
+    stabilisation_delay_s: float = 3.0
+    # 场景批次的后续任务复用已驻网的小区，避免重复 reset / 驻网。
+    reuse_registered_cell: bool = False
+    # 场景批次预先完成 Start Call；下探后保持 CALLSTATIC=6 供下一场景复用。
+    reuse_connected_call: bool = False
 
 
 @dataclass
@@ -159,8 +167,19 @@ class SingleChannelRunner:
         retries = max(0, int(cfg.attach_retries))
         last_err = "驻网失败"
         for attempt in range(retries + 1):
-            if hasattr(inst, "apply_full_setup"):
-                await inst.apply_full_setup(setup, reset=(attempt == 0))
+            reuse_registration = cfg.reuse_registered_cell and attempt == 0
+            if reuse_registration and hasattr(inst, "set_cell_power"):
+                # 上一个场景的下探可能已降到门限；先回退 OLVL 再切换场景。
+                await inst.set_cell_power(float(cfg.output_level_dbm))
+                self._log_step(
+                    steps,
+                    "restore_registration_power",
+                    True,
+                    output_level_dbm=cfg.output_level_dbm,
+                )
+            elif hasattr(inst, "apply_full_setup"):
+                # 仅首次或已确认掉网后的重试才重置小区。
+                await inst.apply_full_setup(setup, reset=True)
             attached = False
             if hasattr(inst, "wait_for_steady_registered"):
                 attached = await inst.wait_for_steady_registered(cfg.wait_registration_s)
@@ -207,6 +226,8 @@ class SingleChannelRunner:
         steps: list[dict],
         phone: PhoneController | None = None,
         persist: ChannelTaskHandle | None = None,
+        *,
+        prepare_bler: bool = False,
     ) -> None:
         retries = max(0, int(cfg.attach_retries))
         last_err = "Start Call 失败"
@@ -225,7 +246,7 @@ class SingleChannelRunner:
                 static, _ = await inst.query_callstatic()
             if connected and static == 6:
                 self._log_step(steps, "start_call", True, callstatic=static, attempt=attempt + 1)
-                if hasattr(inst, "prepare_bler_measurement"):
+                if prepare_bler and hasattr(inst, "prepare_bler_measurement"):
                     await inst.prepare_bler_measurement(cfg.measurements_per_step)
                     self._log_step(steps, "bler_prepare", True)
                 return
@@ -243,6 +264,20 @@ class SingleChannelRunner:
             await asyncio.sleep(2.0)
         self._log_step(steps, "start_call", False, callstatic=static, error=last_err)
         raise RuntimeError(last_err)
+
+    async def _prepare_bler_measurement(
+        self,
+        inst,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+    ) -> None:
+        """S11：必须在场景已确认且业务链路 Connected 后准备 BLER。"""
+        if not hasattr(inst, "prepare_bler_measurement"):
+            return
+        if hasattr(inst, "_bler_session_ready"):
+            inst._bler_session_ready = False
+        await inst.prepare_bler_measurement(cfg.measurements_per_step)
+        self._log_step(steps, "bler_prepare", True)
 
     @staticmethod
     def _is_link_lost_error(exc: BaseException) -> bool:
@@ -321,16 +356,34 @@ class SingleChannelRunner:
                     actions=rec.get("actions"),
                 )
                 await self._start_measurement_call(inst, cfg, steps, phone, persist)
+                await self._prepare_bler_measurement(inst, cfg, steps)
 
         raise RuntimeError(str(last_err or "探底失败"))
 
-    async def _teardown(self, inst, steps: list[dict]) -> None:
+    async def _teardown(self, inst, cfg: ChannelRunConfig, steps: list[dict]) -> None:
         try:
+            if hasattr(inst, "set_cell_power"):
+                await inst.set_cell_power(float(cfg.output_level_dbm))
+            if cfg.reuse_connected_call:
+                self._log_step(
+                    steps,
+                    "teardown",
+                    True,
+                    output_level_dbm=cfg.output_level_dbm,
+                    keep_connected=True,
+                )
+                return
             if hasattr(inst, "end_call"):
                 await inst.end_call()
             if hasattr(inst, "teardown_round"):
                 await inst.teardown_round()
-            self._log_step(steps, "teardown", True)
+            self._log_step(
+                steps,
+                "teardown",
+                True,
+                output_level_dbm=cfg.output_level_dbm,
+                keep_registered=True,
+            )
         except Exception as exc:
             self._log_step(steps, "teardown", False, error=str(exc))
 
@@ -382,11 +435,42 @@ class SingleChannelRunner:
             if cfg.phone_serial:
                 phone = PhoneController(serial=cfg.phone_serial)
                 try:
-                    await phone.apply_state(PhoneState(screen="off", camera="off"))
+                    raw_phone_state = cfg.phone_state or {"screen": "off", "camera": "off"}
+                    valid_phone_fields = {item.name for item in fields(PhoneState)}
+                    phone_state = PhoneState(
+                        **{
+                            key: value
+                            for key, value in raw_phone_state.items()
+                            if key in valid_phone_fields
+                        }
+                    )
+                    await phone.apply_state(phone_state)
+                    await asyncio.sleep(max(0.0, float(cfg.stabilisation_delay_s)))
+                    expected_screen = raw_phone_state.get("screen")
+                    if expected_screen in {"on", "off"} and hasattr(phone, "is_screen_on"):
+                        screen_on = await phone.is_screen_on()
+                        screen_matches = screen_on == (expected_screen == "on")
+                        self._log_step(
+                            steps,
+                            "phone_scenario_check",
+                            True,
+                            screen=expected_screen,
+                            screen_on=screen_on,
+                            matched=screen_matches,
+                        )
+                        if not screen_matches:
+                            raise RuntimeError(f"场景切换校验失败：屏幕未处于 {expected_screen} 状态")
                     phone_reg = await phone.is_network_registered()
-                    self._log_step(steps, "phone_baseline", True, registered=phone_reg)
+                    self._log_step(
+                        steps,
+                        "phone_scenario",
+                        True,
+                        scenario=cfg.scenario,
+                        phone_state=raw_phone_state,
+                        registered=phone_reg,
+                    )
                 except Exception as exc:
-                    self._log_step(steps, "phone_baseline", False, error=str(exc))
+                    self._log_step(steps, "phone_scenario", False, error=str(exc))
                     if persist:
                         persist.log_event(
                             "system",
@@ -396,10 +480,22 @@ class SingleChannelRunner:
                         )
                     raise RuntimeError(f"手机控制失败: {exc}") from exc
 
-            await self._attach(inst, setup, phone, cfg, steps, persist)
-            if hasattr(inst, "query_callstatic"):
-                static, _ = await inst.query_callstatic()
-                inst_reg = static == 2
+            if cfg.reuse_connected_call:
+                connected = True
+                if hasattr(inst, "wait_for_connected"):
+                    connected = await inst.wait_for_connected(30.0)
+                static = None
+                if hasattr(inst, "query_callstatic"):
+                    static, _ = await inst.query_callstatic()
+                if not connected or static != 6:
+                    raise RuntimeError(f"预连接业务链路已断开，CALLSTATIC={static}")
+                self._log_step(steps, "reuse_connected_call", True, callstatic=static)
+                inst_reg = True
+            else:
+                await self._attach(inst, setup, phone, cfg, steps, persist)
+                if hasattr(inst, "query_callstatic"):
+                    static, _ = await inst.query_callstatic()
+                    inst_reg = static == 2
             self._log_step(
                 steps,
                 "instrument_setup",
@@ -409,8 +505,10 @@ class SingleChannelRunner:
                 ul_channel=setup.ul_channel,
             )
 
-            await self._start_measurement_call(inst, cfg, steps, phone, persist)
+            if not cfg.reuse_connected_call:
+                await self._start_measurement_call(inst, cfg, steps, phone, persist)
 
+            await self._prepare_bler_measurement(inst, cfg, steps)
             sens = await self._measure_sensitivity(inst, cfg, steps, phone, persist)
             payload = {
                 "sensitivity": round(float(sens.sensitivity_dbm), 2),
@@ -467,7 +565,7 @@ class SingleChannelRunner:
         finally:
             if db is not None:
                 db.close()
-            await self._teardown(inst, steps)
+            await self._teardown(inst, cfg, steps)
 
 
 def request_to_channel_config(name: str, req) -> ChannelRunConfig:

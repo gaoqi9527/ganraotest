@@ -29,22 +29,14 @@ technologies:
       - B3
 
 scenarios:
-  - name: reference
-    display_name: "Reference"
+  - name: screen_off
+    display_name: "screen_off"
     reference: true
     phone_state:
-      emc_module: screen_off
       screen: off
-      camera: off
-      charging: false
-      usb_data: false
 
   - name: rear_camera
-    display_name: "Rear Camera Recording"
+    display_name: "rear_camera"
     phone_state:
       emc_module: rear_camera
       screen: on
-      brightness: 50
-      camera: preview
-      charging: false
-      usb_data: false

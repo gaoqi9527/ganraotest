@@ -564,34 +564,6 @@ export default function SensitivityWorkbench() {
           </Text>
         </div>
         <Space>
-          {detail?.task_record_id != null && (
-            <Button
-              icon={<DownloadOutlined />}
-              onClick={() =>
-                window.open(`/api/export/task/${detail.task_record_id}/search_log.csv`, '_blank')
-              }
-            >
-              导出 SQLite 探底点 CSV
-            </Button>
-          )}
-          {detail?.test_run_id && (
-            <Button
-              icon={<DownloadOutlined />}
-              onClick={() =>
-                window.open(`/api/export/run/${detail.test_run_id}/search_log.csv`, '_blank')
-              }
-            >
-              导出批次 CSV
-            </Button>
-          )}
-          {selectedId && (
-            <Button
-              icon={<DownloadOutlined />}
-              onClick={() => window.open(`/api/lab/sessions/${selectedId}/critical-csv`, '_blank')}
-            >
-              导出临界区CSV
-            </Button>
-          )}
           <Button icon={<ReloadOutlined />} onClick={() => { loadList(); if (selectedId) loadDetail(selectedId); }}>
             刷新
           </Button>
