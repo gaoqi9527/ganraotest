@@ -106,22 +106,48 @@ class ExportService:
         return output.getvalue()
 
     def _write_final_sensitivity_sheet(self, ws, db: Session, tasks: list[TaskRecord]) -> None:
-        """Sheet 1：每个成功 Task 仅保留最终选中的探底功率。"""
+        """Sheet 1：按频点聚合，各场景的最终功率横向排列。"""
         ws.title = "最终灵敏度"
-        headers = ["band", "dl_channel", "power_dbm"]
-        self._write_header_row(ws, headers)
+        scenarios: list[str] = []
+        rows_by_channel: dict[tuple[str, int], dict[str, float | None]] = {}
 
-        row = 2
         for task in tasks:
             power = self._final_power_dbm(db, task)
             if power is None:
                 continue
-            ws.append([task.band, task.dl_channel, power])
-            row += 1
+
+            if task.scenario not in scenarios:
+                scenarios.append(task.scenario)
+            key = (task.band, task.dl_channel)
+            row = rows_by_channel.setdefault(key, {})
+            # 单信道场景批次每个场景只执行一次；若旧数据存在重复，保留最后一次结果。
+            row[task.scenario] = power
+
+        headers = ["band", "dl_channel"]
+        for scenario in scenarios:
+            headers.append(scenario)
+            if scenario != "screen_off":
+                headers.append(f"{scenario} 相对灭屏差值(dB)")
+        self._write_header_row(ws, headers)
+
+        for (band, dl_channel), powers in rows_by_channel.items():
+            values: list[str | int | float] = [band, dl_channel]
+            screen_off_power = powers.get("screen_off")
+            for scenario in scenarios:
+                power = powers.get(scenario)
+                values.append("" if power is None else power)
+                if scenario != "screen_off":
+                    difference = (
+                        round(power - screen_off_power, 2)
+                        if power is not None and screen_off_power is not None
+                        else ""
+                    )
+                    values.append(difference)
+            ws.append(values)
 
         ws.freeze_panes = "A2"
-        ws.auto_filter.ref = f"A1:C{max(row - 1, 1)}"
-        self._set_column_widths(ws, [16, 16, 16])
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{max(ws.max_row, 1)}"
+        self._set_column_widths(ws, [16, 16, *([22] * (len(headers) - 2))])
 
     def _write_process_log_sheet(
         self,

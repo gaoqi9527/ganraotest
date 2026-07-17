@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Card, Form, Input, Select, Button, message, Space, Tabs, Checkbox, Row, Col, InputNumber, Radio, Tooltip } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { Card, Form, Input, Select, Button, message, Space, Tabs, Checkbox, Row, Col, InputNumber, Radio, Tooltip, Table, Tag } from 'antd';
 import { DownloadOutlined, PlayCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { dump as yamlDump } from 'js-yaml';
@@ -10,7 +10,7 @@ const ALL_NR_BANDS = ['N1','N2','N3','N5','N7','N8','N12','N20','N25','N26','N28
 const APK_SCENARIOS = [
   { id: 'screen_off', label: '灭屏', screen: 'off', control: 'adb' },
   { id: 'screen_on', label: '亮屏', screen: 'on', control: 'adb' },
-  { id: 'cpu_stress', label: 'CPU 满载', screen: 'off', control: 'apk' },
+  { id: 'cpu_stress', label: 'CPU 满载', screen: 'on', control: 'apk' },
   { id: 'music', label: '音乐播放', screen: 'off', control: 'apk' },
   { id: 'front_camera', label: '前摄录像', screen: 'on', control: 'apk' },
   { id: 'rear_camera', label: '后摄录像', screen: 'on', control: 'apk' },
@@ -21,6 +21,35 @@ const APK_SCENARIOS = [
   { id: 'vibrator', label: '振动', screen: 'off', control: 'apk' },
 ] as const;
 const DEFAULT_APK_SCENARIOS = ['screen_off', 'screen_on', 'rear_camera', 'vibrator', 'glyph_torch'];
+
+type LiveLogRow = {
+  key: string;
+  systemTime: string;
+  logType: 'search_log' | 'event_log';
+  taskId?: number;
+  scenario: string;
+  band: string;
+  dlChannel: string | number;
+  seq?: number;
+  powerDbm?: number;
+  bler?: number;
+  stage?: string;
+  txPowerDbm?: number;
+  rsrpReport?: number;
+  linkLost?: boolean;
+  fineDebounced?: boolean;
+  eventCategory?: string;
+  eventLevel?: string;
+  message?: string;
+  details?: string;
+};
+
+type LiveSensitivityRow = {
+  key: string;
+  band: string;
+  dlChannel: string | number;
+  [field: string]: string | number | undefined;
+};
 
 function toYaml(obj: Record<string, unknown>): string {
   return yamlDump(obj, { indent: 2, lineWidth: -1, noRefs: true });
@@ -44,6 +73,11 @@ export default function TestConfig() {
   const [apkVerifying, setApkVerifying] = useState(false);
   const [scenarioRunId, setScenarioRunId] = useState<string>();
   const [scenarioRunStatus, setScenarioRunStatus] = useState<string>();
+  const [liveLogRows, setLiveLogRows] = useState<LiveLogRow[]>([]);
+  const [liveSensitivityRows, setLiveSensitivityRows] = useState<LiveSensitivityRow[]>([]);
+  const [liveSensitivityScenarios, setLiveSensitivityScenarios] = useState<string[]>([]);
+  const scenarioPollTimer = useRef<number>();
+  const liveLogContainer = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -59,6 +93,19 @@ export default function TestConfig() {
       setPlans(t.data || []);
     }).catch(() => message.error('加载配置失败'));
   }, []);
+
+  useEffect(() => () => {
+    if (scenarioPollTimer.current !== undefined) {
+      window.clearInterval(scenarioPollTimer.current);
+    }
+  }, []);
+
+  useEffect(() => {
+    const container = liveLogContainer.current;
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [liveLogRows]);
 
   const selectedScenarios = (values: any) => APK_SCENARIOS
     .filter(({ id }) => values[`include_${id}`])
@@ -134,6 +181,9 @@ export default function TestConfig() {
       });
       setScenarioRunId(res.data.test_run_id);
       setScenarioRunStatus('running');
+      setLiveLogRows([]);
+      setLiveSensitivityRows([]);
+      setLiveSensitivityScenarios([]);
       message.success(`单信道场景批次已启动：${res.data.test_run_id.slice(0, 8)}`);
       pollScenarioRun(res.data.test_run_id);
     } catch (e: any) {
@@ -144,13 +194,118 @@ export default function TestConfig() {
   };
 
   const pollScenarioRun = (runId: string) => {
-    const timer = window.setInterval(async () => {
+    if (scenarioPollTimer.current !== undefined) {
+      window.clearInterval(scenarioPollTimer.current);
+    }
+
+    const refresh = async () => {
       try {
-        const res = await api.get(`/lab/runs/${runId}/status`);
-        const status = String(res.data.status || '');
+        const [statusRes, eventsRes, resultsRes] = await Promise.all([
+          api.get(`/lab/runs/${runId}/status`),
+          api.get(`/lab/runs/${runId}/events`),
+          api.get(`/results/run/${runId}`),
+        ]);
+        const status = String(statusRes.data.status || '');
+        const tasks = statusRes.data.tasks || [];
+        const taskById = new Map<number, any>(tasks.map((task: any) => [task.id, task]));
+        const resultById = new Map<number, any>(
+          (resultsRes.data || []).map((result: any) => [result.id, result]),
+        );
+        const pointResponses = await Promise.all(tasks.map(async (task: any) => {
+          const response = await api.get(`/lab/tasks/${task.id}/search-log`);
+          return { task, points: response.data.points || [] };
+        }));
+
+        const rows: LiveLogRow[] = [];
+        pointResponses.forEach(({ task, points }) => {
+          points.forEach((point: any) => {
+            const detail = [
+              point.callstatic === null || point.callstatic === undefined ? '' : `CALLSTATIC=${point.callstatic}`,
+              point.callstat === null || point.callstat === undefined ? '' : `CALLSTAT=${point.callstat}`,
+              point.link_lost ? '链路中断' : '',
+              point.link_abort_reason || '',
+            ].filter(Boolean).join('；');
+            rows.push({
+              key: `point-${task.id}-${point.seq}`,
+              systemTime: point.measured_at || '',
+              logType: 'search_log',
+              taskId: task.id,
+              scenario: task.scenario,
+              band: task.band,
+              dlChannel: task.dl_channel,
+              seq: point.seq,
+              powerDbm: point.power_dbm,
+              bler: point.bler,
+              stage: point.stage || '',
+              txPowerDbm: point.tx_power_dbm,
+              rsrpReport: point.rsrp_report,
+              linkLost: point.link_lost,
+              fineDebounced: point.fine_debounced,
+              details: detail,
+            });
+          });
+        });
+        (eventsRes.data.events || []).forEach((event: any) => {
+          const task = taskById.get(event.task_record_id);
+          rows.push({
+            key: `event-${event.id}`,
+            systemTime: event.created_at || '',
+            logType: 'event_log',
+            taskId: event.task_record_id || undefined,
+            scenario: task?.scenario || '',
+            band: task?.band || '',
+            dlChannel: task?.dl_channel ?? '',
+            eventCategory: event.category || '',
+            eventLevel: event.level || '',
+            message: event.message || '',
+            details: event.payload ? JSON.stringify(event.payload) : '',
+          });
+        });
+
+        rows.sort((a, b) => a.systemTime.localeCompare(b.systemTime) || a.key.localeCompare(b.key));
+        setLiveLogRows(rows);
+
+        const scenarios = Array.from(
+          new Set<string>(tasks.map((task: any) => String(task.scenario))),
+        );
+        const summaryByChannel = new Map<string, LiveSensitivityRow>();
+        pointResponses.forEach(({ task, points }) => {
+          const key = `${task.band}-${task.dl_channel}`;
+          const summary: LiveSensitivityRow = summaryByChannel.get(key) || {
+            key,
+            band: task.band,
+            dlChannel: task.dl_channel,
+          };
+          const finalResult = task.result_id ? resultById.get(task.result_id) : undefined;
+          const latestPoint = points[points.length - 1];
+          const power = finalResult?.sensitivity_dbm ?? latestPoint?.power_dbm;
+          if (power !== undefined && power !== null) {
+            summary[task.scenario] = power;
+          }
+          summaryByChannel.set(key, summary);
+        });
+        const summaryRows = Array.from(summaryByChannel.values());
+        summaryRows.forEach((summary) => {
+          const screenOffPower = summary.screen_off;
+          scenarios.forEach((scenario) => {
+            const power = summary[scenario];
+            if (
+              scenario !== 'screen_off'
+              && typeof power === 'number'
+              && typeof screenOffPower === 'number'
+            ) {
+              summary[`${scenario}_difference`] = Number((power - screenOffPower).toFixed(2));
+            }
+          });
+        });
+        setLiveSensitivityScenarios(scenarios);
+        setLiveSensitivityRows(summaryRows);
         setScenarioRunStatus(status);
         if (status !== 'running') {
-          window.clearInterval(timer);
+          if (scenarioPollTimer.current !== undefined) {
+            window.clearInterval(scenarioPollTimer.current);
+            scenarioPollTimer.current = undefined;
+          }
           if (status === 'completed') {
             message.success('单信道场景批次已完成，可导出完整灵敏度 Excel');
           } else {
@@ -158,10 +313,16 @@ export default function TestConfig() {
           }
         }
       } catch {
-        window.clearInterval(timer);
+        if (scenarioPollTimer.current !== undefined) {
+          window.clearInterval(scenarioPollTimer.current);
+          scenarioPollTimer.current = undefined;
+        }
         setScenarioRunStatus('unknown');
       }
-    }, 4000);
+    };
+
+    void refresh();
+    scenarioPollTimer.current = window.setInterval(() => { void refresh(); }, 1500);
   };
 
   const exportScenarioRun = () => {
@@ -558,6 +719,111 @@ export default function TestConfig() {
             </span>
           )}
         </Space>
+
+        {scenarioRunId && (
+          <Card
+            title="实时最终灵敏度汇总"
+            size="small"
+            style={{ marginTop: 16 }}
+            extra={<span style={{ color: '#666' }}>测试中显示当前最新探底点，完成后自动更新为最终灵敏度</span>}
+          >
+            <Table<LiveSensitivityRow>
+              size="small"
+              pagination={false}
+              dataSource={liveSensitivityRows}
+              scroll={{ x: 600 + liveSensitivityScenarios.length * 240 }}
+              columns={[
+                { title: 'band', dataIndex: 'band', width: 100 },
+                { title: 'dl_channel', dataIndex: 'dlChannel', width: 120 },
+                ...liveSensitivityScenarios.flatMap((scenario) => {
+                  const scenarioColumn = {
+                    title: scenario,
+                    dataIndex: scenario,
+                    width: 140,
+                    render: (value?: number) => value === undefined ? '-' : value.toFixed(2),
+                  };
+                  if (scenario === 'screen_off') {
+                    return [scenarioColumn];
+                  }
+                  return [
+                    scenarioColumn,
+                    {
+                      title: `${scenario} 相对灭屏差值(dB)`,
+                      dataIndex: `${scenario}_difference`,
+                      width: 180,
+                      render: (value?: number) => value === undefined ? '-' : value.toFixed(2),
+                    },
+                  ];
+                }),
+              ]}
+            />
+          </Card>
+        )}
+
+        {scenarioRunId && (
+          <Card
+            title="实时灵敏度过程日志"
+            size="small"
+            style={{ marginTop: 16 }}
+            extra={<span style={{ color: '#666' }}>已显示 {liveLogRows.length} 条</span>}
+          >
+            <div ref={liveLogContainer} style={{ maxHeight: 420, overflow: 'auto' }}>
+              <Table<LiveLogRow>
+                size="small"
+                pagination={false}
+                dataSource={liveLogRows}
+                scroll={{ x: 1700 }}
+                columns={[
+                  {
+                    title: '系统时间',
+                    dataIndex: 'systemTime',
+                    width: 190,
+                    render: (value: string) => value ? value.replace('T', ' ').replace(/\.\d+/, '') : '-',
+                  },
+                  {
+                    title: '类型',
+                    dataIndex: 'logType',
+                    width: 100,
+                    render: (value: LiveLogRow['logType']) => (
+                      <Tag color={value === 'search_log' ? 'blue' : 'purple'}>{value}</Tag>
+                    ),
+                  },
+                  { title: '场景', dataIndex: 'scenario', width: 130, render: (value: string) => value || '-' },
+                  { title: 'Task', dataIndex: 'taskId', width: 80, render: (value?: number) => value ?? '-' },
+                  { title: 'Band', dataIndex: 'band', width: 80, render: (value: string) => value || '-' },
+                  { title: 'DL Channel', dataIndex: 'dlChannel', width: 105, render: (value: string | number) => value || '-' },
+                  { title: 'Seq', dataIndex: 'seq', width: 70, render: (value?: number) => value ?? '-' },
+                  { title: '功率 (dBm)', dataIndex: 'powerDbm', width: 110, render: (value?: number) => value ?? '-' },
+                  {
+                    title: 'BLER',
+                    dataIndex: 'bler',
+                    width: 90,
+                    render: (value?: number) => value === undefined ? '-' : `${(value * 100).toFixed(2)}%`,
+                  },
+                  { title: '阶段', dataIndex: 'stage', width: 100, render: (value: string) => value || '-' },
+                  { title: 'TX Power (dBm)', dataIndex: 'txPowerDbm', width: 130, render: (value?: number) => value ?? '-' },
+                  { title: 'RSRP', dataIndex: 'rsrpReport', width: 90, render: (value?: number) => value ?? '-' },
+                  {
+                    title: '链路中断',
+                    dataIndex: 'linkLost',
+                    width: 100,
+                    render: (value?: boolean) => value === undefined ? '-' : value ? <Tag color="red">是</Tag> : <Tag color="green">否</Tag>,
+                  },
+                  {
+                    title: '精扫确认',
+                    dataIndex: 'fineDebounced',
+                    width: 110,
+                    render: (value?: boolean) => value === undefined ? '-' : value ? '是' : '否',
+                  },
+                  { title: '事件分类', dataIndex: 'eventCategory', width: 110, render: (value: string) => value || '-' },
+                  { title: '等级', dataIndex: 'eventLevel', width: 90, render: (value: string) => value || '-' },
+                  { title: '消息', dataIndex: 'message', width: 260, render: (value: string) => value || '-' },
+                  { title: '详情', dataIndex: 'details', width: 300, render: (value: string) => value || '-' },
+                ]}
+              />
+            </div>
+          </Card>
+        )}
       </Form>
     </div>
   );

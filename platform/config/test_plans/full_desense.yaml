@@ -55,7 +55,7 @@ scenarios:
     display_name: "cpu_stress（CPU 满载）"
     phone_state:
       emc_module: cpu_stress
-      screen: off
+      screen: on
 
   - name: glyph_torch
     display_name: "glyph_torch（灯带常亮）"

@@ -427,6 +427,7 @@ def search_log_to_points(db: Session, task_record_id: int) -> list[dict[str, Any
     out: list[dict[str, Any]] = []
     for r in rows:
         pt: dict[str, Any] = {
+            "seq": r.seq,
             "power_dbm": r.power_dbm,
             "bler": r.bler,
             "stage": r.stage,
@@ -437,6 +438,7 @@ def search_log_to_points(db: Session, task_record_id: int) -> list[dict[str, Any
             "link_lost": r.link_lost,
             "link_abort_reason": r.link_abort_reason,
             "fine_debounced": r.fine_debounced,
+            "measured_at": r.measured_at.isoformat() if r.measured_at else None,
         }
         if r.samples_json:
             try:

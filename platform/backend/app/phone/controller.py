@@ -9,6 +9,7 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import time
 
 # EMC Test Tool APK（与 EMCTestTool 工程一致）
 EMC_PACKAGE = "com.emc.testtool"
@@ -39,6 +40,10 @@ APK_TEST_MODULE_IDS = frozenset(
 )
 # 屏幕控制由测试平台直接通过 ADB 执行，不依赖 APK 的同名 TestModule。
 PLATFORM_SCREEN_SCENARIO_IDS = frozenset({"screen_off", "screen_on"})
+CAMERA_READY_MODULE_IDS = frozenset(
+    {"front_camera", "rear_camera", "wide_preview", "tele_preview"}
+)
+CAMERA_STATUS_URI = "content://com.emc.testtool.camera-status/status"
 
 
 @dataclass
@@ -98,7 +103,12 @@ class PhoneController:
 
     async def launch_emc_app(self) -> None:
         await self._adb(
-            "shell", "am", "start", "-n", f"{self.package}/.MainActivity",
+            "shell",
+            "am",
+            "start",
+            "--activity-clear-top",
+            "-n",
+            f"{self.package}/.MainActivity",
         )
 
     async def _broadcast(self, action: str, extras: list[str] | None = None) -> None:
@@ -123,9 +133,38 @@ class PhoneController:
         if module_id == "screen_on":
             await self.screen_on()
             return
+        if module_id in CAMERA_READY_MODULE_IDS:
+            await self._adb("shell", "content", "delete", "--uri", CAMERA_STATUS_URI)
         await self._broadcast(
             ACTION_START,
             ["--es", EXTRA_MODULE, module_id],
+        )
+
+    async def wait_for_module_ready(self, module_id: str, timeout_s: float = 30.0) -> None:
+        """等待四个相机场景完成首帧/录像启动的 APK 就绪回执。"""
+        if module_id not in CAMERA_READY_MODULE_IDS:
+            return
+
+        deadline = time.monotonic() + timeout_s
+        last_state = "未收到状态"
+        while time.monotonic() < deadline:
+            output = await self._adb("shell", "content", "query", "--uri", CAMERA_STATUS_URI)
+            module_match = re.search(r"module_id=([^,\s]+)", output)
+            state_match = re.search(r"state=([^,\s]+)", output)
+            detail_match = re.search(r"detail=([^,\n]*)", output)
+            reported_module = module_match.group(1) if module_match else ""
+            state = state_match.group(1) if state_match else ""
+            detail = detail_match.group(1).strip() if detail_match else ""
+            last_state = f"module={reported_module or '-'}, state={state or '-'}, detail={detail or '-'}"
+
+            if reported_module == module_id and state == "ready":
+                return
+            if reported_module == module_id and state == "error":
+                raise RuntimeError(f"相机场景 {module_id} 启动失败: {detail or 'APK 返回 error'}")
+            await asyncio.sleep(0.5)
+
+        raise RuntimeError(
+            f"相机场景 {module_id} 在 {timeout_s:.0f} 秒内未就绪（{last_state}）"
         )
 
     async def stop_all_scenarios(self) -> None:
@@ -303,10 +342,10 @@ class PhoneController:
 
     async def apply_state(self, state: PhoneState) -> None:
         """应用场景：先 STOP；屏幕场景走 ADB，其余场景走 APK module。"""
-        await self.stop_all_scenarios()
-        await asyncio.sleep(0.3)
-
         module_id = self._resolve_module(state)
+        await self.stop_all_scenarios()
+        # CameraX 释放旧 CameraProvider/Recorder 需要明显长于普通模块的 STOP 广播。
+        await asyncio.sleep(2.0 if module_id in CAMERA_READY_MODULE_IDS else 0.3)
 
         # 基准 / 屏幕场景：直接通过 ADB 控制，不依赖 APK 的 screen_on/screen_off。
         if module_id in PLATFORM_SCREEN_SCENARIO_IDS:
@@ -324,9 +363,16 @@ class PhoneController:
                 await self.screen_on()
             return
 
+        # APK 模块（尤其 CPU 满载）从锁屏界面启动时可能仅停留在锁屏页，
+        # 导致应用进程被系统限制。要求亮屏的场景先完整唤醒和解锁再启动模块。
+        if state.screen == "on":
+            await self.screen_on()
+
         await self.launch_emc_app()
-        await asyncio.sleep(1.0)
+        # 等待 MainActivity.onStart() 绑定 CameraActivityLauncher，避免广播先到而相机页被后台启动限制拦截。
+        await asyncio.sleep(2.0)
         await self.start_module(module_id)
+        await self.wait_for_module_ready(module_id)
         await asyncio.sleep(0.5)
         # 对“灭屏场景”（如振动/灯带）强制回到黑屏，避免与 APK 常亮策略冲突。
         if state.screen == "off":

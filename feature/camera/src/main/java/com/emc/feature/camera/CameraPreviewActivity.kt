@@ -23,6 +23,7 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
+import com.emc.common.base.CameraReadinessContract
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
 import java.io.File
@@ -41,6 +42,10 @@ class CameraPreviewActivity : ComponentActivity() {
     private var zoomMode: String? = null
     private var zoomApplied = false
     private var alignMode: Boolean = true
+    private var previewStreaming = false
+    private var zoomReady = false
+    private var recordingStarted = false
+    private var readyNotified = false
 
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -53,12 +58,8 @@ class CameraPreviewActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lensFacing = intent.getIntExtra(EXTRA_LENS_FACING, CameraSelector.LENS_FACING_BACK)
-        moduleId = intent.getStringExtra(EXTRA_MODULE_ID) ?: moduleId
-        moduleName = intent.getStringExtra(EXTRA_MODULE_NAME) ?: moduleName
-        previewOnly = intent.getBooleanExtra(EXTRA_PREVIEW_ONLY, false)
-        zoomMode = intent.getStringExtra(EXTRA_ZOOM_MODE)
-        alignMode = intent.getBooleanExtra(EXTRA_ALIGN_MODE, true)
+        readLaunchIntent(intent)
+        reportReadiness(CameraReadinessContract.STATE_STARTING)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
@@ -67,8 +68,35 @@ class CameraPreviewActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         setupUi()
+        observePreviewStream()
         registerStopReceiver()
         startCamera()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        stopRecording()
+        runCatching {
+            ProcessCameraProvider.getInstance(this).get().unbindAll()
+        }
+        readLaunchIntent(intent)
+        previewStreaming = false
+        zoomApplied = false
+        zoomReady = false
+        recordingStarted = false
+        readyNotified = false
+        reportReadiness(CameraReadinessContract.STATE_STARTING)
+        startCamera()
+    }
+
+    private fun readLaunchIntent(intent: Intent) {
+        lensFacing = intent.getIntExtra(EXTRA_LENS_FACING, CameraSelector.LENS_FACING_BACK)
+        moduleId = intent.getStringExtra(EXTRA_MODULE_ID) ?: moduleId
+        moduleName = intent.getStringExtra(EXTRA_MODULE_NAME) ?: moduleName
+        previewOnly = intent.getBooleanExtra(EXTRA_PREVIEW_ONLY, false)
+        zoomMode = intent.getStringExtra(EXTRA_ZOOM_MODE)
+        alignMode = intent.getBooleanExtra(EXTRA_ALIGN_MODE, true)
     }
 
     override fun onDestroy() {
@@ -169,12 +197,24 @@ class CameraPreviewActivity : ComponentActivity() {
                 startRecordingLoop()
             }
         } catch (e: Exception) {
+            reportReadiness(CameraReadinessContract.STATE_ERROR, e.message ?: "camera_bind_failed")
             finish()
         }
     }
 
+    private fun observePreviewStream() {
+        previewView.previewStreamState.observe(this) { state ->
+            previewStreaming = state == PreviewView.StreamState.STREAMING
+            notifyReadyIfComplete()
+        }
+    }
+
     private fun applyZoomMode(camera: Camera) {
-        if (zoomMode.isNullOrEmpty()) return
+        if (zoomMode.isNullOrEmpty()) {
+            zoomReady = true
+            notifyReadyIfComplete()
+            return
+        }
         val liveData = camera.cameraInfo.zoomState
         val current = liveData.value
         if (current != null) {
@@ -206,7 +246,20 @@ class CameraPreviewActivity : ComponentActivity() {
             }
             else -> return
         }
-        camera.cameraControl.setZoomRatio(ratio)
+        val future = camera.cameraControl.setZoomRatio(ratio)
+        future.addListener({
+            runCatching { future.get() }
+                .onSuccess {
+                    zoomReady = true
+                    notifyReadyIfComplete()
+                }
+                .onFailure {
+                    reportReadiness(
+                        CameraReadinessContract.STATE_ERROR,
+                        "zoom_apply_failed: ${it.message ?: "unknown"}"
+                    )
+                }
+        }, ContextCompat.getMainExecutor(this))
     }
 
     private fun startRecordingLoop() {
@@ -226,10 +279,43 @@ class CameraPreviewActivity : ComponentActivity() {
         val pending = capture.output.prepareRecording(this, outputOptions)
         recording = (if (alignMode && canRecordAudio()) pending.withAudioEnabled() else pending)
             .start(ContextCompat.getMainExecutor(this)) { event ->
+                if (event is VideoRecordEvent.Start) {
+                    recordingStarted = true
+                    notifyReadyIfComplete()
+                }
                 if (event is VideoRecordEvent.Finalize && running) {
+                    if (!readyNotified && event.hasError()) {
+                        reportReadiness(
+                            CameraReadinessContract.STATE_ERROR,
+                            "recording_start_failed: ${event.error}"
+                        )
+                    }
                     startNextRecordingSegment()
                 }
             }
+    }
+
+    private fun notifyReadyIfComplete() {
+        if (readyNotified) return
+        val ready = if (previewOnly) {
+            previewStreaming && zoomReady
+        } else {
+            previewStreaming && recordingStarted
+        }
+        if (ready) {
+            readyNotified = true
+            reportReadiness(CameraReadinessContract.STATE_READY)
+        }
+    }
+
+    private fun reportReadiness(state: String, detail: String = "") {
+        getSharedPreferences(CameraReadinessContract.PREFS_NAME, MODE_PRIVATE)
+            .edit()
+            .putString(CameraReadinessContract.KEY_MODULE_ID, moduleId)
+            .putString(CameraReadinessContract.KEY_STATE, state)
+            .putString(CameraReadinessContract.KEY_DETAIL, detail)
+            .putLong(CameraReadinessContract.KEY_UPDATED_AT_MS, System.currentTimeMillis())
+            .apply()
     }
 
     private fun cleanupOldFiles(dir: File, maxFiles: Int) {

@@ -2,9 +2,9 @@ package com.emc.feature.vibrator
 
 import android.content.Context
 import android.os.Build
-import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.core.content.ContextCompat
 import com.emc.common.base.TestModule
 import com.emc.common.base.TestStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,13 +30,16 @@ class VibratorTestModule @Inject constructor(
     override fun start() {
         if (running) return
         running = true
-        // 长振：保持持续振动，直到 stop() 主动取消
-        val effect = VibrationEffect.createWaveform(longArrayOf(0, 1_000), 0)
-        vibrator.vibrate(effect)
+        // 灭屏时由前台服务周期重发振动，避免系统休眠后取消单次 waveform。
+        ContextCompat.startForegroundService(
+            context,
+            android.content.Intent(context, VibrationKeepAliveService::class.java)
+        )
     }
 
     override fun stop() {
         running = false
+        context.stopService(android.content.Intent(context, VibrationKeepAliveService::class.java))
         vibrator.cancel()
     }
 
