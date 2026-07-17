@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Card, Form, Input, Select, Button, message, Space, Tabs, Checkbox, Row, Col, InputNumber, Radio, Tooltip, Table, Tag } from 'antd';
-import { DownloadOutlined, PlayCircleOutlined, SaveOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
-import { dump as yamlDump } from 'js-yaml';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Card, Collapse, Descriptions, Form, Select, Button, message, Space, Tabs, Checkbox, Row, Col, InputNumber, Radio, Tooltip, Table, Tag, Steps } from 'antd';
+import { ApiOutlined, DisconnectOutlined, DownloadOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
 import api from '../api/client';
 
 const ALL_LTE_BANDS = ['B1','B2','B3','B4','B5','B7','B8','B12','B13','B17','B20','B25','B26','B28','B66','B38','B40','B41'];
@@ -51,22 +49,29 @@ type LiveSensitivityRow = {
   [field: string]: string | number | undefined;
 };
 
-function toYaml(obj: Record<string, unknown>): string {
-  return yamlDump(obj, { indent: 2, lineWidth: -1, noRefs: true });
-}
+type LabStep = {
+  id: string;
+  title: string;
+  description: string;
+};
+
+type LabLogRow = {
+  key: string;
+  time: string;
+  stepTitle: string;
+  command: string;
+  response: string;
+  ok: boolean;
+  registered?: boolean | null;
+};
 
 export default function TestConfig() {
-  const navigate = useNavigate();
-  const [projects, setProjects] = useState<any[]>([]);
   const [devices, setDevices] = useState<any[]>([]);
   const [instruments, setInstruments] = useState<any[]>([]);
-  const [plans, setPlans] = useState<any[]>([]);
-  const [selectedPlanId, setSelectedPlanId] = useState<string>();
   const [techMode, setTechMode] = useState<'LTE' | 'NR' | 'WIFI'>('LTE');
   const [selectedLte, setSelectedLte] = useState<string[]>(['B3']);
   const [selectedNr, setSelectedNr] = useState<string[]>(['N78']);
   const [starting, setStarting] = useState(false);
-  const [quickStarting, setQuickStarting] = useState(false);
   const [scenarioDebugging, setScenarioDebugging] = useState(false);
   const [scenarioStopping, setScenarioStopping] = useState(false);
   const [apkInstalling, setApkInstalling] = useState(false);
@@ -76,21 +81,27 @@ export default function TestConfig() {
   const [liveLogRows, setLiveLogRows] = useState<LiveLogRow[]>([]);
   const [liveSensitivityRows, setLiveSensitivityRows] = useState<LiveSensitivityRow[]>([]);
   const [liveSensitivityScenarios, setLiveSensitivityScenarios] = useState<string[]>([]);
+  const [labSteps, setLabSteps] = useState<LabStep[]>([]);
+  const [labConnected, setLabConnected] = useState(false);
+  const [labHost, setLabHost] = useState('');
+  const [labRunning, setLabRunning] = useState(false);
+  const [labCurrentStep, setLabCurrentStep] = useState(0);
+  const [labLogs, setLabLogs] = useState<LabLogRow[]>([]);
+  const [labPreview, setLabPreview] = useState<any>(null);
+  const [labPreviewLoading, setLabPreviewLoading] = useState(false);
   const scenarioPollTimer = useRef<number>();
   const liveLogContainer = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
 
   useEffect(() => {
     Promise.all([
-      api.get('/projects/'),
       api.get('/devices/'),
       api.get('/instruments/'),
-      api.get('/test-plans/'),
-    ]).then(([p, d, i, t]) => {
-      setProjects(p.data);
+      api.get('/lab/steps'),
+    ]).then(([d, i, stepRes]) => {
       setDevices(d.data);
       setInstruments(i.data);
-      setPlans(t.data || []);
+      setLabSteps(stepRes.data || []);
     }).catch(() => message.error('加载配置失败'));
   }, []);
 
@@ -107,6 +118,126 @@ export default function TestConfig() {
     }
   }, [liveLogRows]);
 
+  const selectedInstrumentId = () => (
+    form.getFieldValue('callbox_name') || instruments[0]?.name || 'mt8821_lte'
+  );
+
+  const labPayload = () => {
+    const values = form.getFieldsValue(true);
+    const band = techMode === 'LTE' ? selectedLte[0] : selectedNr[0];
+    return {
+      band: band || 'B3',
+      instrument: {
+        output_level_dbm: values.registration_power ?? -55,
+        ext_loss: {
+          ul_db: values.ul_loss_db ?? 25,
+          dl_db: values.dl_loss_db ?? 25,
+        },
+      },
+      timeout_s: 5,
+      wait_registration_s: 45,
+      measurements_per_step: values.subframes ?? 200,
+      target_bler: values.target_bler ?? 0.05,
+      debounce_repeat_count: 3,
+      sweep_start_dbm: values.power_start ?? -80,
+      sweep_step_db: values.power_step ?? 1,
+      sweep_stop_dbm: values.power_stop ?? -110,
+      phone_serial: values.phone_serial || '',
+    };
+  };
+
+  const loadLabPreview = async () => {
+    const values = form.getFieldsValue(true);
+    const band = techMode === 'LTE' ? selectedLte[0] : selectedNr[0];
+    setLabPreviewLoading(true);
+    try {
+      const response = await api.get(`/lab/${selectedInstrumentId()}/preview`, {
+        params: {
+          band: band || 'B3',
+          output_level_dbm: values.registration_power ?? -55,
+          ext_loss_ul_db: values.ul_loss_db ?? 25,
+          ext_loss_dl_db: values.dl_loss_db ?? 25,
+        },
+      });
+      setLabPreview(response.data);
+    } catch (error: any) {
+      message.error(error?.response?.data?.detail || '读取将下发配置失败');
+    } finally {
+      setLabPreviewLoading(false);
+    }
+  };
+
+  const refreshLabStatus = useCallback(async (instrumentId = selectedInstrumentId()) => {
+    try {
+      const response = await api.get(`/lab/${instrumentId}/status`);
+      setLabConnected(Boolean(response.data.connected));
+      setLabHost(response.data.host ? `${response.data.host}:${response.data.port}` : '');
+    } catch {
+      setLabConnected(false);
+      setLabHost('');
+    }
+  // The form instance and selected values are intentionally read only on user action.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instruments]);
+
+  const runLabStep = async (step: LabStep, index: number) => {
+    const instrumentId = selectedInstrumentId();
+    setLabRunning(true);
+    setLabCurrentStep(index);
+    try {
+      if (step.id === 'preview') {
+        message.info('预览配置请在“仪表状态”页面查看');
+        return;
+      }
+      const response = await api.post(`/lab/${instrumentId}/steps/${step.id}`, labPayload());
+      const results = response.data.results || [];
+      if (results.length) {
+        const time = new Date().toLocaleTimeString();
+        setLabLogs((previous) => [
+          ...results.map((result: any, resultIndex: number) => ({
+            key: `${Date.now()}-${step.id}-${resultIndex}`,
+            time,
+            stepTitle: response.data.title || step.title,
+            command: result.command || '',
+            response: result.response || '',
+            ok: result.ok !== false,
+            registered: result.registered,
+          })),
+          ...previous,
+        ]);
+      }
+      if (step.id === 'connect') {
+        setLabConnected(true);
+        setLabHost(response.data.host ? `${response.data.host}:${response.data.port}` : '');
+      }
+      if (response.data.ok === false) {
+        message.error(`${step.title} 有命令失败，请查看下方 SCPI 日志`);
+      } else {
+        message.success(response.data.message || `${step.title} 完成`);
+      }
+      await refreshLabStatus(instrumentId);
+    } catch (error: any) {
+      if (step.id === 'connect') {
+        setLabConnected(false);
+        setLabHost('');
+      }
+      message.error(error?.response?.data?.detail || error.message || '仪表步骤执行失败');
+    } finally {
+      setLabRunning(false);
+    }
+  };
+
+  const disconnectLabInstrument = async () => {
+    try {
+      await api.post(`/lab/${selectedInstrumentId()}/disconnect`);
+      setLabConnected(false);
+      setLabHost('');
+      message.success('已断开仪表');
+    } catch {
+      message.error('断开仪表失败');
+    }
+  };
+
   const selectedScenarios = (values: any) => APK_SCENARIOS
     .filter(({ id }) => values[`include_${id}`])
     .map(({ id, label, screen, control }) => ({
@@ -115,32 +246,6 @@ export default function TestConfig() {
       reference: id === 'screen_off',
       phone_state: control === 'adb' ? { screen } : { emc_module: id, screen },
     }));
-
-  const buildYaml = (values: any) => {
-    const techs = [];
-    if (techMode === 'LTE' && selectedLte.length) techs.push({ name: 'LTE', bands: selectedLte });
-    if (techMode === 'NR' && selectedNr.length) techs.push({ name: 'NR', bands: selectedNr });
-    if (techMode === 'WIFI') techs.push({ name: 'WIFI', bands: ['WIFI_2G', 'WIFI_5G'] });
-    const scenarios = selectedScenarios(values);
-    return {
-      name: values.plan_name || '自定义测试计划',
-      description: values.plan_description || '',
-      settings: {
-        target_bler: values.target_bler || 0.05,
-        stabilisation_delay_s: values.stab_delay || 3.0,
-        iterations: values.iterations || 3,
-        recovery_profile: values.recovery_profile || 'default',
-        power_sweep: {
-          start_dbm: values.power_start || -80,
-          stop_dbm: values.power_stop || -110,
-          step_db: values.power_step || 1,
-          measurements_per_step: values.subframes || 200,
-        },
-      },
-      technologies: techs,
-      scenarios,
-    };
-  };
 
   const handleStart = async () => {
     setStarting(true);
@@ -165,6 +270,13 @@ export default function TestConfig() {
       const res = await api.post(`/lab/${values.callbox_name}/scenario-channel-batch`, {
         band: bands[0],
         phone_serial: values.phone_serial,
+        instrument: {
+          output_level_dbm: values.registration_power,
+          ext_loss: {
+            ul_db: values.ul_loss_db,
+            dl_db: values.dl_loss_db,
+          },
+        },
         dl_channel: values.dl_channel,
         ul_channel: values.ul_channel,
         target_bler: values.target_bler,
@@ -333,47 +445,6 @@ export default function TestConfig() {
     window.open(`/api/export/run/${scenarioRunId}/sensitivity.xlsx`, '_blank');
   };
 
-  const handleQuickStart = async () => {
-    if (!selectedPlanId) {
-      message.error('请先选择已有计划');
-      return;
-    }
-    setQuickStarting(true);
-    try {
-      const values = form.getFieldsValue();
-      if (!values.project_id) {
-        message.error('请选择项目');
-        setQuickStarting(false);
-        return;
-      }
-      if (!values.callbox_name) {
-        message.error('请选择仪表');
-        setQuickStarting(false);
-        return;
-      }
-      if (!values.phone_serial) {
-        message.error('请选择手机');
-        setQuickStarting(false);
-        return;
-      }
-
-      const runRes = await api.post('/test-runs/', {
-        project_id: values.project_id,
-        test_plan_id: selectedPlanId,
-        phone_serial: values.phone_serial,
-        phone_model: values.phone_model || '',
-        callbox_name: values.callbox_name,
-        notes: values.notes || '',
-      });
-
-      await api.post(`/test-runs/${runRes.data.id}/start`);
-      navigate(`/monitor/${runRes.data.id}`);
-    } catch (e: any) {
-      message.error(e?.response?.data?.detail || '启动已有计划失败');
-      setQuickStarting(false);
-    }
-  };
-
   const handleScenarioDebug = async () => {
     const values = form.getFieldsValue(true);
     const selectedScenarios = APK_SCENARIOS.filter(
@@ -469,56 +540,127 @@ export default function TestConfig() {
     <div>
       <h1>测试配置</h1>
       <Form form={form} layout="vertical" initialValues={{
-        plan_name: '全频段 Desense 扫描',
-        project_id: projects[0]?.id,
         callbox_name: instruments[0]?.name,
         phone_serial: devices[0]?.serial,
         target_bler: 0.05, stab_delay: 3, iterations: 1,
         recovery_profile: 'default',
         power_start: -80, power_stop: -110, power_step: 1, subframes: 200,
+        registration_power: -55, ul_loss_db: 25, dl_loss_db: 25,
         dl_channel: 1575, ul_channel: 19575,
         ...Object.fromEntries(DEFAULT_APK_SCENARIOS.map((id) => [`include_${id}`, true])),
       }}>
-        <Card title="已有计划快速运行" size="small" style={{ marginBottom: 16 }}>
-          <Row gutter={16}>
-            <Col span={16}>
-              <Select
-                style={{ width: '100%' }}
-                placeholder="选择一个已有计划（推荐）"
-                value={selectedPlanId}
-                onChange={(v) => setSelectedPlanId(v)}
-                options={plans.map((p: any) => ({ value: p.id, label: p.name }))}
-              />
-            </Col>
-            <Col span={8}>
-              <Button
-                type="primary"
-                block
-                icon={<PlayCircleOutlined />}
-                onClick={handleQuickStart}
-                loading={quickStarting}
-              >
-                运行选中计划
+        <Card
+          title="仪表连接与分步调试"
+          size="small"
+          style={{ marginBottom: 16 }}
+          extra={
+            <Space>
+              <Tag color={labConnected ? 'green' : 'default'}>
+                {labConnected ? `已连接 ${labHost}` : '未连接'}
+              </Tag>
+              <Button icon={<ReloadOutlined />} onClick={() => refreshLabStatus()}>
+                刷新状态
               </Button>
-            </Col>
-          </Row>
+              {labConnected ? (
+                <>
+                  <Button icon={<DisconnectOutlined />} onClick={disconnectLabInstrument}>
+                    断开
+                  </Button>
+                  <Button
+                    icon={<ApiOutlined />}
+                    onClick={() => {
+                      const connectStep = labSteps.find((step) => step.id === 'connect');
+                      if (connectStep) void runLabStep(connectStep, 0);
+                    }}
+                    loading={labRunning}
+                  >
+                    断开并重连
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="primary"
+                  icon={<ApiOutlined />}
+                  onClick={() => {
+                    const connectStep = labSteps.find((step) => step.id === 'connect');
+                    if (connectStep) void runLabStep(connectStep, 0);
+                  }}
+                  loading={labRunning}
+                >
+                  连接仪表
+                </Button>
+              )}
+            </Space>
+          }
+        >
+          <Collapse
+            items={[{
+              key: 'step-debug',
+              label: '展开分步调试（S0–S14）',
+              children: (
+                <>
+                  <Steps
+                    size="small"
+                    current={labCurrentStep}
+                    items={labSteps.map((step, index) => ({
+                      title: step.title,
+                      description: step.description,
+                      status: index < labCurrentStep ? 'finish' : index === labCurrentStep ? 'process' : 'wait',
+                    }))}
+                  />
+                  <Space wrap style={{ marginTop: 12 }}>
+                    {labSteps.map((step, index) => (
+                      <Button
+                        key={step.id}
+                        icon={<PlayCircleOutlined />}
+                        loading={labRunning}
+                        onClick={() => void runLabStep(step, index)}
+                      >
+                        {step.title}
+                      </Button>
+                    ))}
+                  </Space>
+                  <Table<LabLogRow>
+                    style={{ marginTop: 12 }}
+                    size="small"
+                    pagination={{ pageSize: 6 }}
+                    dataSource={labLogs}
+                    locale={{ emptyText: '点击步骤模块后，在此显示 SCPI 命令与响应' }}
+                    columns={[
+                      { title: '时间', dataIndex: 'time', width: 90 },
+                      { title: '步骤', dataIndex: 'stepTitle', width: 130 },
+                      { title: 'SCPI', dataIndex: 'command', width: 220 },
+                      {
+                        title: '响应',
+                        dataIndex: 'response',
+                        render: (value: string, row: LabLogRow) => (
+                          <Space>
+                            <span style={{ color: row.ok ? undefined : '#cf1322' }}>{value}</span>
+                            {row.registered === true && <Tag color="green">驻网</Tag>}
+                            {row.registered === false && <Tag color="red">未驻网</Tag>}
+                          </Space>
+                        ),
+                      },
+                      {
+                        title: '结果',
+                        dataIndex: 'ok',
+                        width: 70,
+                        render: (ok: boolean) => <Tag color={ok ? 'green' : 'red'}>{ok ? 'OK' : 'FAIL'}</Tag>,
+                      },
+                    ]}
+                  />
+                </>
+              ),
+            }]}
+          />
         </Card>
 
         <Card title="基本信息" size="small" style={{ marginBottom: 16 }}>
           <Row gutter={16}>
-            <Col span={8}>
-              <Form.Item name="plan_name" label="计划名称" rules={[{ required: true, message: '请输入计划名称' }]}>
-                <Input />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
-              <Form.Item name="project_id" label="项目" rules={[{ required: true, message: '请选择项目' }]}>
-                <Select options={projects.map((p: any) => ({ value: p.id, label: `${p.code} - ${p.name}` }))} placeholder="选择项目" />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
+            <Col span={12}>
               <Form.Item name="callbox_name" label="仪表" rules={[{ required: true, message: '请选择仪表' }]}>
                 <Select
+                  onChange={(instrumentId) => void refreshLabStatus(instrumentId)}
                   options={instruments
                     .filter((i: any) => {
                       const name = String(i.name || '').toLowerCase();
@@ -533,7 +675,7 @@ export default function TestConfig() {
             </Col>
           </Row>
           <Row gutter={16}>
-            <Col span={8}>
+            <Col span={12}>
               <Form.Item name="phone_serial" label="手机序列号" rules={[{ required: true, message: '请选择手机' }]}>
                 <Select
                   options={devices.map((d: any) => ({ value: d.serial, label: `${d.serial} (${d.model || '未知型号'})` }))}
@@ -542,17 +684,49 @@ export default function TestConfig() {
                 />
               </Form.Item>
             </Col>
+          </Row>
+          <Row gutter={16}>
             <Col span={8}>
-              <Form.Item name="phone_model" label="手机型号">
-                <Input placeholder="如 SM-G9910" />
+              <Form.Item name="registration_power" label="OLVL 注网功率 (dBm)">
+                <InputNumber min={-100} max={0} step={1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="notes" label="备注">
-                <Input placeholder="选填" />
+              <Form.Item name="ul_loss_db" label="UL 线损 (dB)">
+                <InputNumber min={0} max={100} step={0.1} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="dl_loss_db" label="DL 线损 (dB)">
+                <InputNumber min={0} max={100} step={0.1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
+          <Card
+            type="inner"
+            title="将下发的配置"
+            size="small"
+            extra={
+              <Button size="small" onClick={() => void loadLabPreview()} loading={labPreviewLoading}>
+                刷新配置预览
+              </Button>
+            }
+          >
+            {labPreview?.setup ? (
+              <Descriptions size="small" column={3}>
+                <Descriptions.Item label="SIM">{labPreview.setup.sim_model || '-'}</Descriptions.Item>
+                <Descriptions.Item label="DLCHAN">{labPreview.setup.dl_channel ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="ULCHAN">{labPreview.setup.ul_channel ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label="带宽">{labPreview.setup.bandwidth_mhz ?? '-'} MHz</Descriptions.Item>
+                <Descriptions.Item label="OLVL">{labPreview.setup.output_level_dbm ?? '-'} dBm</Descriptions.Item>
+                <Descriptions.Item label="线损 UL/DL">
+                  {labPreview.setup.ext_loss_ul_db ?? '-'} / {labPreview.setup.ext_loss_dl_db ?? '-'} dB
+                </Descriptions.Item>
+              </Descriptions>
+            ) : (
+              <span style={{ color: '#888' }}>点击“刷新配置预览”查看仪表将下发的 SIM、信道、带宽、OLVL 与线损。</span>
+            )}
+          </Card>
         </Card>
 
         <Card title="APK 安装与校验" size="small" style={{ marginBottom: 16 }}>

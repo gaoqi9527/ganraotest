@@ -403,8 +403,17 @@ def export_lab_critical_csv(session_id: str):
 
 
 @router.get("/{name}/preview")
-def preview_lab_setup(name: str, band: str = "B3", output_level_dbm: float = -55.0):
-    inst_cfg = LabInstrumentConfig(output_level_dbm=output_level_dbm)
+def preview_lab_setup(
+    name: str,
+    band: str = "B3",
+    output_level_dbm: float = -55.0,
+    ext_loss_ul_db: float = 25.0,
+    ext_loss_dl_db: float = 25.0,
+):
+    inst_cfg = LabInstrumentConfig(
+        output_level_dbm=output_level_dbm,
+        ext_loss={"ul_db": ext_loss_ul_db, "dl_db": ext_loss_dl_db},
+    )
     try:
         setup = build_instrument_setup(
             name,
