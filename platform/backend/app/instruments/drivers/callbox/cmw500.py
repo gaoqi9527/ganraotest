@@ -44,6 +44,7 @@ class CMW500(BaseCallBox):
         debounce_repeat_count: int = 3,
         progress_callback=None,
         on_point_recorded=None,
+        before_step=None,
     ) -> SensitivityResult:
         sweep_data = []
         t0 = time.monotonic()
@@ -51,6 +52,8 @@ class CMW500(BaseCallBox):
 
         power = start_power
         while power >= stop_power:
+            if before_step:
+                await before_step()
             await self.set_cell_power(power)
             await asyncio.sleep(0.1)
             bler_str = await self.scpi_query(f"FETCh:LTE:SIGN:BLER? {measurements_per_step}")

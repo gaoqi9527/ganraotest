@@ -91,34 +91,14 @@ class SearchEngine:
         if linear_data:
             last_bler = linear_data[-1]["bler"]
 
-        # 链路失效：有 PASS 邻点则取最后有效 PASS，否则报错
+        # 链路失效：不得用断链前 PASS 点代替算法结果，交由上层 Recovery 后整轮重测。
         if linear_data and linear_data[-1].get("link_lost"):
             reason = self._link_abort_reason(linear_data[-1]) or "链路失效"
-            if pass_point is None:
-                raise LinkLostError(f"探底中链路失效: {reason}")
-            sensitivity = round(float(pass_point["power_dbm"]), 1)
-            return SearchResult(
-                sensitivity=round(sensitivity, 2),
-                bler=last_bler,
-                target_bler=cfg.target_bler,
-                sweep_data=sweep_data,
-                measurement_time_s=time.monotonic() - t0,
-                sensitivity_rsrp_report=pass_point.get("rsrp_report"),
-            )
+            raise LinkLostError(f"探底中链路失效: {reason}")
 
         if fail_point and fail_point.get("link_lost"):
             reason = self._link_abort_reason(fail_point) or "链路失效"
-            if pass_point is None:
-                raise LinkLostError(f"探底中链路失效: {reason}")
-            sensitivity = round(float(pass_point["power_dbm"]), 1)
-            return SearchResult(
-                sensitivity=round(sensitivity, 2),
-                bler=last_bler,
-                target_bler=cfg.target_bler,
-                sweep_data=sweep_data,
-                measurement_time_s=time.monotonic() - t0,
-                sensitivity_rsrp_report=pass_point.get("rsrp_report"),
-            )
+            raise LinkLostError(f"探底中链路失效: {reason}")
 
         if fail_point is None:
             sensitivity = round(
@@ -143,17 +123,7 @@ class SearchEngine:
             progress_callback(float(confirmed_fail["power_dbm"]), confirmed_fail["bler"])
         if confirmed_fail.get("link_lost"):
             reason = self._link_abort_reason(confirmed_fail) or "链路失效"
-            if pass_point is None:
-                raise LinkLostError(f"探底中链路失效: {reason}")
-            sensitivity = round(float(pass_point["power_dbm"]), 1)
-            return SearchResult(
-                sensitivity=round(sensitivity, 2),
-                bler=last_bler,
-                target_bler=cfg.target_bler,
-                sweep_data=sweep_data,
-                measurement_time_s=time.monotonic() - t0,
-                sensitivity_rsrp_report=pass_point.get("rsrp_report"),
-            )
+            raise LinkLostError(f"探底中链路失效: {reason}")
 
         # 方案 B：有 PASS/FAIL 邻点则一律先二分再短精扫
         if pass_point is not None:
@@ -266,7 +236,8 @@ class SearchEngine:
             if progress_callback:
                 progress_callback(mid, mid_point["bler"])
             if self._link_abort_reason(mid_point):
-                return best_pass, extra, last_bler
+                reason = self._link_abort_reason(mid_point) or "链路失效"
+                raise LinkLostError(f"探底中链路失效: {reason}")
             if mid_point.get("all_fail") or mid_point["bler"] >= cfg.target_bler:
                 left_fail = mid
             else:
@@ -354,7 +325,8 @@ class SearchEngine:
             if progress_callback:
                 progress_callback(probe, p["bler"])
             if self._link_abort_reason(p):
-                break
+                reason = self._link_abort_reason(p) or "链路失效"
+                raise LinkLostError(f"探底中链路失效: {reason}")
             is_fail = bool(p.get("all_fail")) or float(p["bler"]) >= cfg.target_bler
             if is_fail:
                 consecutive_fail += 1

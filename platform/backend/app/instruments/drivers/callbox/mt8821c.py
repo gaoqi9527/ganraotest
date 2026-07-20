@@ -474,6 +474,7 @@ class MT8821C(BaseCallBox):
         debounce_repeat_count: int = 3,
         progress_callback=None,
         on_point_recorded=None,
+        before_step=None,
     ) -> SensitivityResult:
         mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
         if mode == "throughput":
@@ -496,11 +497,15 @@ class MT8821C(BaseCallBox):
         gray_high = float(self._profile.get("bler_gray_high", 0.06))
 
         async def measure_at(power: float) -> dict:
+            if before_step:
+                await before_step()
             return await self._measure_point(
                 power, measure_step, measurements_per_step, settle_s
             )
 
         async def measure_debounced(power: float) -> dict:
+            if before_step:
+                await before_step()
             return await self._measure_point_debounced(
                 power,
                 measure_step,

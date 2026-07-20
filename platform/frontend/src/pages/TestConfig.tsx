@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Card, Collapse, Descriptions, Form, Select, Button, message, Space, Tabs, Checkbox, Row, Col, InputNumber, Radio, Tooltip, Table, Tag, Steps } from 'antd';
-import { ApiOutlined, DisconnectOutlined, DownloadOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Card, Collapse, Descriptions, Form, Select, Button, message, Space, Tabs, Checkbox, Row, Col, Input, InputNumber, Radio, Tooltip, Table, Tag, Steps } from 'antd';
+import { ApiOutlined, CaretRightOutlined, DisconnectOutlined, DownloadOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons';
 import api from '../api/client';
 
-const ALL_LTE_BANDS = ['B1','B2','B3','B4','B5','B7','B8','B12','B13','B17','B20','B25','B26','B28','B66','B38','B40','B41'];
 const ALL_NR_BANDS = ['N1','N2','N3','N5','N7','N8','N12','N20','N25','N26','N28','N66','N38','N40','N41','N77','N78','N79'];
 const APK_SCENARIOS = [
   { id: 'screen_off', label: '灭屏', screen: 'off', control: 'adb' },
@@ -28,6 +27,9 @@ type LiveLogRow = {
   scenario: string;
   band: string;
   dlChannel: string | number;
+  ulChannel?: string | number;
+  dlFreqMhz?: number;
+  ulFreqMhz?: number;
   seq?: number;
   powerDbm?: number;
   bler?: number;
@@ -65,13 +67,103 @@ type LabLogRow = {
   registered?: boolean | null;
 };
 
+type LteBandIndex = {
+  band: string;
+  duplex: string;
+  bandwidth_mhz: number;
+  ul_start?: number;
+  ul_end?: number;
+  dl_start?: number;
+  dl_end?: number;
+  scan_step?: number;
+  channels: Array<{ position: string; ul_channel: number; dl_channel: number }>;
+};
+
+type ChannelMode = 'scan' | 'top3';
+
+const renderBandCheckboxLabel = (band: string, suffix?: string) => (
+  <>
+    <span style={{ fontWeight: 600, fontSize: 15 }}>{band}</span>
+    {suffix ? <span style={{ fontSize: 12, color: '#666', marginLeft: 6 }}>{suffix}</span> : null}
+  </>
+);
+
+const BANDS_PER_ROW = 7;
+
+const BAND_FREQ_BASE: Record<string, { dlFreqMhz: number; ulFreqMhz: number; dlChannel: number; ulChannel: number; stepMhz: number }> = {
+  B1: { dlFreqMhz: 2110.0, ulFreqMhz: 1920.0, dlChannel: 100, ulChannel: 18000, stepMhz: 0.1 },
+  B2: { dlFreqMhz: 1930.0, ulFreqMhz: 1850.0, dlChannel: 900, ulChannel: 18700, stepMhz: 0.1 },
+  B3: { dlFreqMhz: 1805.0, ulFreqMhz: 1710.0, dlChannel: 1575, ulChannel: 19575, stepMhz: 0.1 },
+  B4: { dlFreqMhz: 2110.0, ulFreqMhz: 1710.0, dlChannel: 2175, ulChannel: 20175, stepMhz: 0.1 },
+  B5: { dlFreqMhz: 869.0, ulFreqMhz: 824.0, dlChannel: 2525, ulChannel: 20525, stepMhz: 0.1 },
+  B7: { dlFreqMhz: 2620.0, ulFreqMhz: 2500.0, dlChannel: 3100, ulChannel: 21100, stepMhz: 0.1 },
+  B8: { dlFreqMhz: 925.0, ulFreqMhz: 880.0, dlChannel: 3625, ulChannel: 21625, stepMhz: 0.1 },
+  B12: { dlFreqMhz: 729.0, ulFreqMhz: 699.0, dlChannel: 5095, ulChannel: 23095, stepMhz: 0.1 },
+  B13: { dlFreqMhz: 746.0, ulFreqMhz: 777.0, dlChannel: 5180, ulChannel: 23180, stepMhz: 0.1 },
+  B17: { dlFreqMhz: 734.0, ulFreqMhz: 704.0, dlChannel: 5730, ulChannel: 23730, stepMhz: 0.1 },
+  B20: { dlFreqMhz: 791.0, ulFreqMhz: 832.0, dlChannel: 6150, ulChannel: 24150, stepMhz: 0.1 },
+  B25: { dlFreqMhz: 1930.0, ulFreqMhz: 1850.0, dlChannel: 8040, ulChannel: 26040, stepMhz: 0.1 },
+  B26: { dlFreqMhz: 859.0, ulFreqMhz: 814.0, dlChannel: 8690, ulChannel: 26690, stepMhz: 0.1 },
+  B28: { dlFreqMhz: 758.0, ulFreqMhz: 703.0, dlChannel: 9210, ulChannel: 27210, stepMhz: 0.1 },
+  B38: { dlFreqMhz: 2570.0, ulFreqMhz: 2570.0, dlChannel: 37750, ulChannel: 37750, stepMhz: 0.1 },
+  B40: { dlFreqMhz: 2300.0, ulFreqMhz: 2300.0, dlChannel: 38650, ulChannel: 38650, stepMhz: 0.1 },
+  B41: { dlFreqMhz: 2496.0, ulFreqMhz: 2496.0, dlChannel: 39650, ulChannel: 39650, stepMhz: 0.1 },
+  N1: { dlFreqMhz: 2110.0, ulFreqMhz: 1920.0, dlChannel: 422000, ulChannel: 384000, stepMhz: 0.005 },
+  N2: { dlFreqMhz: 1930.0, ulFreqMhz: 1850.0, dlChannel: 386000, ulChannel: 370000, stepMhz: 0.005 },
+  N3: { dlFreqMhz: 1805.0, ulFreqMhz: 1710.0, dlChannel: 361000, ulChannel: 342000, stepMhz: 0.005 },
+  N5: { dlFreqMhz: 869.0, ulFreqMhz: 824.0, dlChannel: 173800, ulChannel: 164800, stepMhz: 0.005 },
+  N7: { dlFreqMhz: 2620.0, ulFreqMhz: 2500.0, dlChannel: 524000, ulChannel: 500000, stepMhz: 0.005 },
+  N8: { dlFreqMhz: 925.0, ulFreqMhz: 880.0, dlChannel: 185000, ulChannel: 176000, stepMhz: 0.005 },
+  N12: { dlFreqMhz: 729.0, ulFreqMhz: 699.0, dlChannel: 145800, ulChannel: 139800, stepMhz: 0.005 },
+  N20: { dlFreqMhz: 791.0, ulFreqMhz: 832.0, dlChannel: 158200, ulChannel: 166400, stepMhz: 0.005 },
+  N25: { dlFreqMhz: 1930.0, ulFreqMhz: 1850.0, dlChannel: 386000, ulChannel: 370000, stepMhz: 0.005 },
+  N26: { dlFreqMhz: 859.0, ulFreqMhz: 814.0, dlChannel: 171800, ulChannel: 162800, stepMhz: 0.005 },
+  N28: { dlFreqMhz: 758.0, ulFreqMhz: 703.0, dlChannel: 151600, ulChannel: 140600, stepMhz: 0.005 },
+  N38: { dlFreqMhz: 2570.0, ulFreqMhz: 2570.0, dlChannel: 514000, ulChannel: 514000, stepMhz: 0.005 },
+  N40: { dlFreqMhz: 2300.0, ulFreqMhz: 2300.0, dlChannel: 460000, ulChannel: 460000, stepMhz: 0.005 },
+  N41: { dlFreqMhz: 2496.0, ulFreqMhz: 2496.0, dlChannel: 499200, ulChannel: 499200, stepMhz: 0.005 },
+  N66: { dlFreqMhz: 2110.0, ulFreqMhz: 1710.0, dlChannel: 422000, ulChannel: 342000, stepMhz: 0.005 },
+  N77: { dlFreqMhz: 3300.0, ulFreqMhz: 3300.0, dlChannel: 620000, ulChannel: 620000, stepMhz: 0.005 },
+  N78: { dlFreqMhz: 3300.0, ulFreqMhz: 3300.0, dlChannel: 620000, ulChannel: 620000, stepMhz: 0.005 },
+  N79: { dlFreqMhz: 4400.0, ulFreqMhz: 4400.0, dlChannel: 693334, ulChannel: 693334, stepMhz: 0.005 },
+};
+
+const channelToFreqMhz = (band: string, link: 'dl' | 'ul', channel: string | number | undefined): number | undefined => {
+  const numeric = Number(channel);
+  if (!Number.isFinite(numeric)) return undefined;
+  const base = BAND_FREQ_BASE[String(band || '').toUpperCase()];
+  if (!base) return undefined;
+  const baseFreq = link === 'dl' ? base.dlFreqMhz : base.ulFreqMhz;
+  const baseChannel = link === 'dl' ? base.dlChannel : base.ulChannel;
+  return Number((baseFreq + (numeric - baseChannel) * base.stepMhz).toFixed(3));
+};
+
+const resolveBandFrequencies = (band: string, dlChannel: string | number | undefined, ulChannel: string | number | undefined) => ({
+  dlFreqMhz: channelToFreqMhz(band, 'dl', dlChannel),
+  ulFreqMhz: channelToFreqMhz(band, 'ul', ulChannel),
+});
+
+const bandCheckboxGroupStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: `repeat(${BANDS_PER_ROW}, minmax(0, 1fr))`,
+  columnGap: 8,
+  rowGap: 8,
+  width: '100%',
+  alignItems: 'center',
+};
+
 export default function TestConfig() {
   const [devices, setDevices] = useState<any[]>([]);
   const [instruments, setInstruments] = useState<any[]>([]);
   const [techMode, setTechMode] = useState<'LTE' | 'NR' | 'WIFI'>('LTE');
   const [selectedLte, setSelectedLte] = useState<string[]>(['B3']);
+  const [lteBandIndex, setLteBandIndex] = useState<LteBandIndex[]>([]);
   const [selectedNr, setSelectedNr] = useState<string[]>(['N78']);
+  const [channelMode, setChannelMode] = useState<ChannelMode | null>(null);
   const [starting, setStarting] = useState(false);
+  const [pausingRun, setPausingRun] = useState(false);
+  const [runPaused, setRunPaused] = useState(false);
+  const [stoppingRun, setStoppingRun] = useState(false);
   const [scenarioDebugging, setScenarioDebugging] = useState(false);
   const [scenarioStopping, setScenarioStopping] = useState(false);
   const [apkInstalling, setApkInstalling] = useState(false);
@@ -98,10 +190,24 @@ export default function TestConfig() {
       api.get('/devices/'),
       api.get('/instruments/'),
       api.get('/lab/steps'),
-    ]).then(([d, i, stepRes]) => {
+      api.get('/lab/band-index'),
+    ]).then(([d, i, stepRes, bandIndexRes]) => {
       setDevices(d.data);
       setInstruments(i.data);
       setLabSteps(stepRes.data || []);
+      const first = i.data[0];
+      if (first) {
+        form.setFieldsValue({
+          callbox_name: first.name,
+          instrument_host: first.transport?.host || '',
+          instrument_port: first.transport?.port === 56002 ? 56002 : 56001,
+        });
+      }
+      const bands = bandIndexRes.data?.bands || [];
+      setLteBandIndex(bands);
+      if (bands.length && !bands.some((item: LteBandIndex) => item.band === 'B3')) {
+        setSelectedLte([bands[0].band]);
+      }
     }).catch(() => message.error('加载配置失败'));
   }, []);
 
@@ -122,6 +228,29 @@ export default function TestConfig() {
     form.getFieldValue('callbox_name') || instruments[0]?.name || 'mt8821_lte'
   );
 
+  const applyInstrumentTransportDefaults = (instrumentName: string) => {
+    const inst = instruments.find(
+      (item: any) => item.name === instrumentName || item.id === instrumentName,
+    );
+    if (!inst?.transport) return;
+    form.setFieldsValue({
+      instrument_host: inst.transport.host || '',
+      instrument_port: inst.transport.port === 56002 ? 56002 : 56001,
+    });
+  };
+
+  const connectLabInstrument = async () => {
+    const host = String(form.getFieldValue('instrument_host') || '').trim();
+    if (!host) {
+      message.warning('请输入仪表 IP');
+      return;
+    }
+    const connectStep = labSteps.find((step) => step.id === 'connect');
+    if (connectStep) {
+      await runLabStep(connectStep, 0);
+    }
+  };
+
   const labPayload = () => {
     const values = form.getFieldsValue(true);
     const band = techMode === 'LTE' ? selectedLte[0] : selectedNr[0];
@@ -133,6 +262,8 @@ export default function TestConfig() {
           ul_db: values.ul_loss_db ?? 25,
           dl_db: values.dl_loss_db ?? 25,
         },
+        transport_host: String(values.instrument_host || '').trim() || undefined,
+        transport_port: values.instrument_port ?? 56001,
       },
       timeout_s: 5,
       wait_registration_s: 45,
@@ -171,7 +302,15 @@ export default function TestConfig() {
     try {
       const response = await api.get(`/lab/${instrumentId}/status`);
       setLabConnected(Boolean(response.data.connected));
-      setLabHost(response.data.host ? `${response.data.host}:${response.data.port}` : '');
+      const host = response.data.host;
+      const port = response.data.port;
+      setLabHost(host ? `${host}:${port}` : '');
+      if (host) {
+        form.setFieldsValue({
+          instrument_host: host,
+          instrument_port: port === 56002 ? 56002 : 56001,
+        });
+      }
     } catch {
       setLabConnected(false);
       setLabHost('');
@@ -247,13 +386,46 @@ export default function TestConfig() {
       phone_state: control === 'adb' ? { screen } : { emc_module: id, screen },
     }));
 
+  const estimateChannelCount = useCallback((bands: string[], mode: ChannelMode | null) => {
+    if (!mode) return 0;
+    return bands.reduce((total, bandName) => {
+      const entry = lteBandIndex.find((item) => item.band === bandName);
+      if (!entry) return total;
+      if (mode === 'top3') return total + entry.channels.length;
+      const start = Number(entry.ul_start ?? entry.channels[0]?.ul_channel);
+      const end = Number(entry.ul_end ?? entry.channels[entry.channels.length - 1]?.ul_channel);
+      const step = Number(entry.scan_step || (Number(entry.bandwidth_mhz) <= 5 ? 50 : 100));
+      if (!Number.isFinite(start) || !Number.isFinite(end) || step <= 0) return total;
+      const lo = Math.min(start, end);
+      const hi = Math.max(start, end);
+      let count = Math.floor((hi - lo) / step) + 1;
+      if (lo + (count - 1) * step !== hi) count += 1;
+      return total + count;
+    }, 0);
+  }, [lteBandIndex]);
+
+  const handleChannelModeToggle = (mode: ChannelMode, checked: boolean) => {
+    if (checked) {
+      setChannelMode(mode);
+      return;
+    }
+    setChannelMode((current) => (current === mode ? null : current));
+  };
+
   const handleStart = async () => {
     setStarting(true);
     try {
       const values = await form.validateFields();
-      const bands = techMode === 'LTE' ? selectedLte : selectedNr;
-      if (techMode === 'WIFI' || bands.length !== 1) {
-        message.error('单信道场景探底仅支持选择一个 LTE 或 NR 频段');
+      if (techMode !== 'LTE') {
+        message.error('矩阵探底当前仅支持 LTE（MT8821）');
+        return;
+      }
+      if (selectedLte.length < 1) {
+        message.error('请至少选择一个 LTE 频段');
+        return;
+      }
+      if (channelMode !== 'scan' && channelMode !== 'top3') {
+        message.error('请选择“扫频测试”或“3 信道测试”（二者互斥，必须选一个）');
         return;
       }
       if (!values.phone_serial || !values.callbox_name) {
@@ -267,8 +439,9 @@ export default function TestConfig() {
         return;
       }
 
-      const res = await api.post(`/lab/${values.callbox_name}/scenario-channel-batch`, {
-        band: bands[0],
+      const res = await api.post(`/lab/${values.callbox_name}/matrix-channel-batch`, {
+        bands: selectedLte,
+        channel_mode: channelMode,
         phone_serial: values.phone_serial,
         instrument: {
           output_level_dbm: values.registration_power,
@@ -277,14 +450,12 @@ export default function TestConfig() {
             dl_db: values.dl_loss_db,
           },
         },
-        dl_channel: values.dl_channel,
-        ul_channel: values.ul_channel,
         target_bler: values.target_bler,
         sweep_start_dbm: values.power_start,
         sweep_stop_dbm: values.power_stop,
         sweep_step_db: values.power_step,
         measurements_per_step: values.subframes,
-        debounce_repeat_count: 3,
+        debounce_repeat_count: values.debounce_repeat_count,
         wait_registration_s: 60,
         iterations: values.iterations,
         stabilisation_delay_s: values.stab_delay,
@@ -293,16 +464,101 @@ export default function TestConfig() {
       });
       setScenarioRunId(res.data.test_run_id);
       setScenarioRunStatus('running');
+      setRunPaused(false);
       setLiveLogRows([]);
       setLiveSensitivityRows([]);
       setLiveSensitivityScenarios([]);
-      message.success(`单信道场景批次已启动：${res.data.test_run_id.slice(0, 8)}`);
+      message.success(
+        `矩阵批次已启动：${res.data.test_run_id.slice(0, 8)}（${res.data.task_count} 个任务）`,
+      );
       pollScenarioRun(res.data.test_run_id);
     } catch (e: any) {
-      message.error(e?.response?.data?.detail || '启动测试失败');
+      const detail = e?.response?.data?.detail;
+      message.error(typeof detail === 'string' ? detail : (detail?.[0]?.msg || '启动测试失败'));
     } finally {
       setStarting(false);
     }
+  };
+
+  const buildLiveLogRows = (
+    tasks: any[],
+    taskById: Map<number, any>,
+    pointResponses: { task: any; points: any[] }[],
+    events: any[],
+  ): LiveLogRow[] => {
+    const rows: LiveLogRow[] = [];
+    pointResponses.forEach(({ task, points }) => {
+      points.forEach((point: any) => {
+        const freqs = resolveBandFrequencies(task.band, task.dl_channel, task.ul_channel);
+        const detail = [
+          point.callstatic === null || point.callstatic === undefined ? '' : `CALLSTATIC=${point.callstatic}`,
+          point.callstat === null || point.callstat === undefined ? '' : `CALLSTAT=${point.callstat}`,
+          point.link_lost ? '链路中断' : '',
+          point.link_abort_reason || '',
+        ].filter(Boolean).join('；');
+        rows.push({
+          key: `point-${task.id}-${point.seq}`,
+          systemTime: point.measured_at || '',
+          logType: 'search_log',
+          taskId: task.id,
+          scenario: task.scenario,
+          band: task.band,
+          dlChannel: task.dl_channel,
+          ulChannel: task.ul_channel,
+          dlFreqMhz: freqs.dlFreqMhz,
+          ulFreqMhz: freqs.ulFreqMhz,
+          seq: point.seq,
+          powerDbm: point.power_dbm,
+          bler: point.bler,
+          stage: point.stage || '',
+          txPowerDbm: point.tx_power_dbm,
+          rsrpReport: point.rsrp_report,
+          linkLost: point.link_lost,
+          fineDebounced: point.fine_debounced,
+          details: detail,
+        });
+      });
+    });
+    events.forEach((event: any) => {
+      const task = taskById.get(event.task_record_id);
+      const payload = event.payload || {};
+      const band = task?.band || payload.band || '';
+      const dlChannel = task?.dl_channel ?? payload.dl_channel ?? '';
+      const ulChannel = task?.ul_channel ?? payload.ul_channel ?? '';
+      const freqs = resolveBandFrequencies(band, dlChannel, ulChannel);
+      rows.push({
+        key: `event-${event.id}`,
+        systemTime: event.created_at || '',
+        logType: 'event_log',
+        taskId: event.task_record_id || undefined,
+        scenario: task?.scenario || '',
+        band,
+        dlChannel,
+        ulChannel,
+        dlFreqMhz: freqs.dlFreqMhz,
+        ulFreqMhz: freqs.ulFreqMhz,
+        eventCategory: event.category || '',
+        eventLevel: event.level || '',
+        message: event.message || '',
+        details: event.payload ? JSON.stringify(event.payload) : '',
+      });
+    });
+    rows.sort((a, b) => a.systemTime.localeCompare(b.systemTime) || a.key.localeCompare(b.key));
+    return rows;
+  };
+
+  const refreshLiveLogsForRun = async (runId: string) => {
+    const [statusRes, eventsRes] = await Promise.all([
+      api.get(`/lab/runs/${runId}/status`),
+      api.get(`/lab/runs/${runId}/events`),
+    ]);
+    const tasks = statusRes.data.tasks || [];
+    const taskById = new Map<number, any>(tasks.map((task: any) => [task.id, task]));
+    const pointResponses = await Promise.all(tasks.map(async (task: any) => {
+      const response = await api.get(`/lab/tasks/${task.id}/search-log`);
+      return { task, points: response.data.points || [] };
+    }));
+    return buildLiveLogRows(tasks, taskById, pointResponses, eventsRes.data.events || []);
   };
 
   const pollScenarioRun = (runId: string) => {
@@ -312,12 +568,15 @@ export default function TestConfig() {
 
     const refresh = async () => {
       try {
-        const [statusRes, eventsRes, resultsRes] = await Promise.all([
+        const [statusRes, eventsRes, resultsRes, controlRes] = await Promise.all([
           api.get(`/lab/runs/${runId}/status`),
           api.get(`/lab/runs/${runId}/events`),
           api.get(`/results/run/${runId}`),
+          api.get(`/lab/runs/${runId}/control`),
         ]);
         const status = String(statusRes.data.status || '');
+        const paused = Boolean(controlRes.data.paused);
+        setRunPaused(paused);
         const tasks = statusRes.data.tasks || [];
         const taskById = new Map<number, any>(tasks.map((task: any) => [task.id, task]));
         const resultById = new Map<number, any>(
@@ -328,54 +587,15 @@ export default function TestConfig() {
           return { task, points: response.data.points || [] };
         }));
 
-        const rows: LiveLogRow[] = [];
-        pointResponses.forEach(({ task, points }) => {
-          points.forEach((point: any) => {
-            const detail = [
-              point.callstatic === null || point.callstatic === undefined ? '' : `CALLSTATIC=${point.callstatic}`,
-              point.callstat === null || point.callstat === undefined ? '' : `CALLSTAT=${point.callstat}`,
-              point.link_lost ? '链路中断' : '',
-              point.link_abort_reason || '',
-            ].filter(Boolean).join('；');
-            rows.push({
-              key: `point-${task.id}-${point.seq}`,
-              systemTime: point.measured_at || '',
-              logType: 'search_log',
-              taskId: task.id,
-              scenario: task.scenario,
-              band: task.band,
-              dlChannel: task.dl_channel,
-              seq: point.seq,
-              powerDbm: point.power_dbm,
-              bler: point.bler,
-              stage: point.stage || '',
-              txPowerDbm: point.tx_power_dbm,
-              rsrpReport: point.rsrp_report,
-              linkLost: point.link_lost,
-              fineDebounced: point.fine_debounced,
-              details: detail,
-            });
-          });
-        });
-        (eventsRes.data.events || []).forEach((event: any) => {
-          const task = taskById.get(event.task_record_id);
-          rows.push({
-            key: `event-${event.id}`,
-            systemTime: event.created_at || '',
-            logType: 'event_log',
-            taskId: event.task_record_id || undefined,
-            scenario: task?.scenario || '',
-            band: task?.band || '',
-            dlChannel: task?.dl_channel ?? '',
-            eventCategory: event.category || '',
-            eventLevel: event.level || '',
-            message: event.message || '',
-            details: event.payload ? JSON.stringify(event.payload) : '',
-          });
-        });
-
-        rows.sort((a, b) => a.systemTime.localeCompare(b.systemTime) || a.key.localeCompare(b.key));
-        setLiveLogRows(rows);
+        const rows = buildLiveLogRows(
+          tasks,
+          taskById,
+          pointResponses,
+          eventsRes.data.events || [],
+        );
+        if (!paused) {
+          setLiveLogRows(rows);
+        }
 
         const scenarios = Array.from(
           new Set<string>(tasks.map((task: any) => String(task.scenario))),
@@ -389,10 +609,16 @@ export default function TestConfig() {
             dlChannel: task.dl_channel,
           };
           const finalResult = task.result_id ? resultById.get(task.result_id) : undefined;
-          const latestPoint = points[points.length - 1];
-          const power = finalResult?.sensitivity_dbm ?? latestPoint?.power_dbm;
-          if (power !== undefined && power !== null) {
-            summary[task.scenario] = power;
+          // 仅展示算法收敛后的正式结果；断链/重测过程中的下探点不得当作最终灵敏度。
+          if (task.status === 'pass' && finalResult?.sensitivity_dbm != null) {
+            summary[task.scenario] = finalResult.sensitivity_dbm;
+          } else if (task.status === 'running') {
+            const lastAlgoPoint = [...points].reverse().find(
+              (point: any) => point.sensitivity_dbm != null,
+            );
+            if (lastAlgoPoint?.sensitivity_dbm != null) {
+              summary[task.scenario] = lastAlgoPoint.sensitivity_dbm;
+            }
           }
           summaryByChannel.set(key, summary);
         });
@@ -414,12 +640,13 @@ export default function TestConfig() {
         setLiveSensitivityRows(summaryRows);
         setScenarioRunStatus(status);
         if (status !== 'running') {
+          setRunPaused(false);
           if (scenarioPollTimer.current !== undefined) {
             window.clearInterval(scenarioPollTimer.current);
             scenarioPollTimer.current = undefined;
           }
           if (status === 'completed') {
-            message.success('单信道场景批次已完成，可导出完整灵敏度 Excel');
+            message.success('矩阵批次已完成，可导出完整灵敏度 Excel');
           } else {
             message.warning(`批次结束，状态：${status}`);
           }
@@ -439,10 +666,59 @@ export default function TestConfig() {
 
   const exportScenarioRun = () => {
     if (!scenarioRunId) {
-      message.warning('请先启动单信道场景批次');
+      message.warning('请先启动矩阵批次');
       return;
     }
     window.open(`/api/export/run/${scenarioRunId}/sensitivity.xlsx`, '_blank');
+  };
+
+  const handlePauseOrContinueTest = async () => {
+    if (!scenarioRunId) {
+      message.warning('当前没有运行中的测试批次');
+      return;
+    }
+    setPausingRun(true);
+    try {
+      if (runPaused) {
+        await api.post(`/lab/runs/${scenarioRunId}/continue`);
+        setRunPaused(false);
+        const rows = await refreshLiveLogsForRun(scenarioRunId);
+        setLiveLogRows(rows);
+        message.success('已继续测试：从暂停处恢复平台控制');
+      } else {
+        await api.post(`/lab/runs/${scenarioRunId}/pause`);
+        setRunPaused(true);
+        message.info('已暂停测试：当前控制动作完成后停止，日志监控已冻结');
+      }
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || (runPaused ? '继续测试失败' : '暂停测试失败'));
+    } finally {
+      setPausingRun(false);
+    }
+  };
+
+  const handleStopTest = async () => {
+    if (!scenarioRunId) {
+      message.warning('当前没有运行中的测试批次');
+      return;
+    }
+    const values = form.getFieldsValue(true);
+    setStoppingRun(true);
+    try {
+      await api.post(`/lab/runs/${scenarioRunId}/stop`, {
+        output_level_dbm: values.registration_power ?? -55,
+      });
+      await new Promise((resolve) => { window.setTimeout(resolve, 600); });
+      const rows = await refreshLiveLogsForRun(scenarioRunId);
+      setLiveLogRows(rows);
+      message.success(`已停止测试：当前 log 已保存（${rows.length} 条）`);
+      setRunPaused(false);
+      setScenarioRunStatus('cancelled');
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || '停止测试失败');
+    } finally {
+      setStoppingRun(false);
+    }
   };
 
   const handleScenarioDebug = async () => {
@@ -537,54 +813,69 @@ export default function TestConfig() {
   };
 
   return (
-    <div>
-      <h1>测试配置</h1>
-      <Form form={form} layout="vertical" initialValues={{
+    <div style={{ maxWidth: 1680, margin: '0 auto' }}>
+      <h2 style={{ margin: '0 0 12px' }}>测试配置</h2>
+      <Form form={form} layout="vertical" size="small" initialValues={{
         callbox_name: instruments[0]?.name,
         phone_serial: devices[0]?.serial,
         target_bler: 0.05, stab_delay: 3, iterations: 1,
         recovery_profile: 'default',
-        power_start: -80, power_stop: -110, power_step: 1, subframes: 200,
+        power_start: -80, power_stop: -110, power_step: 1,
+        subframes: 200, debounce_repeat_count: 3,
         registration_power: -55, ul_loss_db: 25, dl_loss_db: 25,
-        dl_channel: 1575, ul_channel: 19575,
+        instrument_host: '', instrument_port: 56001,
         ...Object.fromEntries(DEFAULT_APK_SCENARIOS.map((id) => [`include_${id}`, true])),
       }}>
         <Card
           title="仪表连接与分步调试"
           size="small"
-          style={{ marginBottom: 16 }}
+          style={{ marginBottom: 12 }}
+          bodyStyle={{ paddingTop: 8, paddingBottom: 8 }}
           extra={
-            <Space>
+            <Space wrap align="center" size="small">
+              <Tooltip title="Raw Socket 目标 IP，换仪表后在此修改">
+                <Form.Item name="instrument_host" noStyle>
+                  <Input placeholder="仪表 IP" style={{ width: 132 }} disabled={labConnected} />
+                </Form.Item>
+              </Tooltip>
+              <Tooltip title="Phone1=56001，Phone2=56002">
+                <Form.Item name="instrument_port" noStyle>
+                  <Select
+                    style={{ width: 88 }}
+                    disabled={labConnected}
+                    options={[
+                      { value: 56001, label: '56001' },
+                      { value: 56002, label: '56002' },
+                    ]}
+                  />
+                </Form.Item>
+              </Tooltip>
               <Tag color={labConnected ? 'green' : 'default'}>
                 {labConnected ? `已连接 ${labHost}` : '未连接'}
               </Tag>
-              <Button icon={<ReloadOutlined />} onClick={() => refreshLabStatus()}>
-                刷新状态
+              <Button size="small" icon={<ReloadOutlined />} onClick={() => refreshLabStatus()}>
+                刷新
               </Button>
               {labConnected ? (
                 <>
-                  <Button icon={<DisconnectOutlined />} onClick={disconnectLabInstrument}>
+                  <Button size="small" icon={<DisconnectOutlined />} onClick={disconnectLabInstrument}>
                     断开
                   </Button>
                   <Button
+                    size="small"
                     icon={<ApiOutlined />}
-                    onClick={() => {
-                      const connectStep = labSteps.find((step) => step.id === 'connect');
-                      if (connectStep) void runLabStep(connectStep, 0);
-                    }}
+                    onClick={() => { void connectLabInstrument(); }}
                     loading={labRunning}
                   >
-                    断开并重连
+                    重连
                   </Button>
                 </>
               ) : (
                 <Button
+                  size="small"
                   type="primary"
                   icon={<ApiOutlined />}
-                  onClick={() => {
-                    const connectStep = labSteps.find((step) => step.id === 'connect');
-                    if (connectStep) void runLabStep(connectStep, 0);
-                  }}
+                  onClick={() => { void connectLabInstrument(); }}
                   loading={labRunning}
                 >
                   连接仪表
@@ -594,6 +885,7 @@ export default function TestConfig() {
           }
         >
           <Collapse
+            size="small"
             items={[{
               key: 'step-debug',
               label: '展开分步调试（S0–S14）',
@@ -608,10 +900,11 @@ export default function TestConfig() {
                       status: index < labCurrentStep ? 'finish' : index === labCurrentStep ? 'process' : 'wait',
                     }))}
                   />
-                  <Space wrap style={{ marginTop: 12 }}>
+                  <Space wrap size={[6, 6]} style={{ marginTop: 8 }}>
                     {labSteps.map((step, index) => (
                       <Button
                         key={step.id}
+                        size="small"
                         icon={<PlayCircleOutlined />}
                         loading={labRunning}
                         onClick={() => void runLabStep(step, index)}
@@ -621,20 +914,21 @@ export default function TestConfig() {
                     ))}
                   </Space>
                   <Table<LabLogRow>
-                    style={{ marginTop: 12 }}
+                    style={{ marginTop: 8 }}
                     size="small"
-                    pagination={{ pageSize: 6 }}
+                    pagination={{ pageSize: 4, size: 'small' }}
                     dataSource={labLogs}
                     locale={{ emptyText: '点击步骤模块后，在此显示 SCPI 命令与响应' }}
                     columns={[
-                      { title: '时间', dataIndex: 'time', width: 90 },
-                      { title: '步骤', dataIndex: 'stepTitle', width: 130 },
-                      { title: 'SCPI', dataIndex: 'command', width: 220 },
+                      { title: '时间', dataIndex: 'time', width: 80 },
+                      { title: '步骤', dataIndex: 'stepTitle', width: 110 },
+                      { title: 'SCPI', dataIndex: 'command', width: 180, ellipsis: true },
                       {
                         title: '响应',
                         dataIndex: 'response',
+                        ellipsis: true,
                         render: (value: string, row: LabLogRow) => (
-                          <Space>
+                          <Space size={4}>
                             <span style={{ color: row.ok ? undefined : '#cf1322' }}>{value}</span>
                             {row.registered === true && <Tag color="green">驻网</Tag>}
                             {row.registered === false && <Tag color="red">未驻网</Tag>}
@@ -644,7 +938,7 @@ export default function TestConfig() {
                       {
                         title: '结果',
                         dataIndex: 'ok',
-                        width: 70,
+                        width: 60,
                         render: (ok: boolean) => <Tag color={ok ? 'green' : 'red'}>{ok ? 'OK' : 'FAIL'}</Tag>,
                       },
                     ]}
@@ -655,241 +949,321 @@ export default function TestConfig() {
           />
         </Card>
 
-        <Card title="基本信息" size="small" style={{ marginBottom: 16 }}>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="callbox_name" label="仪表" rules={[{ required: true, message: '请选择仪表' }]}>
-                <Select
-                  onChange={(instrumentId) => void refreshLabStatus(instrumentId)}
-                  options={instruments
-                    .filter((i: any) => {
-                      const name = String(i.name || '').toLowerCase();
-                      if (techMode === 'LTE') return name.includes('mt8821') || !name.includes('wifi');
-                      if (techMode === 'NR') return name.includes('mt8000') || !name.includes('wifi');
-                      return name.includes('cmw500') || name.includes('wifi');
-                    })
-                    .map((i: any) => ({ value: i.name, label: i.name }))}
-                  placeholder="选择仪表"
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item name="phone_serial" label="手机序列号" rules={[{ required: true, message: '请选择手机' }]}>
-                <Select
-                  options={devices.map((d: any) => ({ value: d.serial, label: `${d.serial} (${d.model || '未知型号'})` }))}
-                  placeholder="选择被测手机"
-                  notFoundContent="未检测到 ADB 设备，请连接手机"
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={8}>
-              <Form.Item name="registration_power" label="OLVL 注网功率 (dBm)">
-                <InputNumber min={-100} max={0} step={1} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
-              <Form.Item name="ul_loss_db" label="UL 线损 (dB)">
-                <InputNumber min={0} max={100} step={0.1} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-            <Col span={8}>
-              <Form.Item name="dl_loss_db" label="DL 线损 (dB)">
-                <InputNumber min={0} max={100} step={0.1} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Card
-            type="inner"
-            title="将下发的配置"
-            size="small"
-            extra={
-              <Button size="small" onClick={() => void loadLabPreview()} loading={labPreviewLoading}>
-                刷新配置预览
-              </Button>
-            }
-          >
-            {labPreview?.setup ? (
-              <Descriptions size="small" column={3}>
-                <Descriptions.Item label="SIM">{labPreview.setup.sim_model || '-'}</Descriptions.Item>
-                <Descriptions.Item label="DLCHAN">{labPreview.setup.dl_channel ?? '-'}</Descriptions.Item>
-                <Descriptions.Item label="ULCHAN">{labPreview.setup.ul_channel ?? '-'}</Descriptions.Item>
-                <Descriptions.Item label="带宽">{labPreview.setup.bandwidth_mhz ?? '-'} MHz</Descriptions.Item>
-                <Descriptions.Item label="OLVL">{labPreview.setup.output_level_dbm ?? '-'} dBm</Descriptions.Item>
-                <Descriptions.Item label="线损 UL/DL">
-                  {labPreview.setup.ext_loss_ul_db ?? '-'} / {labPreview.setup.ext_loss_dl_db ?? '-'} dB
-                </Descriptions.Item>
-              </Descriptions>
-            ) : (
-              <span style={{ color: '#888' }}>点击“刷新配置预览”查看仪表将下发的 SIM、信道、带宽、OLVL 与线损。</span>
-            )}
-          </Card>
-        </Card>
+        <Row gutter={[12, 12]}>
+          <Col xs={24} lg={9}>
+            <Card title="设备与仪表" size="small" style={{ height: '100%' }}>
+              <Row gutter={8}>
+                <Col xs={24} md={12}>
+                  <Form.Item name="callbox_name" label="仪表" rules={[{ required: true, message: '请选择仪表' }]}>
+                    <Select
+                      onChange={(instrumentId) => {
+                        applyInstrumentTransportDefaults(instrumentId);
+                        void refreshLabStatus(instrumentId);
+                      }}
+                      options={instruments
+                        .filter((i: any) => {
+                          const name = String(i.name || '').toLowerCase();
+                          if (techMode === 'LTE') return name.includes('mt8821') || !name.includes('wifi');
+                          if (techMode === 'NR') return name.includes('mt8000') || !name.includes('wifi');
+                          return name.includes('cmw500') || name.includes('wifi');
+                        })
+                        .map((i: any) => ({ value: i.name, label: i.name }))}
+                      placeholder="选择仪表"
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Form.Item name="phone_serial" label="手机" rules={[{ required: true, message: '请选择手机' }]}>
+                    <Select
+                      options={devices.map((d: any) => ({ value: d.serial, label: `${d.serial} (${d.model || '未知'})` }))}
+                      placeholder="ADB 设备"
+                      notFoundContent="未检测到 ADB 设备"
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={8}>
+                  <Form.Item name="registration_power" label="OLVL (dBm)">
+                    <InputNumber min={-100} max={0} step={1} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8}>
+                  <Form.Item name="ul_loss_db" label="UL 线损">
+                    <InputNumber min={0} max={100} step={0.1} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8}>
+                  <Form.Item name="dl_loss_db" label="DL 线损">
+                    <InputNumber min={0} max={100} step={0.1} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <Collapse
+                size="small"
+                ghost
+                items={[{
+                  key: 'preview',
+                  label: '配置预览',
+                  extra: (
+                    <Button
+                      size="small"
+                      type="link"
+                      onClick={(e) => { e.stopPropagation(); void loadLabPreview(); }}
+                      loading={labPreviewLoading}
+                    >
+                      刷新
+                    </Button>
+                  ),
+                  children: labPreview?.setup ? (
+                    <Descriptions size="small" column={3}>
+                      <Descriptions.Item label="SIM">{labPreview.setup.sim_model || '-'}</Descriptions.Item>
+                      <Descriptions.Item label="DLCHAN">{labPreview.setup.dl_channel ?? '-'}</Descriptions.Item>
+                      <Descriptions.Item label="ULCHAN">{labPreview.setup.ul_channel ?? '-'}</Descriptions.Item>
+                      <Descriptions.Item label="带宽">{labPreview.setup.bandwidth_mhz ?? '-'} MHz</Descriptions.Item>
+                      <Descriptions.Item label="OLVL">{labPreview.setup.output_level_dbm ?? '-'} dBm</Descriptions.Item>
+                      <Descriptions.Item label="线损 UL/DL">
+                        {labPreview.setup.ext_loss_ul_db ?? '-'} / {labPreview.setup.ext_loss_dl_db ?? '-'} dB
+                      </Descriptions.Item>
+                    </Descriptions>
+                  ) : (
+                    <span style={{ color: '#888', fontSize: 12 }}>展开后点击刷新，查看 SIM、信道、带宽与线损。</span>
+                  ),
+                }]}
+              />
+            </Card>
+          </Col>
 
-        <Card title="APK 安装与校验" size="small" style={{ marginBottom: 16 }}>
-          <Space>
-            <Button onClick={handleApkInstall} loading={apkInstalling}>
-              安装 EMC_Test.apk
-            </Button>
-            <Button onClick={handleApkVerify} loading={apkVerifying}>
-              APK 校验（授权 Glyph）
-            </Button>
-          </Space>
-        </Card>
+          <Col xs={24} lg={5}>
+            <Card title="APK" size="small" style={{ height: '100%' }}>
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                <Button block size="small" onClick={handleApkInstall} loading={apkInstalling}>
+                  安装 EMC_Test.apk
+                </Button>
+                <Button block size="small" onClick={handleApkVerify} loading={apkVerifying}>
+                  APK 校验（Glyph）
+                </Button>
+              </Space>
+            </Card>
+          </Col>
 
-        <Card title="选择频段" size="small" style={{ marginBottom: 16 }}>
-          <Form.Item label="测试技术" style={{ marginBottom: 12 }}>
-            <Radio.Group
-              value={techMode}
-              onChange={(e) => setTechMode(e.target.value)}
-              optionType="button"
-              buttonStyle="solid"
-            >
-              <Radio.Button value="LTE">LTE（MT8821）</Radio.Button>
-              <Radio.Button value="NR">NR（MT8000）</Radio.Button>
-              <Radio.Button value="WIFI">WiFi（CMW500）</Radio.Button>
-            </Radio.Group>
-          </Form.Item>
-          <Tabs items={[
-            {
-              key: 'lte', label: `LTE 频段 (已选 ${selectedLte.length} 个)`,
-              disabled: techMode !== 'LTE',
-              children: (
-                <Checkbox.Group
-                  options={ALL_LTE_BANDS.map(b => ({ label: b, value: b }))}
-                  value={selectedLte}
-                  onChange={(v) => setSelectedLte(v as string[])}
-                />
-              ),
-            },
-            {
-              key: 'nr', label: `NR 频段 (已选 ${selectedNr.length} 个)`,
-              disabled: techMode !== 'NR',
-              children: (
-                <Checkbox.Group
-                  options={ALL_NR_BANDS.map(b => ({ label: b, value: b }))}
-                  value={selectedNr}
-                  onChange={(v) => setSelectedNr(v as string[])}
-                />
-              ),
-            },
-            {
-              key: 'wifi', label: 'WiFi 场景',
-              disabled: techMode !== 'WIFI',
-              children: (
-                <div style={{ color: '#666' }}>
-                  当前 WiFi 频段细分先用固定集合（2.4G/5G），后续可扩展为信道级配置。
-                </div>
-              ),
-            },
-          ]} />
-        </Card>
+          <Col xs={24} lg={10}>
+            <Card title="灵敏度与扫功率参数" size="small" style={{ height: '100%' }}>
+              <Row gutter={8}>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="target_bler" label="目标 BLER">
+                    <InputNumber min={0.01} max={0.20} step={0.01} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="stab_delay" label="稳定 (s)">
+                    <InputNumber min={0.5} max={10} step={0.5} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="iterations" label="每场景次数">
+                    <InputNumber min={1} max={1} disabled style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="subframes" label="子帧数">
+                    <InputNumber min={50} max={1000} step={50} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="power_start" label="起始 (dBm)">
+                    <InputNumber min={-90} max={-40} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="power_step" label="步进 (dB)">
+                    <InputNumber min={0.5} max={5} step={0.5} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="power_stop" label="终止 (dBm)">
+                    <InputNumber min={-130} max={-80} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="debounce_repeat_count" label="防抖">
+                    <InputNumber min={2} max={3} step={1} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={16} sm={12}>
+                  <Form.Item name="recovery_profile" label="恢复策略">
+                    <Select
+                      options={[
+                        { value: 'default', label: 'default（平衡）' },
+                        { value: 'conservative', label: 'conservative（保守）' },
+                        { value: 'aggressive', label: 'aggressive（激进）' },
+                      ]}
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+              <div style={{ color: '#888', fontSize: 12, lineHeight: 1.5 }}>
+                矩阵批次每信道×场景固定测一次；扫功率从起始按步进下探，跨越目标 BLER 后防抖确认。
+              </div>
+            </Card>
+          </Col>
+        </Row>
 
-        <Card title="单信道设置" size="small" style={{ marginBottom: 16 }}>
-          <div style={{ color: '#666', marginBottom: 12 }}>
-            开始测试将只在此 DL/UL Channel 下，依次执行所选场景并保存完整探底 Log。
-          </div>
-          <Row gutter={16}>
-            <Col span={6}>
-              <Form.Item name="dl_channel" label="DL Channel" rules={[{ required: true, message: '请输入 DL Channel' }]}>
-                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+        <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
+          <Col xs={24} xl={14}>
+            <Card title="频段与信道" size="small">
+              <Form.Item label="测试技术" style={{ marginBottom: 8 }}>
+                <Radio.Group
+                  value={techMode}
+                  onChange={(e) => setTechMode(e.target.value)}
+                  optionType="button"
+                  buttonStyle="solid"
+                  size="small"
+                >
+                  <Radio.Button value="LTE">LTE</Radio.Button>
+                  <Radio.Button value="NR">NR</Radio.Button>
+                  <Radio.Button value="WIFI">WiFi</Radio.Button>
+                </Radio.Group>
               </Form.Item>
-            </Col>
-            <Col span={6}>
-              <Form.Item name="ul_channel" label="UL Channel" rules={[{ required: true, message: '请输入 UL Channel' }]}>
-                <InputNumber min={0} precision={0} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-          </Row>
-        </Card>
-
-        <Card title="测试场景" size="small" style={{ marginBottom: 16 }}>
-          <div style={{ color: '#666', marginBottom: 12 }}>
-            除 screen_off / screen_on 由平台 ADB 控制外，其余场景 ID 与 EMC Test Tool APK 的 TestModule ID 完全一致；开始测试会按勾选顺序逐个执行，每个场景仅测一次。
-          </div>
-          <Row gutter={16}>
-            {APK_SCENARIOS.map(({ id, label }) => (
-              <Col span={8} key={id}>
-                <Form.Item name={`include_${id}`} valuePropName="checked">
-                  <Checkbox>{id}（{label}）</Checkbox>
-                </Form.Item>
-              </Col>
-            ))}
-          </Row>
-          <Space>
-            <Button
-              icon={<PlayCircleOutlined />}
-              onClick={handleScenarioDebug}
-              loading={scenarioDebugging}
-            >
-              场景调试
-            </Button>
-            <Button
-              danger
-              onClick={handleScenarioStop}
-              loading={scenarioStopping}
-            >
-              停止场景
-            </Button>
-          </Space>
-        </Card>
-
-        <Card title="灵敏度测试参数" size="small" style={{ marginBottom: 16 }}>
-          <Row gutter={16}>
-            <Col span={4}><Form.Item name="target_bler" label="目标 BLER"><InputNumber min={0.01} max={0.20} step={0.01} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={4}><Form.Item name="stab_delay" label="稳定时间 (秒)"><InputNumber min={0.5} max={10} step={0.5} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={4}>
-              <Form.Item name="iterations" label="每场景次数">
-                <InputNumber min={1} max={1} disabled style={{ width: '100%' }} />
-              </Form.Item>
-              <span style={{ color: '#888', fontSize: 12 }}>单信道批次固定只测一次</span>
-            </Col>
-            <Col span={4}><Form.Item name="power_start" label="起始功率 (dBm)"><InputNumber min={-90} max={-40} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={4}><Form.Item name="power_stop" label="终止功率 (dBm)"><InputNumber min={-130} max={-80} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={4}><Form.Item name="power_step" label="步长 (dB)"><InputNumber min={0.5} max={5} step={0.5} style={{ width: '100%' }} /></Form.Item></Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={4}><Form.Item name="subframes" label="每步子帧数"><InputNumber min={50} max={1000} step={50} style={{ width: '100%' }} /></Form.Item></Col>
-            <Col span={6}>
-              <Form.Item name="recovery_profile" label="恢复策略">
-                <Select
-                  options={[
-                    { value: 'default', label: 'default（平衡）' },
-                    { value: 'conservative', label: 'conservative（保守）' },
-                    { value: 'aggressive', label: 'aggressive（激进）' },
+              <div style={{ maxHeight: 140, overflow: 'auto', marginBottom: 8 }}>
+                <Tabs
+                  size="small"
+                  items={[
+                    {
+                      key: 'lte',
+                      label: `LTE (${selectedLte.length})`,
+                      disabled: techMode !== 'LTE',
+                      children: (
+                        <Checkbox.Group
+                          value={selectedLte}
+                          onChange={(v) => setSelectedLte(v as string[])}
+                          style={bandCheckboxGroupStyle}
+                        >
+                          {lteBandIndex.map((item) => (
+                            <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
+                              {renderBandCheckboxLabel(item.band, `${item.bandwidth_mhz}MHz`)}
+                            </Checkbox>
+                          ))}
+                        </Checkbox.Group>
+                      ),
+                    },
+                    {
+                      key: 'nr',
+                      label: `NR (${selectedNr.length})`,
+                      disabled: techMode !== 'NR',
+                      children: (
+                        <Checkbox.Group
+                          value={selectedNr}
+                          onChange={(v) => setSelectedNr(v as string[])}
+                          style={bandCheckboxGroupStyle}
+                        >
+                          {ALL_NR_BANDS.map((band) => (
+                            <Checkbox key={band} value={band} style={{ marginInlineStart: 0 }}>
+                              {renderBandCheckboxLabel(band)}
+                            </Checkbox>
+                          ))}
+                        </Checkbox.Group>
+                      ),
+                    },
+                    {
+                      key: 'wifi',
+                      label: 'WiFi',
+                      disabled: techMode !== 'WIFI',
+                      children: (
+                        <div style={{ color: '#666', fontSize: 12 }}>
+                          WiFi 频段细分后续扩展；矩阵探底当前仅支持 LTE。
+                        </div>
+                      ),
+                    },
                   ]}
                 />
-              </Form.Item>
-              <Tooltip
-                title={
-                  'default：平衡重试；conservative：动作轻、等待长，适合稳定验证；aggressive：动作重、恢复快，适合夜间无人值守压测。'
-                }
-              >
-                <span style={{ color: '#888', fontSize: 12 }}>策略说明</span>
-              </Tooltip>
-            </Col>
-          </Row>
-        </Card>
+              </div>
+              <Row gutter={8} align="middle">
+                <Col flex="none">
+                  <Space size="middle">
+                    <Checkbox
+                      checked={channelMode === 'scan'}
+                      onChange={(e) => handleChannelModeToggle('scan', e.target.checked)}
+                    >
+                      扫频
+                    </Checkbox>
+                    <Checkbox
+                      checked={channelMode === 'top3'}
+                      onChange={(e) => handleChannelModeToggle('top3', e.target.checked)}
+                    >
+                      3 信道
+                    </Checkbox>
+                  </Space>
+                </Col>
+                <Col flex="auto">
+                  <span style={{ color: '#888', fontSize: 12 }}>
+                    互斥必选 · 顺序 Band→信道→场景
+                    {techMode === 'LTE' && channelMode && (
+                      <> · 预计信道 {estimateChannelCount(selectedLte, channelMode)}</>
+                    )}
+                  </span>
+                </Col>
+              </Row>
+            </Card>
+          </Col>
 
-        <Space>
-          <Button type="primary" size="large" icon={<PlayCircleOutlined />} onClick={handleStart} loading={starting}>
+          <Col xs={24} xl={10}>
+            <Card
+              title="测试场景"
+              size="small"
+              extra={(
+                <Space size={4}>
+                  <Button size="small" icon={<PlayCircleOutlined />} onClick={handleScenarioDebug} loading={scenarioDebugging}>
+                    调试
+                  </Button>
+                  <Button size="small" danger onClick={handleScenarioStop} loading={scenarioStopping}>
+                    停止
+                  </Button>
+                </Space>
+              )}
+            >
+              <div style={{ color: '#666', fontSize: 12, marginBottom: 8 }}>
+                screen_off 为基准；其余 ID 与 EMC Test Tool APK 一致。
+              </div>
+              <Row gutter={[4, 0]}>
+                {APK_SCENARIOS.map(({ id, label }) => (
+                  <Col xs={12} sm={8} md={6} key={id}>
+                    <Form.Item name={`include_${id}`} valuePropName="checked" style={{ marginBottom: 4 }}>
+                      <Checkbox style={{ fontSize: 12 }}>{label}</Checkbox>
+                    </Form.Item>
+                  </Col>
+                ))}
+              </Row>
+            </Card>
+          </Col>
+        </Row>
+
+        <Space wrap style={{ marginTop: 16 }}>
+          <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStart} loading={starting}>
             开始测试
           </Button>
           <Button
-            size="large"
-            icon={<DownloadOutlined />}
-            onClick={exportScenarioRun}
-            disabled={!scenarioRunId}
+            icon={runPaused ? <CaretRightOutlined /> : <PauseCircleOutlined />}
+            onClick={handlePauseOrContinueTest}
+            loading={pausingRun}
+            disabled={!scenarioRunId || scenarioRunStatus !== 'running'}
           >
-            导出完整灵敏度 Excel
+            {runPaused ? '继续测试' : '暂停测试'}
           </Button>
-          <Button size="large" icon={<SaveOutlined />}>保存计划</Button>
+          <Button
+            danger
+            icon={<StopOutlined />}
+            onClick={handleStopTest}
+            loading={stoppingRun}
+            disabled={!scenarioRunId || scenarioRunStatus !== 'running'}
+          >
+            停止测试
+          </Button>
+          <Button icon={<DownloadOutlined />} onClick={exportScenarioRun} disabled={!scenarioRunId}>
+            导出 Excel
+          </Button>
+          <Button icon={<SaveOutlined />}>保存计划</Button>
           {scenarioRunId && (
-            <span style={{ color: '#666' }}>
-              批次 {scenarioRunId.slice(0, 8)} · {scenarioRunStatus || 'running'}
+            <span style={{ color: '#666', fontSize: 12 }}>
+              批次 {scenarioRunId.slice(0, 8)} · {runPaused ? '已暂停' : (scenarioRunStatus || 'running')}
             </span>
           )}
         </Space>
@@ -898,8 +1272,8 @@ export default function TestConfig() {
           <Card
             title="实时最终灵敏度汇总"
             size="small"
-            style={{ marginTop: 16 }}
-            extra={<span style={{ color: '#666' }}>测试中显示当前最新探底点，完成后自动更新为最终灵敏度</span>}
+            style={{ marginTop: 12 }}
+            extra={<span style={{ color: '#666', fontSize: 12 }}>测试中显示最新探底点，完成后更新为最终值</span>}
           >
             <Table<LiveSensitivityRow>
               size="small"
@@ -938,8 +1312,12 @@ export default function TestConfig() {
           <Card
             title="实时灵敏度过程日志"
             size="small"
-            style={{ marginTop: 16 }}
-            extra={<span style={{ color: '#666' }}>已显示 {liveLogRows.length} 条</span>}
+            style={{ marginTop: 12 }}
+            extra={(
+              <span style={{ color: runPaused ? '#fa8c16' : '#666' }}>
+                {runPaused ? '日志已冻结（暂停中）' : `已显示 ${liveLogRows.length} 条`}
+              </span>
+            )}
           >
             <div ref={liveLogContainer} style={{ maxHeight: 420, overflow: 'auto' }}>
               <Table<LiveLogRow>
@@ -966,6 +1344,9 @@ export default function TestConfig() {
                   { title: 'Task', dataIndex: 'taskId', width: 80, render: (value?: number) => value ?? '-' },
                   { title: 'Band', dataIndex: 'band', width: 80, render: (value: string) => value || '-' },
                   { title: 'DL Channel', dataIndex: 'dlChannel', width: 105, render: (value: string | number) => value || '-' },
+                  { title: 'UL Channel', dataIndex: 'ulChannel', width: 105, render: (value?: string | number) => value || '-' },
+                  { title: 'DL 频点(MHz)', dataIndex: 'dlFreqMhz', width: 120, render: (value?: number) => value === undefined ? '-' : value.toFixed(3) },
+                  { title: 'UL 频点(MHz)', dataIndex: 'ulFreqMhz', width: 120, render: (value?: number) => value === undefined ? '-' : value.toFixed(3) },
                   { title: 'Seq', dataIndex: 'seq', width: 70, render: (value?: number) => value ?? '-' },
                   { title: '功率 (dBm)', dataIndex: 'powerDbm', width: 110, render: (value?: number) => value ?? '-' },
                   {

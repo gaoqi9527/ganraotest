@@ -90,8 +90,13 @@ def log_run_event(
     level: str = "info",
     task_record_id: int | None = None,
     payload: dict[str, Any] | None = None,
+    force: bool = False,
 ) -> None:
-    """Run 级事件落库（续测、批次收尾等）。"""
+    """Run 级事件落库（续测、批次收尾等）。暂停期间默认跳过，force=True 时强制写入。"""
+    from app.services.lab_run_control import lab_run_control
+
+    if not force and not lab_run_control.should_persist_logs(test_run_id):
+        return
     row = EventLog(
         test_run_id=test_run_id,
         task_record_id=task_record_id,
@@ -224,7 +229,12 @@ class ChannelTaskHandle:
         *,
         level: str = "info",
         payload: dict[str, Any] | None = None,
+        force: bool = False,
     ) -> None:
+        from app.services.lab_run_control import lab_run_control
+
+        if not force and not lab_run_control.should_persist_logs(self.test_run_id):
+            return
         row = EventLog(
             test_run_id=self.test_run_id,
             task_record_id=self.task_record_id,
@@ -236,8 +246,18 @@ class ChannelTaskHandle:
         self.db.add(row)
         self.db.commit()
 
+    def clear_search_points(self) -> None:
+        """清空本任务已落库的探底点（掉链重测前调用）。"""
+        self.db.query(SearchLog).filter_by(task_record_id=self.task_record_id).delete()
+        self._seq = 0
+        self.db.commit()
+
     def record_point(self, point: dict[str, Any]) -> None:
         """每测完一个功率点立即落库。"""
+        from app.services.lab_run_control import lab_run_control
+
+        if not lab_run_control.should_persist_logs(self.test_run_id):
+            return
         self._seq += 1
         samples = point.get("samples")
         known = {
@@ -327,7 +347,7 @@ class ChannelTaskHandle:
         task.status = "partial" if has_points else "fail"
         task.failure_reason = reason
         task.ended_at = now_utc()
-        self.log_event("system", reason, level="error")
+        self.log_event("system", reason, level="error", force=True)
         if finalize_run:
             self._sync_test_run_status()
         self.db.commit()

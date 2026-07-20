@@ -14,6 +14,7 @@ class InstrumentManager:
     def __init__(self):
         self._instances: dict[str, BaseInstrument] = {}
         self._configs: list[dict] = []
+        self._transport_overrides: dict[str, dict[str, str | int]] = {}
 
     def list_configs(self) -> list[dict]:
         """Return instrument configurations from instruments.yaml."""
@@ -37,16 +38,44 @@ class InstrumentManager:
             return inst.transport.is_connected
         return False
 
-    async def connect(self, name: str) -> BaseInstrument:
+    def get_active_transport(self, name: str) -> dict:
+        """返回当前生效的 transport（含运行时 host/port 覆盖）。"""
+        cfg = self._resolve_config(name) or {}
+        transport = dict(cfg.get("transport") or {})
+        key = cfg.get("id") or name
+        override = self._transport_overrides.get(key)
+        if override:
+            transport.update(override)
+        return transport
+
+    async def connect(
+        self,
+        name: str,
+        transport_override: dict[str, str | int | None] | None = None,
+    ) -> BaseInstrument:
         cfg = self._resolve_config(name)
         if not cfg:
             raise ValueError(f"Instrument '{name}' not found in config")
         key = cfg["id"]
+        transport = dict(cfg.get("transport") or {})
+        if transport_override:
+            host = transport_override.get("host")
+            port = transport_override.get("port")
+            if host is not None and str(host).strip():
+                transport["host"] = str(host).strip()
+            if port is not None:
+                transport["port"] = int(port)
+            self._transport_overrides[key] = {
+                "host": transport["host"],
+                "port": transport["port"],
+            }
+        elif key in self._transport_overrides:
+            transport.update(self._transport_overrides[key])
         # MT8821C 等仪表通常只允许单连接，重连前先释放旧会话
         if key in self._instances:
             await self._instances[key].close()
             del self._instances[key]
-        inst = create_instrument(cfg["instrument_type"], key, cfg.get("transport", {}))
+        inst = create_instrument(cfg["instrument_type"], key, transport)
         await inst.initialize()
         await inst.configure(cfg)
         self._instances[key] = inst

@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import EventLog, SearchLog, TaskRecord, TestRun, now_utc
-from app.services.task_persistence import load_run_channel_config
+from app.services.task_persistence import load_run_channel_config, log_run_event
 
 
 def list_incomplete_tasks(
@@ -67,6 +67,46 @@ def reset_stale_running_tasks(db: Session, test_run_id: str) -> int:
             run.completed_at = None
         db.commit()
     return len(rows)
+
+
+def finalize_tasks_on_user_stop(db: Session, test_run_id: str) -> dict[str, int]:
+    """用户停止：保留已落库测点/事件，将仍 running 的任务标为 partial 或 fail。"""
+    rows = (
+        db.query(TaskRecord)
+        .filter_by(test_run_id=test_run_id, status="running")
+        .all()
+    )
+    partial = 0
+    failed = 0
+    for task in rows:
+        pt_count = (
+            db.query(func.count(SearchLog.id))
+            .filter_by(task_record_id=task.id)
+            .scalar()
+            or 0
+        )
+        if pt_count > 0:
+            task.status = "partial"
+            task.failure_reason = task.failure_reason or "用户停止测试"
+            partial += 1
+        else:
+            task.status = "fail"
+            task.failure_reason = "用户停止测试"
+            failed += 1
+        task.ended_at = now_utc()
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "用户停止测试",
+            level="warning",
+            task_record_id=int(task.id),
+            payload={"saved_search_points": int(pt_count)},
+            force=True,
+        )
+    if rows:
+        db.commit()
+    return {"partial": partial, "failed": failed, "total": len(rows)}
 
 
 def list_events(

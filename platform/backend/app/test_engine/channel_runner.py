@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from app.instruments.drivers.callbox.base import SensitivityResult
 from app.instruments.setup import InstrumentSetup, build_instrument_setup
 from app.models import SessionLocal
 from app.phone.controller import PhoneController, PhoneState
+from app.services.lab_run_control import lab_run_control
 from app.services.task_persistence import (
     ChannelTaskHandle,
     deserialize_channel_config,
@@ -19,6 +20,7 @@ from app.services.task_persistence import (
     start_channel_task,
 )
 from app.test_engine.recovery import RecoveryContext, RecoveryEngine
+from app.test_engine.registration_wait import wait_for_cell_registration
 from app.test_engine.search.engine import LinkLostError
 
 
@@ -34,6 +36,7 @@ class ChannelRunConfig:
     ext_loss_dl_db: float = 25.0
     dl_channel: int | None = None
     ul_channel: int | None = None
+    bandwidth_mhz: float | None = None
     target_bler: float = 0.05
     sweep_start_dbm: float = -85.0
     sweep_stop_dbm: float = -120.0
@@ -55,7 +58,7 @@ class ChannelRunConfig:
     resume_task_id: int | None = None  # 续测：复用已有 TaskRecord
     clear_points_on_resume: bool = False
     recovery_profile: str = "default"
-    link_lost_retries: int = 1
+    link_lost_retries: int = 3
     # 场景化单信道批次：将 TestConfig 的 phone_state 原样带入执行与续测。
     phone_state: dict[str, Any] = field(default_factory=dict)
     scenario_phone_states: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -122,6 +125,8 @@ class SingleChannelRunner:
             tc["dl_channel"] = int(cfg.dl_channel)
         if cfg.ul_channel is not None:
             tc["ul_channel"] = int(cfg.ul_channel)
+        if cfg.bandwidth_mhz is not None:
+            tc["bandwidth_mhz"] = float(cfg.bandwidth_mhz)
         return build_instrument_setup(cfg.instrument_id, cfg.band, tc)
 
     async def _run_recovery(
@@ -180,15 +185,37 @@ class SingleChannelRunner:
             elif hasattr(inst, "apply_full_setup"):
                 # 仅首次或已确认掉网后的重试才重置小区。
                 await inst.apply_full_setup(setup, reset=True)
-            attached = False
-            if hasattr(inst, "wait_for_steady_registered"):
-                attached = await inst.wait_for_steady_registered(cfg.wait_registration_s)
+            reg_log = None
+            if persist:
+                reg_log = lambda msg, payload, level="info": persist.log_event(
+                    "instrument", msg, level=level, payload=payload
+                )
+            attached, reg_state = await wait_for_cell_registration(
+                inst,
+                phone,
+                timeout_s=cfg.wait_registration_s,
+                require_phone=False,
+                band=cfg.band,
+                dl_channel=cfg.dl_channel,
+                ul_channel=cfg.ul_channel,
+                log=reg_log,
+                test_run_id=cfg.test_run_id,
+            )
             if not attached and phone is not None:
                 await phone.recover_network_registration()
-                if hasattr(inst, "wait_for_steady_registered"):
-                    attached = await inst.wait_for_steady_registered(cfg.wait_registration_s)
-            static = None
-            if hasattr(inst, "query_callstatic"):
+                attached, reg_state = await wait_for_cell_registration(
+                    inst,
+                    phone,
+                    timeout_s=cfg.wait_registration_s,
+                    require_phone=False,
+                    band=cfg.band,
+                    dl_channel=cfg.dl_channel,
+                    ul_channel=cfg.ul_channel,
+                    log=reg_log,
+                    test_run_id=cfg.test_run_id,
+                )
+            static = reg_state.get("callstatic")
+            if static is None and hasattr(inst, "query_callstatic"):
                 static, _ = await inst.query_callstatic()
             if attached and static == 2:
                 self._log_step(
@@ -279,6 +306,107 @@ class SingleChannelRunner:
         await inst.prepare_bler_measurement(cfg.measurements_per_step)
         self._log_step(steps, "bler_prepare", True)
 
+    async def _ensure_reuse_connected_call(
+        self,
+        inst,
+        setup: InstrumentSetup,
+        phone: PhoneController | None,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        persist: ChannelTaskHandle | None = None,
+    ) -> None:
+        """场景复用业务连接：若上一场景探底/切场景后掉到 Idle，自动回 OLVL 并重进 Connected。"""
+        if hasattr(inst, "set_cell_power"):
+            await inst.set_cell_power(float(cfg.output_level_dbm))
+            self._log_step(
+                steps,
+                "restore_registration_power",
+                True,
+                output_level_dbm=cfg.output_level_dbm,
+            )
+
+        static = None
+        if hasattr(inst, "query_callstatic"):
+            static, _ = await inst.query_callstatic()
+        if static == 6:
+            self._log_step(steps, "reuse_connected_call", True, callstatic=6)
+            return
+
+        if static == 2:
+            self._log_step(
+                steps,
+                "reuse_connected_call_reenter",
+                True,
+                callstatic=2,
+                action="start_call_only",
+            )
+            await self._start_measurement_call(inst, cfg, steps, phone, persist)
+            return
+
+        # 0/1/None/其它：软重配当前信道后重驻网再 Start Call（不做 PRESET）。
+        self._log_step(
+            steps,
+            "reuse_connected_call_reenter",
+            True,
+            callstatic=static,
+            action="reregister_and_start_call",
+        )
+        if hasattr(inst, "set_band"):
+            await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
+        if hasattr(inst, "set_bandwidth") and setup.bandwidth_mhz:
+            await inst.set_bandwidth(float(setup.bandwidth_mhz))
+        if hasattr(inst, "set_cell_power"):
+            await inst.set_cell_power(float(cfg.output_level_dbm))
+        if hasattr(inst, "start_cell"):
+            await inst.start_cell()
+            await asyncio.sleep(2.0)
+
+        # 临时关闭 reuse_registered_cell，避免 _attach 只回 OLVL 就返回。
+        attach_cfg = replace(cfg, reuse_registered_cell=False)
+        reg_log = None
+        if persist:
+            reg_log = lambda msg, payload, level="info": persist.log_event(
+                "instrument", msg, level=level, payload=payload
+            )
+        retries = max(0, int(cfg.attach_retries))
+        last_err = f"复用连接重驻网失败 CALLSTATIC={static}"
+        for attempt in range(retries + 1):
+            attached, reg_state = await wait_for_cell_registration(
+                inst,
+                phone,
+                timeout_s=cfg.wait_registration_s,
+                require_phone=False,
+                band=cfg.band,
+                dl_channel=cfg.dl_channel,
+                ul_channel=cfg.ul_channel,
+                log=reg_log,
+                test_run_id=cfg.test_run_id,
+            )
+            static = reg_state.get("callstatic")
+            if static is None and hasattr(inst, "query_callstatic"):
+                static, _ = await inst.query_callstatic()
+            if static == 6:
+                self._log_step(steps, "reuse_connected_call", True, callstatic=6, attempt=attempt + 1)
+                return
+            if attached and static == 2:
+                await self._start_measurement_call(inst, cfg, steps, phone, persist)
+                return
+            if not attached and phone is not None:
+                await phone.recover_network_registration()
+            last_err = f"复用连接重驻网失败 CALLSTATIC={static}（尝试 {attempt + 1}/{retries + 1}）"
+            if attempt < retries:
+                await self._run_recovery(
+                    phone,
+                    inst,
+                    attach_cfg,
+                    failure_type="call_drop",
+                    attempt=attempt,
+                    persist=persist,
+                )
+            await asyncio.sleep(2.0)
+        self._log_step(steps, "reuse_connected_call", False, error=last_err)
+        raise RuntimeError(last_err)
+
     @staticmethod
     def _is_link_lost_error(exc: BaseException) -> bool:
         if isinstance(exc, LinkLostError):
@@ -294,15 +422,19 @@ class SingleChannelRunner:
         phone: PhoneController | None,
         persist: ChannelTaskHandle | None,
     ) -> SensitivityResult:
-        """探底；掉链时走 Recovery 并重试（默认 1 次）。"""
+        """探底；掉链时走 Recovery 并整轮重测（默认最多 4 轮）。"""
         if not hasattr(inst, "measure_sensitivity"):
             raise RuntimeError("仪表不支持 measure_sensitivity")
 
-        on_point = persist.record_point if persist else None
         retries = max(0, int(cfg.link_lost_retries))
         last_err: BaseException | None = None
 
         for attempt in range(retries + 1):
+            on_point = persist.record_point if persist else None
+
+            async def before_step() -> None:
+                await lab_run_control.checkpoint(cfg.test_run_id)
+
             try:
                 return await inst.measure_sensitivity(
                     target_bler=cfg.target_bler,
@@ -312,7 +444,10 @@ class SingleChannelRunner:
                     measurements_per_step=cfg.measurements_per_step,
                     debounce_repeat_count=cfg.debounce_repeat_count,
                     on_point_recorded=on_point,
+                    before_step=before_step if cfg.test_run_id else None,
                 )
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 if not self._is_link_lost_error(exc):
                     if persist and "超时" in str(exc):
@@ -340,6 +475,15 @@ class SingleChannelRunner:
                     )
                 if attempt >= retries:
                     raise
+                if persist:
+                    persist.clear_search_points()
+                    persist.log_event(
+                        "system",
+                        "search_retry_after_link_lost",
+                        payload={"attempt": attempt + 1, "max_attempts": retries + 1},
+                    )
+                if hasattr(inst, "set_cell_power"):
+                    await inst.set_cell_power(float(cfg.output_level_dbm))
                 rec = await self._run_recovery(
                     phone,
                     inst,
@@ -361,6 +505,15 @@ class SingleChannelRunner:
         raise RuntimeError(str(last_err or "探底失败"))
 
     async def _teardown(self, inst, cfg: ChannelRunConfig, steps: list[dict]) -> None:
+        if cfg.test_run_id and lab_run_control.is_stop_requested(cfg.test_run_id):
+            self._log_step(
+                steps,
+                "teardown",
+                True,
+                skipped=True,
+                reason="user_stop",
+            )
+            return
         try:
             if hasattr(inst, "set_cell_power"):
                 await inst.set_cell_power(float(cfg.output_level_dbm))
@@ -404,6 +557,7 @@ class SingleChannelRunner:
             finalize_run = cfg.test_run_id is None
 
         try:
+            await lab_run_control.checkpoint(cfg.test_run_id)
             if cfg.persist:
                 db = SessionLocal()
                 if cfg.resume_task_id and cfg.test_run_id:
@@ -433,6 +587,7 @@ class SingleChannelRunner:
                         save_run_channel_config(db, persist.test_run_id, cfg)
 
             if cfg.phone_serial:
+                await lab_run_control.checkpoint(cfg.test_run_id)
                 phone = PhoneController(serial=cfg.phone_serial)
                 try:
                     raw_phone_state = cfg.phone_state or {"screen": "off", "camera": "off"}
@@ -480,16 +635,11 @@ class SingleChannelRunner:
                         )
                     raise RuntimeError(f"手机控制失败: {exc}") from exc
 
+            await lab_run_control.checkpoint(cfg.test_run_id)
             if cfg.reuse_connected_call:
-                connected = True
-                if hasattr(inst, "wait_for_connected"):
-                    connected = await inst.wait_for_connected(30.0)
-                static = None
-                if hasattr(inst, "query_callstatic"):
-                    static, _ = await inst.query_callstatic()
-                if not connected or static != 6:
-                    raise RuntimeError(f"预连接业务链路已断开，CALLSTATIC={static}")
-                self._log_step(steps, "reuse_connected_call", True, callstatic=static)
+                await self._ensure_reuse_connected_call(
+                    inst, setup, phone, cfg, steps, persist
+                )
                 inst_reg = True
             else:
                 await self._attach(inst, setup, phone, cfg, steps, persist)
@@ -508,6 +658,7 @@ class SingleChannelRunner:
             if not cfg.reuse_connected_call:
                 await self._start_measurement_call(inst, cfg, steps, phone, persist)
 
+            await lab_run_control.checkpoint(cfg.test_run_id)
             await self._prepare_bler_measurement(inst, cfg, steps)
             sens = await self._measure_sensitivity(inst, cfg, steps, phone, persist)
             payload = {
@@ -543,6 +694,11 @@ class SingleChannelRunner:
                 task_record_id=persist.task_record_id if persist else None,
                 result_id=result_id,
             )
+        except asyncio.CancelledError:
+            self._log_step(steps, "cancelled", False, reason="用户停止测试")
+            if persist:
+                persist.fail("用户停止测试", finalize_run=finalize_run)
+            raise
         except Exception as exc:
             self._log_step(steps, "failed", False, error=str(exc))
             if persist:

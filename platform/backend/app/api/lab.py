@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.instruments.manager import InstrumentManager
 from app.instruments.setup import build_instrument_setup, resolve_instrument_id
@@ -17,8 +17,11 @@ from app.config import load_yaml_config
 from app.test_engine.band_checklist import get_checklist_scan_range
 from app.lab_sessions import get_session, list_sessions, save_session, update_session
 from app.models import SessionLocal, TestRun, now_utc, get_db
+from app.services.band_index import BAND_INDEX_WORKBOOK, build_matrix_tasks, load_lte_band_index
+from app.services.lab_run_control import lab_run_control
 from app.services.lab_resume import (
     finalize_lab_run,
+    finalize_tasks_on_user_stop,
     get_run_status,
     list_events,
     list_incomplete_tasks,
@@ -39,11 +42,13 @@ from app.test_engine.channel_runner import (
     SingleChannelRunner,
     request_to_channel_config,
 )
+from app.test_engine.registration_wait import wait_for_cell_registration
 from app.phone.controller import PhoneController
 
 router = APIRouter()
 inst_manager = InstrumentManager()
 INITIAL_HANDSHAKE_TIMEOUT_S = 300.0
+CHANNEL_SWITCH_TIMEOUT_S = 180.0
 
 # 一键读取仪表状态（实验室实测常用查询）
 SNAPSHOT_QUERIES = [
@@ -160,6 +165,15 @@ class LabInstrumentConfig(BaseModel):
     # 注网默认用较强电平（-55）；灵敏度扫功率另用 sweep_*，勿把注网功率设到太弱
     output_level_dbm: float = -55.0
     ext_loss: dict = Field(default_factory=lambda: {"ul_db": 25.0, "dl_db": 25.0})
+    transport_host: str | None = None
+    transport_port: int | None = None
+
+
+class LabConnectRequest(BaseModel):
+    """连接仪表时可覆盖 instruments.yaml 中的 host/port。"""
+
+    transport_host: str | None = None
+    transport_port: int | None = None
 
 
 class LabStepRequest(BaseModel):
@@ -216,6 +230,45 @@ class ScenarioChannelBatchRequest(ChannelSensitivityRequest):
     recovery_profile: str = "default"
 
 
+class MatrixChannelBatchRequest(BaseModel):
+    """多 Band × 多信道 × 多场景矩阵探底。"""
+
+    bands: list[str] = Field(default_factory=list)
+    channel_mode: str  # scan | top3
+    phone_serial: str = ""
+    instrument: LabInstrumentConfig = Field(default_factory=LabInstrumentConfig)
+    scenarios: list[ScenarioChannelItem] = Field(default_factory=list)
+    target_bler: float = 0.05
+    sweep_start_dbm: float = -85.0
+    sweep_step_db: float = 2.0
+    sweep_stop_dbm: float = -120.0
+    measurements_per_step: int = 100
+    debounce_repeat_count: int = 3
+    wait_registration_s: float = 60.0
+    stabilisation_delay_s: float = 3.0
+    recovery_profile: str = "default"
+    iterations: int = 1
+
+    @model_validator(mode="after")
+    def _validate_matrix(self):
+        mode = str(self.channel_mode or "").strip().lower()
+        if mode not in {"scan", "top3"}:
+            raise ValueError("channel_mode 必须为 scan 或 top3")
+        self.channel_mode = mode
+        if not self.bands:
+            raise ValueError("请至少选择一个 LTE 频段")
+        if not self.scenarios:
+            raise ValueError("请至少选择一个测试场景")
+        references = [scenario for scenario in self.scenarios if scenario.reference]
+        if len(references) != 1 or references[0].name != "screen_off":
+            raise ValueError("矩阵测试必须且只能包含 screen_off 作为基准态")
+        return self
+
+
+class LabRunStopRequest(BaseModel):
+    output_level_dbm: float = -55.0
+
+
 class LabResumeRequest(BaseModel):
     include_failed: bool = True
     include_partial: bool = True
@@ -231,6 +284,27 @@ class LabProbeRequest(BaseModel):
 @router.get("/steps")
 def list_lab_steps():
     return LAB_STEPS
+
+
+@router.get("/band-index")
+def get_lte_band_index():
+    """从 Band/Channel Excel 读取可在测试配置页选择的 LTE Band。"""
+    if not BAND_INDEX_WORKBOOK.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"未找到 LTE Band 索引表: {BAND_INDEX_WORKBOOK.name}",
+        )
+    try:
+        bands = load_lte_band_index()
+        return {
+            "technology": "LTE",
+            "source": BAND_INDEX_WORKBOOK.name,
+            "bands": bands,
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"读取 LTE Band 索引表失败: {exc}") from exc
 
 
 @router.get("/tasks/{task_id}/search-log")
@@ -267,6 +341,82 @@ def get_lab_run_status(test_run_id: str, db: Session = Depends(get_db)):
         return get_run_status(db, test_run_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/runs/{test_run_id}/control")
+def get_lab_run_control(test_run_id: str):
+    """查询批次协作式暂停/继续状态（用于前端按钮切换）。"""
+    state = lab_run_control.get_control_state(test_run_id)
+    return {"test_run_id": test_run_id, **state}
+
+
+@router.post("/runs/{test_run_id}/pause")
+async def pause_lab_run(test_run_id: str):
+    """暂停测试：在当前控制动作完成后阻塞后续步骤，不取消批次任务。"""
+    if not lab_run_control.request_pause(test_run_id):
+        raise HTTPException(status_code=404, detail="当前没有可暂停的运行中批次")
+    db = SessionLocal()
+    try:
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "lab_batch_pause_requested",
+            payload={"action": "pause", "cooperative": True},
+            force=True,
+        )
+    finally:
+        db.close()
+    return {"ok": True, "test_run_id": test_run_id, "action": "pause", "paused": True}
+
+
+@router.post("/runs/{test_run_id}/continue")
+async def continue_lab_run(test_run_id: str):
+    """继续测试：从协作式暂停处恢复同一批次任务（不重启任务队列）。"""
+    if not lab_run_control.request_resume(test_run_id):
+        raise HTTPException(status_code=404, detail="当前批次未处于暂停状态")
+    db = SessionLocal()
+    try:
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "lab_batch_continue_requested",
+            payload={"action": "continue", "cooperative": True},
+            force=True,
+        )
+    finally:
+        db.close()
+    return {"ok": True, "test_run_id": test_run_id, "action": "continue", "paused": False}
+
+
+@router.post("/runs/{test_run_id}/stop")
+async def stop_lab_run(test_run_id: str, req: LabRunStopRequest | None = None):
+    """停止测试：中止平台指令，OLVL 恢复注网功率，手机退出场景并灭屏；不改变小区/驻网。"""
+    body = req or LabRunStopRequest()
+    if not lab_run_control.request_stop(test_run_id, output_level_dbm=body.output_level_dbm):
+        raise HTTPException(status_code=404, detail="当前没有运行中的测试批次")
+    db = SessionLocal()
+    try:
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "lab_batch_stop_requested",
+            payload={
+                "action": "stop",
+                "output_level_dbm": body.output_level_dbm,
+            },
+            force=True,
+        )
+    finally:
+        db.close()
+    return {
+        "ok": True,
+        "test_run_id": test_run_id,
+        "action": "stop",
+        "output_level_dbm": body.output_level_dbm,
+    }
 
 
 @router.post("/runs/{test_run_id}/resume")
@@ -439,7 +589,7 @@ def lab_connection_status(name: str):
     if not cfg:
         raise HTTPException(status_code=404, detail=f"未找到仪表 {name}")
     inst = inst_manager.get_instance(name)
-    transport = cfg.get("transport") or {}
+    transport = inst_manager.get_active_transport(name)
     return {
         "name": resolve_instrument_id(name),
         "connected": inst_manager.is_online(name),
@@ -449,15 +599,26 @@ def lab_connection_status(name: str):
     }
 
 
+def _transport_override_from_request(
+    transport_host: str | None,
+    transport_port: int | None,
+) -> dict[str, str | int | None] | None:
+    host = (transport_host or "").strip() or None
+    if host is None and transport_port is None:
+        return None
+    return {"host": host, "port": transport_port}
+
+
 @router.post("/{name}/connect")
-async def lab_connect(name: str):
+async def lab_connect(name: str, req: LabConnectRequest | None = None):
     """S0：强制先断开再重连，避免残留会话导致「已连接但无 SCPI」。"""
+    body = req or LabConnectRequest()
+    override = _transport_override_from_request(body.transport_host, body.transport_port)
     try:
         await inst_manager.disconnect(name)
         await asyncio.sleep(0.5)
-        inst = await inst_manager.connect(name)
-        cfg = inst_manager._resolve_config(name) or {}
-        transport = cfg.get("transport") or {}
+        inst = await inst_manager.connect(name, transport_override=override)
+        transport = inst_manager.get_active_transport(name)
         host = transport.get("host")
         port = transport.get("port")
         idn = getattr(inst, "_idn", None)
@@ -594,11 +755,117 @@ async def start_scenario_channel_batch(name: str, req: ScenarioChannelBatchReque
     finally:
         db.close()
 
-    asyncio.create_task(_run_scenario_channel_batch_bg(name, req, test_run_id))
+    task = asyncio.create_task(_run_scenario_channel_batch_bg(name, req, test_run_id))
+    lab_run_control.register(
+        test_run_id,
+        task,
+        instrument_name=name,
+        phone_serial=req.phone_serial.strip(),
+        output_level_dbm=float(req.instrument.output_level_dbm),
+    )
     return {
         "ok": True,
         "status": "running",
         "test_run_id": test_run_id,
+        "poll_url": f"/api/lab/runs/{test_run_id}/status",
+        "export_url": f"/api/export/run/{test_run_id}/sensitivity.xlsx",
+    }
+
+
+@router.post("/{name}/matrix-channel-batch")
+async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
+    """按 Excel 生成 Band × Channel × Scenario 矩阵并后台执行探底。"""
+    if not req.phone_serial.strip():
+        raise HTTPException(status_code=400, detail="请选择被测手机")
+
+    try:
+        matrix_tasks = build_matrix_tasks(
+            [str(band).upper() for band in req.bands],
+            req.channel_mode,  # type: ignore[arg-type]
+            [scenario.model_dump() for scenario in req.scenarios],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"生成矩阵任务失败: {exc}") from exc
+
+    if not matrix_tasks:
+        raise HTTPException(status_code=400, detail="矩阵任务为空，请检查频段与信道模式")
+
+    notes = (
+        f"matrix-channel batch mode={req.channel_mode} "
+        f"bands={','.join(str(b).upper() for b in req.bands)} "
+        f"tasks={len(matrix_tasks)} "
+        f"scenarios={','.join(s.name for s in req.scenarios)}"
+    )
+    db = SessionLocal()
+    try:
+        test_run_id = create_lab_test_run(
+            db,
+            instrument_id=resolve_instrument_id(name),
+            phone_serial=req.phone_serial.strip(),
+            notes=notes,
+        )
+        # 用首个任务落一份可续测的基础配置。
+        first = matrix_tasks[0]
+        seed_cfg = ChannelRunConfig(
+            instrument_id=name,
+            band=str(first["band"]),
+            phone_serial=req.phone_serial.strip(),
+            output_level_dbm=float(req.instrument.output_level_dbm),
+            ext_loss_ul_db=float((req.instrument.ext_loss or {}).get("ul_db", 25.0)),
+            ext_loss_dl_db=float((req.instrument.ext_loss or {}).get("dl_db", 25.0)),
+            dl_channel=int(first["dl_channel"]),
+            ul_channel=int(first["ul_channel"]),
+            bandwidth_mhz=float(first["bandwidth_mhz"]),
+            target_bler=float(req.target_bler),
+            sweep_start_dbm=float(req.sweep_start_dbm),
+            sweep_stop_dbm=float(req.sweep_stop_dbm or -120.0),
+            sweep_step_db=float(req.sweep_step_db),
+            measurements_per_step=int(req.measurements_per_step),
+            debounce_repeat_count=int(req.debounce_repeat_count),
+            wait_registration_s=float(req.wait_registration_s),
+            recovery_profile=req.recovery_profile,
+            stabilisation_delay_s=max(0.0, float(req.stabilisation_delay_s)),
+            scenario_phone_states={
+                scenario.name: dict(scenario.phone_state) for scenario in req.scenarios
+            },
+            test_run_id=test_run_id,
+            finalize_run=False,
+            run_notes=notes,
+        )
+        save_run_channel_config(db, test_run_id, seed_cfg)
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "matrix_channel_batch_started",
+            payload={
+                "channel_mode": req.channel_mode,
+                "bands": [str(b).upper() for b in req.bands],
+                "task_count": len(matrix_tasks),
+                "scenarios": [scenario.model_dump() for scenario in req.scenarios],
+                "preview": matrix_tasks[:8],
+            },
+        )
+    finally:
+        db.close()
+
+    task = asyncio.create_task(_run_matrix_channel_batch_bg(name, req, test_run_id, matrix_tasks))
+    lab_run_control.register(
+        test_run_id,
+        task,
+        instrument_name=name,
+        phone_serial=req.phone_serial.strip(),
+        output_level_dbm=float(req.instrument.output_level_dbm),
+    )
+    return {
+        "ok": True,
+        "status": "running",
+        "test_run_id": test_run_id,
+        "task_count": len(matrix_tasks),
+        "channel_mode": req.channel_mode,
+        "bands": [str(b).upper() for b in req.bands],
         "poll_url": f"/api/lab/runs/{test_run_id}/status",
         "export_url": f"/api/export/run/{test_run_id}/sensitivity.xlsx",
     }
@@ -650,7 +917,10 @@ async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
         return preview_lab_setup(name, req.band, req.instrument.output_level_dbm)
 
     if step_id == "connect":
-        return await lab_connect(name)
+        return await lab_connect(name, LabConnectRequest(
+            transport_host=req.instrument.transport_host,
+            transport_port=req.instrument.transport_port,
+        ))
 
     if step_id == "wait_registration":
         return await _wait_registration(name, req)
@@ -1035,12 +1305,115 @@ async def _resume_lab_run_bg(
         db.close()
 
 
+async def _apply_user_stop_cleanup(
+    instrument_name: str,
+    phone_serial: str,
+    output_level_dbm: float,
+) -> dict[str, Any]:
+    """用户停止：仅恢复 OLVL，手机退出场景并灭屏；不改 Band/Channel/驻网。"""
+    report: dict[str, Any] = {
+        "output_level_dbm": output_level_dbm,
+        "actions": [],
+    }
+    try:
+        inst = await inst_manager.get_or_connect(instrument_name)
+        if hasattr(inst, "set_cell_power"):
+            await inst.set_cell_power(float(output_level_dbm))
+            report["actions"].append("instrument_set_cell_power")
+    except Exception as exc:
+        report["instrument_error"] = str(exc)
+    if phone_serial:
+        try:
+            phone = PhoneController(phone_serial)
+            await phone.stop_all_scenarios()
+            report["actions"].append("phone_stop_scenarios")
+            await phone.screen_off()
+            report["actions"].append("phone_screen_off")
+        except Exception as exc:
+            report["phone_error"] = str(exc)
+    return report
+
+
+async def _finalize_lab_batch_run(
+    test_run_id: str,
+    phone_serial: str,
+    results: list[dict[str, Any]],
+    *,
+    done_event: str,
+) -> None:
+    session = lab_run_control.get_session(test_run_id)
+    stopped = lab_run_control.consume_stop_mode(test_run_id)
+    lab_run_control.unregister(test_run_id)
+    instrument_name = session.instrument_name if session else ""
+    output_level_dbm = session.output_level_dbm if session else -55.0
+
+    db = SessionLocal()
+    try:
+        if stopped:
+            saved = finalize_tasks_on_user_stop(db, test_run_id)
+            cleanup = await _apply_user_stop_cleanup(
+                instrument_name,
+                phone_serial,
+                output_level_dbm,
+            )
+            task_count = sum(1 for item in results if item.get("task_record_id") is not None)
+            if task_count:
+                finalize_lab_run(db, test_run_id)
+            run = db.query(TestRun).filter_by(id=test_run_id).first()
+            if run:
+                run.status = "cancelled"
+                run.completed_at = now_utc()
+            log_run_event(
+                db,
+                test_run_id,
+                "system",
+                "lab_batch_stopped",
+                level="warning",
+                payload={"cleanup": cleanup, "results": results, "saved_tasks": saved},
+                force=True,
+            )
+            db.commit()
+            return
+
+        try:
+            if phone_serial:
+                await PhoneController(phone_serial).stop_all_scenarios()
+        except Exception as exc:
+            results.append({"ok": False, "cleanup_error": str(exc)})
+
+        task_count = sum(1 for item in results if item.get("task_record_id") is not None)
+        if task_count == 0:
+            run = db.query(TestRun).filter_by(id=test_run_id).first()
+            if run:
+                run.status = "failed"
+                run.completed_at = now_utc()
+                db.commit()
+        else:
+            finalize_lab_run(db, test_run_id)
+        success_count = sum(1 for item in results if item.get("ok"))
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            done_event,
+            level="info" if success_count == len(results) else "warning",
+            payload={
+                "task_count": len(results),
+                "success_count": success_count,
+                "results": results,
+            },
+        )
+    finally:
+        db.close()
+
+
 async def _wait_for_initial_cell_connection(
     inst,
     runner: SingleChannelRunner,
     cfg: ChannelRunConfig,
     *,
     timeout_s: float,
+    test_run_id: str | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     """场景开始前完成驻网与 Start Call，不应用任何手机场景。"""
     setup = runner._build_setup(cfg)
@@ -1049,24 +1422,53 @@ async def _wait_for_initial_cell_connection(
     elif hasattr(inst, "set_cell_power"):
         await inst.set_cell_power(float(cfg.output_level_dbm))
 
-    phone = PhoneController(cfg.phone_serial)
+    phone = PhoneController(cfg.phone_serial) if cfg.phone_serial else None
+
+    def registration_log(message: str, payload: dict[str, Any] | None, level: str = "info") -> None:
+        if not test_run_id:
+            return
+        if not lab_run_control.should_persist_logs(test_run_id):
+            return
+        db = SessionLocal()
+        try:
+            log_run_event(
+                db,
+                test_run_id,
+                "instrument",
+                message,
+                level=level,
+                payload=payload,
+            )
+        finally:
+            db.close()
+
     deadline = asyncio.get_running_loop().time() + timeout_s
     last_state: dict[str, Any] = {
         "phone_registered": False,
         "instrument_registered": False,
         "callstatic": None,
+        "band": cfg.band,
+        "dl_channel": cfg.dl_channel,
+        "ul_channel": cfg.ul_channel,
     }
     while asyncio.get_running_loop().time() < deadline:
         remaining = max(1.0, deadline - asyncio.get_running_loop().time())
-        instrument_registered = False
-        callstatic = None
-        if hasattr(inst, "wait_for_steady_registered"):
-            instrument_registered = await inst.wait_for_steady_registered(min(10.0, remaining))
-        if hasattr(inst, "query_callstatic"):
-            callstatic, _ = await inst.query_callstatic()
-            instrument_registered = instrument_registered and callstatic == 2
-        phone_registered = await phone.is_network_registered()
+        reg_timeout = min(float(cfg.wait_registration_s), remaining)
+        instrument_registered, reg_state = await wait_for_cell_registration(
+            inst,
+            phone,
+            timeout_s=reg_timeout,
+            require_phone=True,
+            band=cfg.band,
+            dl_channel=cfg.dl_channel,
+            ul_channel=cfg.ul_channel,
+            log=registration_log if test_run_id else None,
+            test_run_id=test_run_id,
+        )
+        callstatic = reg_state.get("callstatic")
+        phone_registered = reg_state.get("phone_registered", False)
         last_state = {
+            **reg_state,
             "phone_registered": phone_registered,
             "instrument_registered": instrument_registered,
             "callstatic": callstatic,
@@ -1083,6 +1485,11 @@ async def _wait_for_initial_cell_connection(
                         "preflight_steps": preflight_steps,
                     }
                 )
+                if test_run_id:
+                    registration_log(
+                        f"Start Call 完成 CALLSTATIC={callstatic}",
+                        last_state,
+                    )
                 return callstatic == 6, last_state
             except Exception as exc:
                 last_state.update(
@@ -1092,7 +1499,12 @@ async def _wait_for_initial_cell_connection(
                         "preflight_steps": preflight_steps,
                     }
                 )
-                # Start Call 未连通时继续等待/重试，不重启手机。
+                if test_run_id:
+                    registration_log(
+                        f"Start Call 未完成: {exc}",
+                        last_state,
+                        level="warning",
+                    )
                 await asyncio.sleep(2.0)
                 continue
         await asyncio.sleep(2.0)
@@ -1140,6 +1552,7 @@ async def _run_scenario_channel_batch_bg(
             runner,
             base_cfg,
             timeout_s=INITIAL_HANDSHAKE_TIMEOUT_S,
+            test_run_id=test_run_id,
         )
         if not connected:
             db = SessionLocal()
@@ -1171,6 +1584,7 @@ async def _run_scenario_channel_batch_bg(
             db.close()
 
         for scenario in req.scenarios:
+            await lab_run_control.checkpoint(test_run_id)
             cfg = replace(
                 base_cfg,
                 scenario=scenario.name,
@@ -1194,41 +1608,322 @@ async def _run_scenario_channel_batch_bg(
                 }
             )
             await asyncio.sleep(0.5)
+    except asyncio.CancelledError:
+        results.append({"ok": False, "error": "用户中止测试"})
+        raise
     except Exception as exc:
         results.append({"ok": False, "error": str(exc)})
     finally:
-        try:
-            if base_cfg.phone_serial:
-                await PhoneController(base_cfg.phone_serial).stop_all_scenarios()
-        except Exception as exc:
-            results.append({"ok": False, "cleanup_error": str(exc)})
+        await _finalize_lab_batch_run(
+            test_run_id,
+            base_cfg.phone_serial,
+            results,
+            done_event="scenario_channel_batch_done",
+        )
 
+
+async def _soft_reconfigure_cell(inst, setup) -> None:
+    """信道/频段切换：恢复 OLVL，重配 Band/Channel/带宽，尽量不做 PRESET。"""
+    if hasattr(inst, "set_cell_power") and setup.output_level_dbm is not None:
+        await inst.set_cell_power(float(setup.output_level_dbm))
+    if hasattr(inst, "set_band"):
+        await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
+    if hasattr(inst, "set_bandwidth") and setup.bandwidth_mhz:
+        await inst.set_bandwidth(float(setup.bandwidth_mhz))
+    if hasattr(inst, "set_cell_power") and setup.output_level_dbm is not None:
+        await inst.set_cell_power(float(setup.output_level_dbm))
+
+
+async def _ensure_matrix_channel_connected(
+    inst,
+    runner: SingleChannelRunner,
+    cfg: ChannelRunConfig,
+    *,
+    first_channel: bool,
+    timeout_s: float,
+    test_run_id: str | None = None,
+) -> tuple[bool, dict[str, Any]]:
+    """矩阵换信道：先恢复 OLVL 并软重配，再按 CALLSTATIC 决定是否 Start Call / 重驻网。"""
+    if first_channel:
+        return await _wait_for_initial_cell_connection(
+            inst, runner, cfg, timeout_s=timeout_s, test_run_id=test_run_id
+        )
+
+    def registration_log(message: str, payload: dict[str, Any] | None, level: str = "info") -> None:
+        if not test_run_id:
+            return
+        if not lab_run_control.should_persist_logs(test_run_id):
+            return
         db = SessionLocal()
         try:
-            task_count = sum(1 for result in results if result.get("task_record_id") is not None)
-            if task_count == 0:
-                run = db.query(TestRun).filter_by(id=test_run_id).first()
-                if run:
-                    run.status = "failed"
-                    run.completed_at = now_utc()
-                    db.commit()
-            else:
-                finalize_lab_run(db, test_run_id)
-            success_count = sum(1 for result in results if result.get("ok"))
             log_run_event(
                 db,
                 test_run_id,
-                "system",
-                "scenario_channel_batch_done",
-                level="info" if success_count == len(results) else "warning",
-                payload={
-                    "task_count": len(results),
-                    "success_count": success_count,
-                    "results": results,
-                },
+                "instrument",
+                message,
+                level=level,
+                payload=payload,
             )
         finally:
             db.close()
+
+    setup = runner._build_setup(cfg)
+    phone = PhoneController(cfg.phone_serial) if cfg.phone_serial else None
+    await _soft_reconfigure_cell(inst, setup)
+    await asyncio.sleep(1.0)
+
+    static = None
+    if hasattr(inst, "query_callstatic"):
+        static, _ = await inst.query_callstatic()
+    state: dict[str, Any] = {
+        "band": cfg.band,
+        "dl_channel": cfg.dl_channel,
+        "ul_channel": cfg.ul_channel,
+        "callstatic": static,
+        "action": "soft_reconfig",
+    }
+
+    if static == 6:
+        state["action"] = "keep_connected"
+        return True, state
+
+    if static == 2:
+        steps: list[dict[str, Any]] = []
+        try:
+            await runner._start_measurement_call(inst, cfg, steps, phone)
+            if hasattr(inst, "query_callstatic"):
+                static, _ = await inst.query_callstatic()
+            state.update(
+                {
+                    "action": "start_call_only",
+                    "callstatic": static,
+                    "steps": steps,
+                }
+            )
+            if test_run_id:
+                registration_log(f"换信道 Start Call 完成 CALLSTATIC={static}", state)
+            return static == 6, state
+        except Exception as exc:
+            state.update({"action": "start_call_only", "error": str(exc), "steps": steps})
+
+    # Idle/其它态：在当前 Band/Channel 上重新起小区并等待驻网 + Start Call（不做 PRESET）
+    if hasattr(inst, "start_cell"):
+        await inst.start_cell()
+        await asyncio.sleep(2.0)
+    elif hasattr(inst, "apply_full_setup"):
+        await inst.apply_full_setup(setup, reset=False)
+
+    deadline = asyncio.get_running_loop().time() + timeout_s
+    last_state = dict(state)
+    while asyncio.get_running_loop().time() < deadline:
+        remaining = max(1.0, deadline - asyncio.get_running_loop().time())
+        reg_timeout = min(float(cfg.wait_registration_s), remaining)
+        instrument_registered, reg_state = await wait_for_cell_registration(
+            inst,
+            phone,
+            timeout_s=reg_timeout,
+            require_phone=True,
+            band=cfg.band,
+            dl_channel=cfg.dl_channel,
+            ul_channel=cfg.ul_channel,
+            log=registration_log if test_run_id else None,
+            test_run_id=test_run_id,
+        )
+        callstatic = reg_state.get("callstatic")
+        if callstatic == 6:
+            last_state.update(
+                {
+                    "action": "reregister_already_connected",
+                    "callstatic": 6,
+                    "instrument_registered": True,
+                    **reg_state,
+                }
+            )
+            return True, last_state
+        phone_registered = reg_state.get("phone_registered", False)
+        last_state = {
+            **state,
+            **reg_state,
+            "action": "reregister_and_start_call",
+            "phone_registered": phone_registered,
+            "instrument_registered": instrument_registered,
+            "callstatic": callstatic,
+        }
+        if phone_registered and instrument_registered:
+            steps = []
+            try:
+                await runner._start_measurement_call(inst, cfg, steps, phone)
+                if hasattr(inst, "query_callstatic"):
+                    callstatic, _ = await inst.query_callstatic()
+                last_state.update(
+                    {
+                        "callstatic": callstatic,
+                        "start_call": True,
+                        "steps": steps,
+                    }
+                )
+                if test_run_id:
+                    registration_log(
+                        f"换信道驻网后 Start Call 完成 CALLSTATIC={callstatic}",
+                        last_state,
+                    )
+                return callstatic == 6, last_state
+            except Exception as exc:
+                last_state.update({"start_call": False, "error": str(exc), "steps": steps})
+                if test_run_id:
+                    registration_log(f"换信道 Start Call 失败: {exc}", last_state, level="warning")
+                await asyncio.sleep(2.0)
+                continue
+        await asyncio.sleep(2.0)
+    return False, last_state
+
+
+async def _run_matrix_channel_batch_bg(
+    name: str,
+    req: MatrixChannelBatchRequest,
+    test_run_id: str,
+    matrix_tasks: list[dict[str, Any]],
+) -> None:
+    """后台按 Band → Channel → Scenario 顺序执行矩阵探底。"""
+    runner = SingleChannelRunner()
+    results: list[dict[str, Any]] = []
+    phone_serial = req.phone_serial.strip()
+
+    try:
+        await inst_manager.disconnect(name)
+        await asyncio.sleep(0.5)
+        inst = await inst_manager.connect(name)
+        db = SessionLocal()
+        try:
+            log_run_event(
+                db,
+                test_run_id,
+                "instrument",
+                "s0_raw_socket_reconnected",
+                payload={"instrument_id": resolve_instrument_id(name)},
+            )
+        finally:
+            db.close()
+
+        current_key: tuple[str, int, int] | None = None
+        force_reconnect = True
+        for task in matrix_tasks:
+            await lab_run_control.checkpoint(test_run_id)
+            channel_key = (
+                str(task["band"]),
+                int(task["dl_channel"]),
+                int(task["ul_channel"]),
+            )
+            cfg = ChannelRunConfig(
+                instrument_id=name,
+                band=str(task["band"]),
+                phone_serial=phone_serial,
+                output_level_dbm=float(req.instrument.output_level_dbm),
+                ext_loss_ul_db=float((req.instrument.ext_loss or {}).get("ul_db", 25.0)),
+                ext_loss_dl_db=float((req.instrument.ext_loss or {}).get("dl_db", 25.0)),
+                dl_channel=int(task["dl_channel"]),
+                ul_channel=int(task["ul_channel"]),
+                bandwidth_mhz=float(task["bandwidth_mhz"]),
+                target_bler=float(req.target_bler),
+                sweep_start_dbm=float(req.sweep_start_dbm),
+                sweep_stop_dbm=float(req.sweep_stop_dbm or -120.0),
+                sweep_step_db=float(req.sweep_step_db),
+                measurements_per_step=int(req.measurements_per_step),
+                debounce_repeat_count=int(req.debounce_repeat_count),
+                wait_registration_s=float(req.wait_registration_s),
+                recovery_profile=req.recovery_profile,
+                stabilisation_delay_s=max(0.0, float(req.stabilisation_delay_s)),
+                scenario=str(task["scenario"]),
+                is_reference=bool(task.get("is_reference")),
+                phone_state=dict(task.get("phone_state") or {}),
+                channel_label=task.get("channel_label"),
+                iteration=0,
+                test_run_id=test_run_id,
+                finalize_run=False,
+                reuse_registered_cell=True,
+                reuse_connected_call=True,
+                run_notes=(
+                    f"matrix {task['band']} DL{task['dl_channel']} "
+                    f"UL{task['ul_channel']} {task['scenario']}"
+                ),
+            )
+
+            if force_reconnect or current_key != channel_key:
+                connected, connection_state = await _ensure_matrix_channel_connected(
+                    inst,
+                    runner,
+                    cfg,
+                    first_channel=current_key is None and force_reconnect,
+                    timeout_s=(
+                        INITIAL_HANDSHAKE_TIMEOUT_S
+                        if current_key is None
+                        else CHANNEL_SWITCH_TIMEOUT_S
+                    ),
+                    test_run_id=test_run_id,
+                )
+                db = SessionLocal()
+                try:
+                    log_run_event(
+                        db,
+                        test_run_id,
+                        "system",
+                        "matrix_channel_ready" if connected else "matrix_channel_connect_failed",
+                        level="info" if connected else "error",
+                        payload=connection_state,
+                    )
+                finally:
+                    db.close()
+                if not connected:
+                    raise RuntimeError(
+                        "换信道后未能建立业务连接："
+                        f"{task['band']} DL{task['dl_channel']} UL{task['ul_channel']} "
+                        f"state={connection_state}"
+                    )
+                current_key = channel_key
+                force_reconnect = False
+
+            result = await runner.run(inst, cfg)
+            results.append(
+                {
+                    "band": task["band"],
+                    "dl_channel": task["dl_channel"],
+                    "ul_channel": task["ul_channel"],
+                    "scenario": task["scenario"],
+                    "task_record_id": result.task_record_id,
+                    "ok": result.ok,
+                    "sensitivity": result.sensitivity,
+                    "bler": result.bler,
+                    "error": result.error,
+                }
+            )
+            if not result.ok:
+                # 单任务失败后强制下一任务重握手，避免 CALLSTATIC=2 连锁失败。
+                force_reconnect = True
+                db = SessionLocal()
+                try:
+                    log_run_event(
+                        db,
+                        test_run_id,
+                        "system",
+                        "matrix_task_failed",
+                        level="warning",
+                        payload=results[-1],
+                    )
+                finally:
+                    db.close()
+            await asyncio.sleep(0.5)
+    except asyncio.CancelledError:
+        results.append({"ok": False, "error": "用户中止测试"})
+        raise
+    except Exception as exc:
+        results.append({"ok": False, "error": str(exc)})
+    finally:
+        await _finalize_lab_batch_run(
+            test_run_id,
+            phone_serial,
+            results,
+            done_event="matrix_channel_batch_done",
+        )
 
 
 async def _run_phase3_acceptance_bg(
