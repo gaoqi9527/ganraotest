@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
 from app.config import load_yaml_config
+from app.runtime_paths import frontend_dist_dir
 from app.models import create_tables
 from app.models import SessionLocal
 from app.services.lab_resume import reset_all_stale_running_tasks
@@ -71,7 +72,7 @@ async def api_health():
         "phases": phase_summary,
     }
 
-frontend_dist = (Path(__file__).resolve().parent.parent.parent / "frontend" / "dist")
+frontend_dist = frontend_dist_dir()
 if frontend_dist.is_dir() and (frontend_dist / "index.html").is_file():
     assets_dir = frontend_dist / "assets"
     if assets_dir.is_dir():

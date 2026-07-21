@@ -1,16 +1,16 @@
 """Phone device management and APK scenario-debug endpoints."""
 
 from typing import Literal
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.phone.manager import PhoneManager
 from app.phone.controller import APK_TEST_MODULE_IDS, PhoneController, PhoneState
+from app.runtime_paths import emc_apk_path
 
 router = APIRouter()
 phone_manager = PhoneManager()
-EMC_TEST_APK_PATH = Path(__file__).resolve().parents[4] / "EMC_Test.apk"
+EMC_TEST_APK_PATH = emc_apk_path()
 
 
 class ScenarioDebugRequest(BaseModel):

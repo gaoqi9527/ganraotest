@@ -14,6 +14,8 @@
 /platform/.venv/
 /platform/backend/.venv/
 /platform/**/node_modules/
+/platform/desktop/.venv-build/
+/platform/desktop/build/
 /platform/desense_reports/
 /logs/
 __pycache__/

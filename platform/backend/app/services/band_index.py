@@ -7,11 +7,9 @@ from typing import Any, Literal
 
 from openpyxl import load_workbook
 
-BAND_INDEX_WORKBOOK = (
-    Path(__file__).resolve().parents[4]
-    / "bandlist"
-    / "LTE_requested_bands_bandlist.xlsx"
-)
+from app.runtime_paths import bandlist_dir
+
+BAND_INDEX_WORKBOOK = bandlist_dir() / "LTE_requested_bands_bandlist.xlsx"
 
 ChannelMode = Literal["scan", "top3"]
 

@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-# 与 backend 运行目录同级的 data/lab_sessions
-_SESSIONS_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "lab_sessions"
+from app.runtime_paths import lab_sessions_dir
+
+_SESSIONS_DIR = lab_sessions_dir()
 
 
 def _ensure_dir() -> Path:
