@@ -27,6 +27,7 @@ class MT8821C(BaseCallBox):
             "set_cell_power": ["OLVL {power_dbm:.1f}"],
             "set_sim_model": ["SIMMODELNUM {sim_model}"],
             "set_ext_loss": [
+                # 默认按 LTE；WCDMA profile 在 instruments.yaml 覆盖为 DLEXTLOSSW/ULEXTLOSSW
                 "EXTLOSSW ON",
                 "ULEXTLOSS {ext_loss_ul_db:.0f}",
                 "DLEXTLOSS {ext_loss_dl_db:.0f}",
@@ -78,6 +79,15 @@ class MT8821C(BaseCallBox):
         self._last_bler_raw: str | None = None
         self._last_bler_abnormal: bool = False
         self._current_band: str | None = None
+        self._lab_trace: list[dict] | None = None
+        self._lab_trace_target: float | None = None
+
+    def _trace_lab(self, command: str, response: str = "", *, ok: bool = True, **extra) -> None:
+        if self._lab_trace is None:
+            return
+        row = {"command": command, "response": response, "ok": ok}
+        row.update(extra)
+        self._lab_trace.append(row)
 
     # CALLSTAT 过渡态（手册 LTE 3.6）；起呼/注册过程中可能出现，需继续等
     _TRANSIENT_CALLSTAT = frozenset({3, 4, 5, 13, 14, 15, 16, 17})
@@ -86,6 +96,28 @@ class MT8821C(BaseCallBox):
         profile = config.get("scpi_profile") or {}
         if isinstance(profile, dict):
             self._profile.update(profile)
+        # WCDMA BER：严禁残留 LTE 的 SWP / TPUT_*（否则仪表报 Undefined command）
+        if str(self._profile.get("sensitivity_mode", "")).lower() == "ber":
+            measure = list(self._profile.get("bler_measure") or [])
+            self._profile["bler_measure"] = [
+                c
+                for c in measure
+                if c
+                and not re.match(r"^\s*SWP\b", c, re.IGNORECASE)
+                and "TPUT" not in c.upper()
+                and "TESTPRM" not in c.upper()
+            ]
+            prepare = list(self._profile.get("bler_prepare") or [])
+            self._profile["bler_prepare"] = [
+                c
+                for c in prepare
+                if c
+                and not re.match(r"^\s*SWP\b", c, re.IGNORECASE)
+                and "TPUT" not in c.upper()
+                and "TESTPRM" not in c.upper()
+            ]
+            if not self._profile.get("bler_query"):
+                self._profile["bler_query"] = ["BER?"]
 
     async def initialize(self) -> None:
         """连接仪表；*CLS 写清状态，*IDN? / CALLSTAT? 探活。"""
@@ -158,16 +190,52 @@ class MT8821C(BaseCallBox):
             raise ValueError(f"无法解析频段号: {band}")
         return int(m.group(1))
 
+    _WCDMA_BANDIND = {
+        1: "AUTO",
+        2: "AUTO",
+        3: "THREE",
+        4: "FOUR",
+        5: "FIVE",
+        6: "SIX",
+        7: "SEVEN",
+        8: "EIGHT",
+        9: "NINE",
+        10: "TEN",
+        11: "ELEVEN",
+        19: "NINETEEN",
+    }
+
+    @classmethod
+    def _band_indicator(cls, band: str) -> str:
+        try:
+            return cls._WCDMA_BANDIND.get(cls._band_number(band), "AUTO")
+        except ValueError:
+            return "AUTO"
+
     @staticmethod
     def _bandwidth_label(mhz: float) -> str:
         return f"{int(mhz)}MHZ"
 
+    def _default_test_loop_mode(self) -> str:
+        mode = str(self._profile.get("default_test_loop_mode") or "MODE1").strip().upper()
+        if mode in {"MODE1", "MODE2", "OFF"}:
+            return mode
+        return "MODE1"
+
     async def set_technology(self, tech: str) -> None:
-        if tech.upper() != "LTE":
-            raise ValueError("MT8821C 当前仅支持 LTE 流程")
-        ok = await self._write_profile("select_lte")
-        if not ok:
-            raise RuntimeError("MT8821C STDSEL LTE 失败")
+        rat = str(tech or "LTE").strip().upper()
+        if rat == "LTE":
+            ok = await self._write_profile("select_lte")
+            if not ok:
+                raise RuntimeError("MT8821C STDSEL LTE 失败")
+        elif rat == "WCDMA":
+            ok = await self._write_profile("select_wcdma")
+            if not ok:
+                ok = await self._write_profile("select_rat")
+            if not ok:
+                raise RuntimeError("MT8821C STDSEL WCDMA 失败")
+        else:
+            raise ValueError(f"MT8821C 暂不支持制式: {tech}")
         await asyncio.sleep(1.0)
 
     async def set_band(self, band: str, dl_channel: int, ul_channel: int) -> None:
@@ -175,6 +243,7 @@ class MT8821C(BaseCallBox):
         await self._write_profile(
             "set_band",
             band_num=self._band_number(band),
+            band_ind=self._band_indicator(band),
             ul_channel=ul_channel,
             dl_channel=dl_channel,
         )
@@ -216,11 +285,14 @@ class MT8821C(BaseCallBox):
             raise RuntimeError("MT8821C SIMMODELNUM 命令失败")
 
     async def set_bandwidth(self, bandwidth_mhz: float) -> None:
-        """设置小区带宽。"""
-        ok = await self._write_profile(
+        """设置小区带宽。WCDMA 无 BANDWIDTH 命令时跳过（profile set_bandwidth=[]）。"""
+        cmds = self._render_commands(
             "set_bandwidth",
             bandwidth_label=self._bandwidth_label(bandwidth_mhz),
         )
+        if not cmds:
+            return
+        ok = await self._try_write_many(cmds, label="set_bandwidth")
         if not ok:
             raise RuntimeError("MT8821C BANDWIDTH 命令失败")
 
@@ -282,8 +354,28 @@ class MT8821C(BaseCallBox):
             return False
         return True
 
-    async def set_cell_power(self, power_dbm: float) -> None:
-        ok = await self._write_profile("set_cell_power", power_dbm=power_dbm)
+    async def set_cell_power(self, power_dbm: float, *, for_sweep: bool = False) -> None:
+        """设置下行电平。
+
+        注册/回退 OLVL：走完整 set_cell_power（WCDMA 含 ILVL）。
+        灵敏度扫点：for_sweep=True 时只用 OLVL，避免每点重复 ILVL。
+        """
+        mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
+        if for_sweep and mode == "ber" and self._profile.get("set_cell_power_sweep"):
+            cmds = self._render_profile_commands(
+                self._profile.get("set_cell_power_sweep") or [],
+                power_dbm=power_dbm,
+            )
+            ok = await self._try_write_many(cmds, label="set_cell_power_sweep")
+            for cmd in cmds:
+                self._trace_lab(cmd, "(write ok)" if ok else "(failed)", ok=ok)
+        else:
+            ok = await self._write_profile("set_cell_power", power_dbm=power_dbm)
+            self._trace_lab(
+                f"OLVL {float(power_dbm):.1f} (+profile ILVL if any)",
+                "(write ok)" if ok else "(failed)",
+                ok=ok,
+            )
         if not ok:
             raise RuntimeError("MT8821C OLVL 功率命令失败")
 
@@ -301,8 +393,32 @@ class MT8821C(BaseCallBox):
             and ul_q == str(int(setup.ul_channel))
         )
 
+    async def apply_registration_power(
+        self,
+        power_dbm: float,
+        ber_limit_pct: float | None = None,
+    ) -> None:
+        """对齐分步 W6：OLVL + ILVL（若 profile 有）+ BER_LIMIT（WCDMA）。"""
+        await self.set_cell_power(float(power_dbm), for_sweep=False)
+        if not self._profile.get("set_ber_limit"):
+            return
+        pct = (
+            float(ber_limit_pct)
+            if ber_limit_pct is not None
+            else float(self._profile.get("default_ber_limit_pct", 0.1))
+        )
+        ok = await self._write_profile("set_ber_limit", ber_limit_pct=pct)
+        self._trace_lab(
+            f"BER_LIMIT {pct}",
+            "(write ok)" if ok else "(failed)",
+            ok=ok,
+        )
+
     async def apply_full_setup(self, setup: InstrumentSetup, *, reset: bool = True) -> None:
-        """按 MT8821C 应用笔记顺序下发配置并启动小区。
+        """按分步 W1–W7 顺序下发配置并启动小区。
+
+        W1 PRESET → W2 STDSEL → W3 SIM → W4 线损 → W5 Band/Chan
+        → W6 OLVL+ILVL+BER_LIMIT → W7 CALLPROC ON + CALLSO
 
         reset=False 时跳过 PRESET，用于同 Band 连续轮次，避免打断 UE 驻网。
         """
@@ -326,37 +442,73 @@ class MT8821C(BaseCallBox):
         await self._write_profile(
             "set_band",
             band_num=self._band_number(setup.band),
+            band_ind=self._band_indicator(setup.band),
             ul_channel=setup.ul_channel,
             dl_channel=setup.dl_channel,
         )
 
         if setup.bandwidth_mhz:
-            await self._write_profile(
+            bw_cmds = self._render_commands(
                 "set_bandwidth",
                 bandwidth_label=self._bandwidth_label(setup.bandwidth_mhz),
             )
+            if bw_cmds:
+                await self._write_profile(
+                    "set_bandwidth",
+                    bandwidth_label=self._bandwidth_label(setup.bandwidth_mhz),
+                )
 
         if setup.output_level_dbm is not None:
-            await self.set_cell_power(float(setup.output_level_dbm))
+            await self.apply_registration_power(
+                float(setup.output_level_dbm),
+                ber_limit_pct=setup.ber_limit_pct,
+            )
 
         await self.start_cell()
         # 起小区后给 UE 留搜网时间（PRESET 后尤其需要）
         await asyncio.sleep(3.0)
 
     async def start_call(self) -> None:
-        """CALLSA 起呼，进入 Connected 以便吞吐量/BLER 测量。"""
+        """CALLSA 起呼，进入 Connected / Communication。"""
         ok = await self._write_profile("start_call")
         if not ok:
             raise RuntimeError("MT8821C Start Call 失败（CALLSA）")
 
-    async def prepare_bler_measurement(self, measurements_per_step: int) -> None:
-        """Desense BLER 测量前置（对齐 DesenseTest：RX_SENS + TPUT）。"""
+    async def enter_loopback(self, test_loop_mode: str | None = None) -> None:
+        """WCDMA：在 Off/Idle 下设置 Test Loop Mode（接通后禁止 TESTMODE）。"""
+        mode = str(test_loop_mode or self._default_test_loop_mode()).strip().upper()
+        if mode not in {"MODE1", "MODE2", "OFF"}:
+            mode = "MODE1"
+        ok = await self._write_profile("enter_loopback", test_loop_mode=mode)
+        if not ok:
+            raise RuntimeError(
+                f"MT8821C TESTMODE {mode} 失败（仅允许 Call Proc=Off/Idle 时设置）"
+            )
+        await asyncio.sleep(0.5)
+
+    async def prepare_bler_measurement(
+        self,
+        measurements_per_step: int,
+        test_loop_mode: str | None = None,
+        ber_limit_pct: float | None = None,
+    ) -> None:
+        """灵敏度测量前置（LTE: RX_SENS+TPUT；WCDMA: BER_LIMIT+BER）。"""
+        mode = str(test_loop_mode or self._default_test_loop_mode()).strip().upper()
+        if mode not in {"MODE1", "MODE2", "OFF"}:
+            mode = "MODE1"
+        if ber_limit_pct is None:
+            # 默认 0.1%（对应比率目标 0.001）；可用 profile 覆盖
+            ber_limit_pct = float(self._profile.get("default_ber_limit_pct", 0.1))
         cmds = self._render_profile_commands(
             self._profile.get("bler_prepare") or [],
             measurements_per_step=measurements_per_step,
+            test_loop_mode=mode,
+            ber_limit_pct=float(ber_limit_pct),
         )
+        if not cmds:
+            raise RuntimeError("MT8821C 灵敏度测量准备命令为空")
         if not await self._try_write_many(cmds, label="bler_prepare"):
-            raise RuntimeError("MT8821C BLER 测量准备失败（TESTPRM/TPUT）")
+            raise RuntimeError("MT8821C 灵敏度测量准备失败")
         self._bler_session_ready = True
 
     async def read_bler(self, measurements_per_step: int = 100) -> tuple[float, str | None]:
@@ -375,18 +527,33 @@ class MT8821C(BaseCallBox):
         if text is None:
             bler = self._resolve_bler_fallback()
         else:
-            bler = self._parse_bler_value(text)
-            logger.info("MT8821C TPUT_BLER? -> %r (bler=%.4f)", text, bler)
+            mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
+            if mode == "ber":
+                bler = self._parse_ber_value(text)
+                logger.info("MT8821C BER? -> %r (ber=%.6f)", text, bler)
+            else:
+                bler = self._parse_bler_value(text)
+                logger.info("MT8821C TPUT_BLER? -> %r (bler=%.4f)", text, bler)
         return bler, text
 
-    async def _ensure_bler_session(self, measurements_per_step: int) -> None:
+    async def _ensure_bler_session(
+        self,
+        measurements_per_step: int,
+        ber_limit_pct: float | None = None,
+        test_loop_mode: str | None = None,
+    ) -> None:
         if self._bler_session_ready:
             return
-        # 若未起呼，先尝试 CALLSA（旧工具 SignOn 后通常会起呼）
-        if self._profile.get("start_call"):
+        mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
+        # WCDMA BER：应在 Test Loop 已接通后测；勿再发 CALLSA / LTE SWP
+        if mode != "ber" and self._profile.get("start_call"):
             await self._write_profile("start_call")
             await asyncio.sleep(1.0)
-        await self.prepare_bler_measurement(measurements_per_step)
+        await self.prepare_bler_measurement(
+            measurements_per_step,
+            test_loop_mode=test_loop_mode,
+            ber_limit_pct=ber_limit_pct,
+        )
 
     async def wait_for_connection(self, timeout: float = 10.0) -> bool:
         queries = self._render_commands("connection_state_query")
@@ -410,7 +577,12 @@ class MT8821C(BaseCallBox):
         return self._parse_callstat(text), text
 
     async def query_callstatic(self) -> tuple[int | None, str | None]:
-        """读取 CALLSTATIC?（稳态：0/1/2/6，无过渡码 17）。"""
+        """读取稳态呼叫状态。
+
+        LTE 用 CALLSTATIC?；WCDMA 手册无此命令，改走 CALLSTAT?，避免 Undefined command。
+        """
+        if self._profile.get("use_callstatic") is False:
+            return await self.query_callstat()
         text = await self._try_query_many(["CALLSTATIC?"])
         return self._parse_callstat(text), text
 
@@ -425,20 +597,39 @@ class MT8821C(BaseCallBox):
         return False
 
     async def wait_for_connected(self, timeout: float = 30.0) -> bool:
-        """等待 Connected；容忍 CALLSTAT 过渡态 17/3/4/5。"""
+        """等待 Connected / Communication / Loop Mode（码表来自 profile）。"""
+        connected_codes = self._connected_callstat_codes()
         start = time.monotonic()
         while time.monotonic() - start < timeout:
             static, _ = await self.query_callstatic()
-            if static == 6:
+            if static in connected_codes:
                 return True
             dynamic, _ = await self.query_callstat()
-            if dynamic == 6:
+            if dynamic in connected_codes:
                 return True
             if dynamic in self._TRANSIENT_CALLSTAT:
                 await asyncio.sleep(0.5)
                 continue
             await asyncio.sleep(0.5)
         return False
+
+    def _connected_callstat_codes(self) -> set[int]:
+        codes = self._profile.get("callstat_connected_codes")
+        if isinstance(codes, list) and codes:
+            return {int(c) for c in codes}
+        return {6}
+
+    def _loop_mode_callstat_codes(self, test_loop_mode: str | None = None) -> set[int]:
+        """按 TESTMODE 返回目标 Loop Mode CALLSTAT 码（排除语音 Communication=6）。"""
+        mode = str(test_loop_mode or self._default_test_loop_mode()).strip().upper()
+        if mode == "MODE2":
+            codes = self._profile.get("callstat_loop_mode2_codes") or [10, 11, 12]
+        elif mode == "MODE1":
+            codes = self._profile.get("callstat_loop_mode1_codes") or [7, 8, 9]
+        else:
+            # OFF=语音：Communication
+            return {int(self._profile.get("callstat_voice_code", 6))}
+        return {int(c) for c in codes}
 
     def _is_registered_callstat(self, code: int | None) -> bool:
         if code is None:
@@ -479,19 +670,46 @@ class MT8821C(BaseCallBox):
         mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
         if mode == "throughput":
             measure_step = self._measure_step_throughput
-        elif mode == "bler":
+        elif mode in {"bler", "ber"}:
             measure_step = self._measure_step_bler
         else:
             measure_step = self._measure_step_connection
 
-        if mode == "bler":
-            await self._ensure_bler_session(measurements_per_step)
+        self._lab_trace = []
+        self._lab_trace_target = float(target_bler)
+        if mode == "ber" and self._profile.get("ber_poll_during_sample", False):
+            ber_style = "Continuous poll BER? during sample (early-fail)"
+        elif mode == "ber":
+            ber_style = "Continuous(BER_MEAS restart/point)"
+        else:
+            ber_style = "LTE SWP/TPUT"
+        self._trace_lab(
+            "# WCDMA/LTE sensitivity sweep start",
+            (
+                f"mode={mode} target={target_bler} ({target_bler * 100:.4g}%) "
+                f"start={start_power} step={step} ber_style={ber_style}"
+            ),
+            ok=True,
+        )
+
+        if mode in {"bler", "ber"}:
+            ber_limit_pct = (
+                round(float(target_bler) * 100.0, 4) if mode == "ber" else None
+            )
+            await self._ensure_bler_session(
+                measurements_per_step,
+                ber_limit_pct=ber_limit_pct,
+            )
 
         floor_dbm = float(self._profile.get("olvl_floor_dbm", stop_power))
         coarse_step = float(step or 2.0)
         fine_step = float(self._profile.get("sensitivity_fine_step_db", 0.2))
         max_fine_steps = int(self._profile.get("sensitivity_max_fine_steps", 5))
-        repeat_count = max(2, min(3, int(debounce_repeat_count or 3)))
+        # WCDMA BER 探底：允许防抖=1（与分步 W15 体感一致）；LTE 仍建议 2~3
+        if mode == "ber":
+            repeat_count = max(1, min(3, int(debounce_repeat_count or 1)))
+        else:
+            repeat_count = max(2, min(3, int(debounce_repeat_count or 3)))
         settle_s = float(self._profile.get("sensitivity_settle_s", 1.0))
         gray_low = float(self._profile.get("bler_gray_low", 0.04))
         gray_high = float(self._profile.get("bler_gray_high", 0.06))
@@ -546,6 +764,17 @@ class MT8821C(BaseCallBox):
             if search_result.sensitivity_rsrp_report is not None
             else "N/A",
         )
+        self._trace_lab(
+            "# sweep done",
+            (
+                f"sensitivity={search_result.sensitivity:.1f} dBm "
+                f"achieved_ber={search_result.bler} points={len(search_result.sweep_data)}"
+            ),
+            ok=True,
+        )
+        trace = list(self._lab_trace or [])
+        self._lab_trace = None
+        self._lab_trace_target = None
         return SensitivityResult(
             sensitivity_dbm=search_result.sensitivity,
             target_bler=search_result.target_bler,
@@ -553,11 +782,16 @@ class MT8821C(BaseCallBox):
             sweep_data=search_result.sweep_data,
             measurement_time_s=search_result.measurement_time_s,
             sensitivity_rsrp_report=search_result.sensitivity_rsrp_report,
+            scpi_trace=trace,
         )
 
     async def query_rsrp(self) -> tuple[int | None, str | None]:
         """查询 UE 上报 RSRP。返回 (报告码 0–97, 原始响应)。"""
+        if self._profile.get("skip_rsrp_query"):
+            return None, None
         queries = self._render_commands("rsrp_query") or ["RSRP?"]
+        if not queries:
+            return None, None
         text = await self._try_query_many(queries)
         report = self._parse_rsrp(text)
         if text is not None:
@@ -601,14 +835,24 @@ class MT8821C(BaseCallBox):
         return report
 
     async def _assess_link_during_sweep(self) -> dict:
-        """探底每点门禁：呼叫须 Connected(6)，TXPWR 须高于门限。"""
+        """探底每点门禁：呼叫须在可测态；可选检查 TXPWR。"""
         static, _ = await self.query_callstatic()
         callstat, _ = await self.query_callstat()
-        tx_pwr, tx_raw = await self.read_tx_power()
-        min_tx = float(self._profile.get("min_tx_power_dbm", -50.0))
+        connected_codes = self._connected_callstat_codes()
+        in_call = (
+            (static in connected_codes if static is not None else False)
+            or (callstat in connected_codes if callstat is not None else False)
+        )
 
-        in_call = static == 6 or callstat == 6
-        tx_ok = tx_pwr is not None and tx_pwr > min_tx
+        tx_pwr = None
+        tx_raw = None
+        tx_ok = True
+        if not self._profile.get("skip_tx_power_guard"):
+            tx_queries = self._render_commands("tx_power_query")
+            if tx_queries:
+                tx_pwr, tx_raw = await self.read_tx_power()
+                min_tx = float(self._profile.get("min_tx_power_dbm", -50.0))
+                tx_ok = tx_pwr is not None and tx_pwr > min_tx
 
         link_lost = False
         reason: str | None = None
@@ -617,7 +861,7 @@ class MT8821C(BaseCallBox):
             reason = f"呼叫已断开 CALLSTATIC={static} CALLSTAT={callstat}"
         elif not tx_ok:
             link_lost = True
-            reason = f"UE POWER 过低 txpwr={tx_pwr} dBm（门限>{min_tx:.1f}）"
+            reason = f"UE POWER 过低 txpwr={tx_pwr} dBm"
 
         if link_lost:
             logger.warning("探底链路门禁触发: %s", reason)
@@ -646,7 +890,7 @@ class MT8821C(BaseCallBox):
         registered = False
         retried = 0
         for attempt in range(retries + 1):
-            await self.set_cell_power(power_dbm)
+            await self.set_cell_power(power_dbm, for_sweep=True)
             await asyncio.sleep(settle_s)
             try:
                 bler, callstat, registered = await self._measure_step_with_state(
@@ -760,7 +1004,11 @@ class MT8821C(BaseCallBox):
         bler = await measure_step(measurements_per_step)
         static, _ = await self.query_callstatic()
         callstat, _ = await self.query_callstat()
-        in_call = static == 6 or callstat == 6
+        connected_codes = self._connected_callstat_codes()
+        in_call = (
+            (static in connected_codes if static is not None else False)
+            or (callstat in connected_codes if callstat is not None else False)
+        )
         return bler, callstat or static, in_call and bler < 1.0
 
     async def _measure_step_connection(self, _measurements_per_step: int) -> float:
@@ -786,11 +1034,12 @@ class MT8821C(BaseCallBox):
             if not registered_points:
                 raise RuntimeError("灵敏度扫频全程未驻网，测量无效")
             return
-        if mode == "bler":
+        if mode == "bler" or mode == "ber":
             blers = [p["bler"] for p in sweep_data]
+            label = "BER" if mode == "ber" else "BLER"
             if all(b >= 0.99 for b in blers):
                 raise RuntimeError(
-                    "BLER 扫频全程接近 100%，请确认已执行 S10/S11（CALLSA + BLER 准备）且手机已注网"
+                    f"{label} 扫频全程接近 100%，请确认已起呼并完成测量准备且手机已注网"
                 )
             link_lost_pts = [p for p in sweep_data if p.get("link_lost")]
             if link_lost_pts:
@@ -799,12 +1048,13 @@ class MT8821C(BaseCallBox):
                 prior = sweep_data[:idx]
                 if not prior or all(p["bler"] <= target_bler for p in prior):
                     raise RuntimeError(
-                        f"探底中链路失效而未观察到 BLER FAIL: {first_lost.get('link_abort_reason')}"
+                        f"探底中链路失效而未观察到 {label} FAIL: {first_lost.get('link_abort_reason')}"
                     )
             if all(b <= target_bler for b in blers):
                 raise RuntimeError(
-                    "BLER 全程低于目标且扫至功率下限，未找到有效 FAIL 边界，灵敏度结果无效"
+                    f"{label} 全程低于目标且扫至功率下限，未找到有效 FAIL 边界，灵敏度结果无效"
                 )
+            return
 
     async def _measure_step_throughput(self, measurements_per_step: int) -> float:
         """仪表测试模式：按应用笔记用 TPUT? PER 换算等效 BLER。"""
@@ -825,33 +1075,264 @@ class MT8821C(BaseCallBox):
             return self._resolve_bler_fallback()
         return self._throughput_text_to_bler(text)
 
+    async def _wait_ber_samples(self, sample_target: int) -> str | None:
+        """Continuous 重启后等待采样。
+
+        ber_wait_full_sample=true：等到 BERTRANSMIT≈Number of Sample（更准更慢）
+        默认 false：短稳定等待后读 BER?（Continuous 重启积分窗，适合探底扫功率）
+        """
+        if not self._profile.get("ber_wait_full_sample", False):
+            settle = float(self._profile.get("ber_point_settle_s", 2.0))
+            await asyncio.sleep(settle)
+            self._trace_lab(
+                "# ber continuous settle",
+                f"sleep {settle:.1f}s after BER_MEAS ON (not full {sample_target} bits)",
+                ok=True,
+            )
+            return None
+
+        sample_target = max(1, int(sample_target))
+        timeout_s = min(90.0, max(3.0, sample_target / 2000.0 * 8.0))
+        deadline = time.monotonic() + timeout_s
+        last_tx: str | None = None
+        while time.monotonic() < deadline:
+            last_tx = await self._try_query_many(["BERTRANSMIT?"])
+            if last_tx:
+                try:
+                    tx = float(str(last_tx).split(",")[0].strip())
+                    self._trace_lab("BERTRANSMIT?", str(last_tx).strip(), ok=True)
+                    if tx >= sample_target * 0.95:
+                        return last_tx
+                except ValueError:
+                    pass
+            await asyncio.sleep(0.5)
+        if last_tx:
+            self._trace_lab("BERTRANSMIT?", f"{last_tx} (timeout wait)", ok=True)
+        else:
+            self._trace_lab("BERTRANSMIT?", "(no response, fallback settle)", ok=False)
+            await asyncio.sleep(min(5.0, timeout_s))
+        return last_tx
+
+    async def _poll_ber_during_sample(
+        self, sample_target: int
+    ) -> tuple[float, str | None, bool]:
+        """Continuous 采样窗内快速 BER?：任一次超门限即 early-fail。
+
+        返回 (ber, raw, early_fail)。
+        """
+        target = self._lab_trace_target
+        if target is None:
+            target = 0.001
+        sample_target = max(1, int(sample_target))
+        interval = max(0.05, float(self._profile.get("ber_poll_interval_s", 0.2)))
+        min_tx = max(0, int(self._profile.get("ber_poll_min_transmit", 100)))
+        timeout_s = min(120.0, max(8.0, sample_target / 1500.0 * 10.0))
+        deadline = time.monotonic() + timeout_s
+        queries = self._render_commands(
+            "bler_query", measurements_per_step=sample_target
+        ) or ["BER?"]
+
+        self._trace_lab(
+            "# ber poll during sample",
+            (
+                f"target={target} sample={sample_target} "
+                f"interval={interval:.2f}s min_tx={min_tx} timeout={timeout_s:.1f}s"
+            ),
+            ok=True,
+        )
+
+        last_text: str | None = None
+        last_ber = 0.0
+        max_ber = 0.0
+        poll_n = 0
+        last_tx = 0.0
+        while time.monotonic() < deadline:
+            tx_raw = await self._try_query_many(["BERTRANSMIT?"])
+            if tx_raw:
+                try:
+                    last_tx = float(str(tx_raw).split(",")[0].strip())
+                except ValueError:
+                    pass
+
+            text = await self._try_query_many(queries)
+            poll_n += 1
+            if text is None:
+                await asyncio.sleep(interval)
+                continue
+            if "999999" in str(text):
+                self._trace_lab(
+                    queries[0],
+                    f"poll#{poll_n} raw={text!r} tx≈{last_tx:.0f} (abnormal skip)",
+                    ok=False,
+                )
+                await asyncio.sleep(interval)
+                continue
+
+            ber = self._parse_ber_value(text)
+            last_text = text
+            last_ber = ber
+            max_ber = max(max_ber, ber)
+            gate_ready = last_tx >= float(min_tx)
+            exceeded = gate_ready and ber >= target
+            self._trace_lab(
+                queries[0],
+                (
+                    f"poll#{poll_n} raw={text!r} ber={ber:.6f} ({ber * 100:.4g}%) "
+                    f"tx≈{last_tx:.0f}/{sample_target} "
+                    f"gate_ready={gate_ready} fail={exceeded}"
+                ),
+                ok=True,
+                parsed_ber=ber,
+                target_ber=target,
+                passed=not exceeded if gate_ready else None,
+            )
+            if exceeded:
+                logger.info(
+                    "MT8821C BER early-fail poll#%s ber=%.6f tx≈%.0f target=%.6f",
+                    poll_n,
+                    ber,
+                    last_tx,
+                    target,
+                )
+                return ber, last_text, True
+
+            if last_tx >= sample_target * 0.95:
+                self._trace_lab(
+                    "BERTRANSMIT?",
+                    f"{tx_raw} (sample complete, max_ber={max_ber:.6f})",
+                    ok=True,
+                )
+                return last_ber, last_text, False
+
+            await asyncio.sleep(interval)
+
+        self._trace_lab(
+            "# ber poll timeout",
+            f"polls={poll_n} last_tx≈{last_tx:.0f} last_ber={last_ber:.6f}",
+            ok=False,
+        )
+        if last_text is None:
+            raise RuntimeError("BER 采样窗轮询超时且无有效 BER?")
+        # 超时仍按末次 BER 判定（与 sweep pass_condition 一致）
+        return last_ber, last_text, last_ber >= target
+
     async def _measure_step_bler(self, measurements_per_step: int) -> float:
+        mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
         measure_cmds = self._render_profile_commands(
             self._profile.get("bler_measure") or [],
             measurements_per_step=measurements_per_step,
         )
+        if mode == "ber":
+            # WCDMA：Continuous。每点确保 CONTS，再重启积分窗（非 LTE Single/SWP）
+            measure_cmds = [
+                c
+                for c in measure_cmds
+                if c
+                and not re.match(r"^\s*SWP\b", c, re.IGNORECASE)
+                and "TPUT" not in c.upper()
+            ]
+            restart = ["CONTS", "BER_MEAS OFF", "BER_MEAS ON"]
+            await self._try_write_many(restart, label="ber_restart_continuous")
+            for cmd in restart:
+                self._trace_lab(cmd, "(write ok)", ok=True)
+
+            if self._profile.get("ber_poll_during_sample", False):
+                bler, text, early_fail = await self._poll_ber_during_sample(
+                    measurements_per_step
+                )
+                self._last_bler_raw = text
+                self._last_bler_abnormal = False
+                target = self._lab_trace_target
+                passed = bler < target if target is not None else None
+                self._trace_lab(
+                    "# ber point result",
+                    (
+                        f"early_fail={early_fail} ber={bler:.6f} "
+                        f"target={target} pass={passed}"
+                    ),
+                    ok=True,
+                    parsed_ber=bler,
+                    target_ber=target,
+                    passed=passed,
+                )
+                callstat, raw_cs = await self.query_callstat()
+                self._trace_lab(
+                    "CALLSTAT?",
+                    f"{(raw_cs or '').strip()} (code={callstat})",
+                    ok=True,
+                    parsed_code=callstat,
+                )
+                return bler
+
+            await self._wait_ber_samples(measurements_per_step)
         if measure_cmds:
             await self._try_write_many(measure_cmds, label="bler_measure")
+            for cmd in measure_cmds:
+                self._trace_lab(cmd, "(write ok)", ok=True)
 
-        text = await self._try_query_many(
-            self._render_commands(
-                "bler_query", measurements_per_step=measurements_per_step
-            )
+        queries = self._render_commands(
+            "bler_query", measurements_per_step=measurements_per_step
         )
+        text = await self._try_query_many(queries)
         self._last_bler_raw = text
         self._last_bler_abnormal = False
         if text is None:
             self._last_bler_abnormal = True
-            raise RuntimeError("BLER 查询超时")
+            self._trace_lab(queries[0] if queries else "BER?", "(timeout)", ok=False)
+            raise RuntimeError("BLER/BER 查询超时")
         if "999999" in str(text):
             self._last_bler_abnormal = True
-        bler = self._parse_bler_value(text)
-        logger.info("MT8821C TPUT_BLER? -> %r (bler=%.4f)", text, bler)
+        if mode == "ber":
+            bler = self._parse_ber_value(text)
+            logger.info("MT8821C BER? -> %r (ber=%.6f)", text, bler)
+        else:
+            bler = self._parse_bler_value(text)
+            logger.info("MT8821C TPUT_BLER? -> %r (bler=%.4f)", text, bler)
+
+        target = self._lab_trace_target
+        passed = (bler < target) if target is not None else None
+        gate = (
+            f"target={target} ({(target or 0) * 100:.4g}%) "
+            f"ber={bler:.6f} ({bler * 100:.4g}%) "
+            f"pass={passed}"
+            if target is not None
+            else f"ber={bler:.6f}"
+        )
+        self._trace_lab(
+            queries[0] if queries else "BER?",
+            f"raw={text!r} | {gate}",
+            ok=not self._last_bler_abnormal,
+            parsed_ber=bler,
+            target_ber=target,
+            passed=passed,
+        )
+
+        # 链路状态
+        callstat, raw_cs = await self.query_callstat()
+        self._trace_lab(
+            "CALLSTAT?",
+            f"{(raw_cs or '').strip()} (code={callstat})",
+            ok=True,
+            parsed_code=callstat,
+        )
         return bler
 
     @staticmethod
     def _parse_bler_value(text: str) -> float:
         value = MT8821C._parse_first_float(text, default=1.0)
+        if value > 1.0:
+            return max(0.0, min(1.0, value / 100.0))
+        return max(0.0, min(1.0, value))
+
+    @staticmethod
+    def _parse_ber_value(text: str) -> float:
+        """解析 BER?：可能为 rate，或 format,rate；PER 时为百分比。"""
+        if not text:
+            return 1.0
+        floats = re.findall(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", str(text))
+        if not floats:
+            return 1.0
+        value = float(floats[-1] if len(floats) >= 2 else floats[0])
         if value > 1.0:
             return max(0.0, min(1.0, value / 100.0))
         return max(0.0, min(1.0, value))

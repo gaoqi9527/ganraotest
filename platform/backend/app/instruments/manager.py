@@ -71,7 +71,15 @@ class InstrumentManager:
             }
         elif key in self._transport_overrides:
             transport.update(self._transport_overrides[key])
-        # MT8821C 等仪表通常只允许单连接，重连前先释放旧会话
+
+        # 同一 host:port 只允许一个会话。LTE/WCDMA 是两个 profile，但共用一台 MT8821。
+        await self._disconnect_same_endpoint(
+            host=str(transport.get("host") or ""),
+            port=int(transport.get("port") or 0),
+            keep_key=key,
+        )
+
+        # 本 profile 旧会话也先释放
         if key in self._instances:
             await self._instances[key].close()
             del self._instances[key]
@@ -81,11 +89,35 @@ class InstrumentManager:
         self._instances[key] = inst
         return inst
 
+    async def _disconnect_same_endpoint(
+        self,
+        *,
+        host: str,
+        port: int,
+        keep_key: str,
+    ) -> None:
+        """断开占用同一 TCP 端点的其它仪表会话（例如 mt8821_lte ↔ mt8821_wcdma）。"""
+        if not host or not port:
+            return
+        victim_keys: list[str] = []
+        for inst_key, inst in list(self._instances.items()):
+            if inst_key == keep_key:
+                continue
+            other = self.get_active_transport(inst_key)
+            if str(other.get("host") or "") == host and int(other.get("port") or 0) == port:
+                victim_keys.append(inst_key)
+        for inst_key in victim_keys:
+            await self.disconnect(inst_key)
+
     async def get_or_connect(self, name: str) -> BaseInstrument:
         """实验室分步：已连接则复用，避免每步断开重连。"""
         key = self._resolve_instance_key(name)
         inst = self._instances.get(key)
         if inst and inst.transport.is_connected:
+            # 热更新 scpi_profile（例如 WCDMA 去掉 SWP），避免旧会话残留 LTE 命令
+            cfg = self._resolve_config(name)
+            if cfg and hasattr(inst, "configure"):
+                await inst.configure(cfg)
             return inst
         return await self.connect(name)
 

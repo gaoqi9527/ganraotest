@@ -50,6 +50,7 @@ class ChannelRunConfig:
     scenario: str = "idle"
     is_reference: bool = True
     technology: str = "LTE"
+    test_loop_mode: str = "MODE1"
     channel_label: str | None = None
     iteration: int = 0
     test_run_id: str | None = None
@@ -116,8 +117,32 @@ class SingleChannelRunner:
     def _log_step(self, steps: list[dict], name: str, ok: bool, **extra) -> None:
         steps.append({"step": name, "ok": ok, **extra})
 
+    @staticmethod
+    def _tech(cfg: ChannelRunConfig) -> str:
+        return str(getattr(cfg, "technology", "LTE") or "LTE").strip().upper()
+
+    def _connected_codes(self, inst, cfg: ChannelRunConfig) -> set[int]:
+        """业务已接通判定码：LTE=Communication(6)；WCDMA=Loop Mode。"""
+        tech = self._tech(cfg)
+        if tech == "WCDMA":
+            mode = str(getattr(cfg, "test_loop_mode", None) or "MODE1")
+            if hasattr(inst, "_loop_mode_callstat_codes"):
+                return set(inst._loop_mode_callstat_codes(mode))
+            return {7, 8, 9}
+        return {6}
+
+    def _is_connected_callstat(self, inst, cfg: ChannelRunConfig, code: int | None) -> bool:
+        if code is None:
+            return False
+        try:
+            return int(code) in self._connected_codes(inst, cfg)
+        except (TypeError, ValueError):
+            return False
+
     def _build_setup(self, cfg: ChannelRunConfig) -> InstrumentSetup:
+        tech = self._tech(cfg)
         tc: dict[str, Any] = {
+            "technology": tech,
             "output_level_dbm": cfg.output_level_dbm,
             "ext_loss": {"ul_db": cfg.ext_loss_ul_db, "dl_db": cfg.ext_loss_dl_db},
         }
@@ -127,6 +152,12 @@ class SingleChannelRunner:
             tc["ul_channel"] = int(cfg.ul_channel)
         if cfg.bandwidth_mhz is not None:
             tc["bandwidth_mhz"] = float(cfg.bandwidth_mhz)
+        elif tech == "WCDMA":
+            tc["bandwidth_mhz"] = 5.0
+        if tech == "WCDMA":
+            # 对齐分步 W6：BER_LIMIT 单位 %（target_ber 0.001 → 0.1）
+            tc["ber_limit_pct"] = round(float(cfg.target_bler) * 100.0, 4)
+            tc["test_loop_mode"] = str(getattr(cfg, "test_loop_mode", None) or "MODE1")
         return build_instrument_setup(cfg.instrument_id, cfg.band, tc)
 
     async def _run_recovery(
@@ -174,8 +205,16 @@ class SingleChannelRunner:
         for attempt in range(retries + 1):
             reuse_registration = cfg.reuse_registered_cell and attempt == 0
             if reuse_registration and hasattr(inst, "set_cell_power"):
-                # 上一个场景的下探可能已降到门限；先回退 OLVL 再切换场景。
-                await inst.set_cell_power(float(cfg.output_level_dbm))
+                # 上一个场景的下探可能已降到门限；先回退 OLVL（WCDMA 含 ILVL/BER_LIMIT）再切换场景。
+                if hasattr(inst, "apply_registration_power"):
+                    await inst.apply_registration_power(
+                        float(cfg.output_level_dbm),
+                        ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4)
+                        if self._tech(cfg) == "WCDMA"
+                        else None,
+                    )
+                else:
+                    await inst.set_cell_power(float(cfg.output_level_dbm))
                 self._log_step(
                     steps,
                     "restore_registration_power",
@@ -258,26 +297,65 @@ class SingleChannelRunner:
     ) -> None:
         retries = max(0, int(cfg.attach_retries))
         last_err = "Start Call 失败"
+        tech = self._tech(cfg)
+        is_loop_rat = tech in {"WCDMA", "GSM"}
+        connected_codes = self._connected_codes(inst, cfg)
         for attempt in range(retries + 1):
             if hasattr(inst, "_bler_session_ready"):
                 inst._bler_session_ready = False
             if hasattr(inst, "refresh_call_status"):
                 await inst.refresh_call_status()
+            # WCDMA/GSM：TESTMODE 必须在 Idle 设置，再 Start Call
+            if is_loop_rat and hasattr(inst, "enter_loopback"):
+                # 若已接通则先回 Idle
+                if hasattr(inst, "query_callstat"):
+                    code, _ = await inst.query_callstat()
+                    if code not in {0, 1, 2, None} and code is not None:
+                        if hasattr(inst, "_write_profile"):
+                            await inst._write_profile("end_call")
+                        await asyncio.sleep(2.0)
+                mode = str(getattr(cfg, "test_loop_mode", None) or "MODE1")
+                await inst.enter_loopback(mode)
+                self._log_step(steps, "enter_loopback", True, test_loop_mode=mode)
             if hasattr(inst, "start_call"):
                 await inst.start_call()
-            connected = True
-            if hasattr(inst, "wait_for_connected"):
-                connected = await inst.wait_for_connected(30.0)
+
             static = None
-            if hasattr(inst, "query_callstatic"):
-                static, _ = await inst.query_callstatic()
-            if connected and static == 6:
-                self._log_step(steps, "start_call", True, callstatic=static, attempt=attempt + 1)
+            answer_actions: list[str] = []
+            if is_loop_rat:
+                # WCDMA：TESTMODE MODE1 后起呼，等 CALLSTAT=Loop Mode，不需 ADB 接听
+                await asyncio.sleep(1.0)
+                deadline = time.monotonic() + 45.0
+                while time.monotonic() < deadline:
+                    if hasattr(inst, "query_callstat"):
+                        dynamic, _ = await inst.query_callstat()
+                        if dynamic in connected_codes:
+                            static = dynamic
+                            break
+                    await asyncio.sleep(1.0)
+            else:
+                if hasattr(inst, "wait_for_connected"):
+                    await inst.wait_for_connected(30.0)
+                if hasattr(inst, "query_callstat"):
+                    static, _ = await inst.query_callstat()
+                elif hasattr(inst, "query_callstatic"):
+                    static, _ = await inst.query_callstatic()
+
+            if static in connected_codes:
+                self._log_step(
+                    steps,
+                    "start_call",
+                    True,
+                    callstatic=static,
+                    attempt=attempt + 1,
+                    answer_actions=answer_actions or None,
+                )
                 if prepare_bler and hasattr(inst, "prepare_bler_measurement"):
                     await inst.prepare_bler_measurement(cfg.measurements_per_step)
                     self._log_step(steps, "bler_prepare", True)
                 return
-            last_err = f"Start Call 未进入 Connected，CALLSTATIC={static}"
+
+            last_err = f"Start Call 未进入 Loop Mode，CALLSTAT={static}"
             if attempt < retries:
                 rec = await self._run_recovery(
                     phone,
@@ -298,13 +376,21 @@ class SingleChannelRunner:
         cfg: ChannelRunConfig,
         steps: list[dict],
     ) -> None:
-        """S11：必须在场景已确认且业务链路 Connected 后准备 BLER。"""
+        """业务接通后准备灵敏度测量（LTE: BLER；WCDMA: BER）。"""
         if not hasattr(inst, "prepare_bler_measurement"):
             return
         if hasattr(inst, "_bler_session_ready"):
             inst._bler_session_ready = False
-        await inst.prepare_bler_measurement(cfg.measurements_per_step)
-        self._log_step(steps, "bler_prepare", True)
+        tech = self._tech(cfg)
+        if tech == "WCDMA":
+            await inst.prepare_bler_measurement(
+                cfg.measurements_per_step,
+                test_loop_mode=str(getattr(cfg, "test_loop_mode", None) or "MODE1"),
+                ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+            )
+        else:
+            await inst.prepare_bler_measurement(cfg.measurements_per_step)
+        self._log_step(steps, "bler_prepare", True, technology=tech)
 
     async def _ensure_reuse_connected_call(
         self,
@@ -317,7 +403,13 @@ class SingleChannelRunner:
     ) -> None:
         """场景复用业务连接：若上一场景探底/切场景后掉到 Idle，自动回 OLVL 并重进 Connected。"""
         if hasattr(inst, "set_cell_power"):
-            await inst.set_cell_power(float(cfg.output_level_dbm))
+            if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
+                await inst.apply_registration_power(
+                    float(cfg.output_level_dbm),
+                    ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+                )
+            else:
+                await inst.set_cell_power(float(cfg.output_level_dbm))
             self._log_step(
                 steps,
                 "restore_registration_power",
@@ -328,8 +420,8 @@ class SingleChannelRunner:
         static = None
         if hasattr(inst, "query_callstatic"):
             static, _ = await inst.query_callstatic()
-        if static == 6:
-            self._log_step(steps, "reuse_connected_call", True, callstatic=6)
+        if self._is_connected_callstat(inst, cfg, static):
+            self._log_step(steps, "reuse_connected_call", True, callstatic=static)
             return
 
         if static == 2:
@@ -355,7 +447,12 @@ class SingleChannelRunner:
             await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
         if hasattr(inst, "set_bandwidth") and setup.bandwidth_mhz:
             await inst.set_bandwidth(float(setup.bandwidth_mhz))
-        if hasattr(inst, "set_cell_power"):
+        if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
+            await inst.apply_registration_power(
+                float(cfg.output_level_dbm),
+                ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+            )
+        elif hasattr(inst, "set_cell_power"):
             await inst.set_cell_power(float(cfg.output_level_dbm))
         if hasattr(inst, "start_cell"):
             await inst.start_cell()
@@ -385,8 +482,14 @@ class SingleChannelRunner:
             static = reg_state.get("callstatic")
             if static is None and hasattr(inst, "query_callstatic"):
                 static, _ = await inst.query_callstatic()
-            if static == 6:
-                self._log_step(steps, "reuse_connected_call", True, callstatic=6, attempt=attempt + 1)
+            if self._is_connected_callstat(inst, cfg, static):
+                self._log_step(
+                    steps,
+                    "reuse_connected_call",
+                    True,
+                    callstatic=static,
+                    attempt=attempt + 1,
+                )
                 return
             if attached and static == 2:
                 await self._start_measurement_call(inst, cfg, steps, phone, persist)
@@ -482,7 +585,12 @@ class SingleChannelRunner:
                         "search_retry_after_link_lost",
                         payload={"attempt": attempt + 1, "max_attempts": retries + 1},
                     )
-                if hasattr(inst, "set_cell_power"):
+                if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
+                    await inst.apply_registration_power(
+                        float(cfg.output_level_dbm),
+                        ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+                    )
+                elif hasattr(inst, "set_cell_power"):
                     await inst.set_cell_power(float(cfg.output_level_dbm))
                 rec = await self._run_recovery(
                     phone,
@@ -515,7 +623,12 @@ class SingleChannelRunner:
             )
             return
         try:
-            if hasattr(inst, "set_cell_power"):
+            if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
+                await inst.apply_registration_power(
+                    float(cfg.output_level_dbm),
+                    ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+                )
+            elif hasattr(inst, "set_cell_power"):
                 await inst.set_cell_power(float(cfg.output_level_dbm))
             if cfg.reuse_connected_call:
                 self._log_step(
@@ -728,6 +841,7 @@ def request_to_channel_config(name: str, req) -> ChannelRunConfig:
     """Lab API 请求体 → ChannelRunConfig。"""
     inst = req.instrument
     ext = inst.ext_loss if isinstance(inst.ext_loss, dict) else {}
+    tech = str(getattr(req, "technology", None) or "LTE").strip().upper()
     return ChannelRunConfig(
         instrument_id=name,
         band=str(req.band).upper(),
@@ -737,6 +851,11 @@ def request_to_channel_config(name: str, req) -> ChannelRunConfig:
         ext_loss_dl_db=float(ext.get("dl_db", 25.0)),
         dl_channel=getattr(req, "dl_channel", None),
         ul_channel=getattr(req, "ul_channel", None),
+        bandwidth_mhz=(
+            float(getattr(req, "bandwidth_mhz"))
+            if getattr(req, "bandwidth_mhz", None) is not None
+            else (5.0 if tech == "WCDMA" else None)
+        ),
         target_bler=float(req.target_bler),
         sweep_start_dbm=float(req.sweep_start_dbm),
         sweep_stop_dbm=float(req.sweep_stop_dbm or -120.0),
@@ -744,4 +863,6 @@ def request_to_channel_config(name: str, req) -> ChannelRunConfig:
         measurements_per_step=int(req.measurements_per_step),
         debounce_repeat_count=int(req.debounce_repeat_count),
         wait_registration_s=float(req.wait_registration_s),
+        technology=tech,
+        test_loop_mode=str(getattr(req, "test_loop_mode", None) or "MODE1").strip().upper(),
     )

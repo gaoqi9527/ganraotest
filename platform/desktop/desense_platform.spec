@@ -62,7 +62,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name="DesensePlatform4",
+    name="DesensePlatform6",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

@@ -170,6 +170,17 @@ class PhoneController:
     async def stop_all_scenarios(self) -> None:
         await self._broadcast(ACTION_STOP)
 
+    async def disable_temperature_warning(self) -> str:
+        """关闭系统高温告警弹窗（Nothing/OEM：show_temperature_warning=0）。"""
+        return await self._adb(
+            "shell",
+            "settings",
+            "put",
+            "global",
+            "show_temperature_warning",
+            "0",
+        )
+
     async def screen_off(self) -> None:
         """Force display sleep without toggling the current screen state."""
         await self._adb("shell", "input", "keyevent", "223")  # KEYCODE_SLEEP
@@ -318,6 +329,128 @@ class PhoneController:
         except RuntimeError:
             return False
 
+    async def get_voice_call_state(self) -> str:
+        """读取手机语音呼叫状态：ringing / active / idle / unknown。
+
+        优先 telephony.registry 的 mCallState（0=idle, 1=ringing, 2=offhook），
+        再用 dumpsys telecom 的 Call state 兜底。
+        """
+        # telephony.registry：多卡时任一路 ringing/active 即视为有呼叫
+        try:
+            reg = await self._adb("shell", "dumpsys", "telephony.registry")
+        except RuntimeError:
+            reg = ""
+        codes: list[int] = []
+        for line in reg.splitlines():
+            text = line.strip()
+            if text.startswith("mCallState="):
+                try:
+                    codes.append(int(text.split("=", 1)[1].strip().split()[0]))
+                except ValueError:
+                    pass
+        if 1 in codes:
+            return "ringing"
+        if 2 in codes:
+            return "active"
+
+        try:
+            telecom = await self._adb("shell", "dumpsys", "telecom")
+        except RuntimeError:
+            telecom = ""
+        # 当前呼叫列表常见形态：[Call id=TC@N, state=RINGING|ACTIVE, ...]
+        if re.search(r"\[Call id=TC@\d+, state=RINGING\b", telecom):
+            return "ringing"
+        if re.search(r"\[Call id=TC@\d+, state=ACTIVE\b", telecom):
+            return "active"
+        if "mCallState=" in reg or "Call id=TC@" in telecom:
+            return "idle"
+        return "unknown"
+
+    async def answer_incoming_call_once(self, *, wake: bool = True) -> list[str]:
+        """尝试接听一次来电（WCDMA/GSM Termination：仪表 CALLSA 后手机需接听）。
+
+        只用 WAKEUP + CALL，避免走 screen_on()（HOME/返回手势可能关掉来电界面）。
+        """
+        actions: list[str] = []
+        if wake:
+            if await self._adb_ok("shell", "input", "keyevent", "224"):  # KEYCODE_WAKEUP
+                actions.append("wakeup")
+            await asyncio.sleep(0.25)
+        # KEYCODE_CALL — 本机实测对响铃来电有效
+        if await self._adb_ok("shell", "input", "keyevent", "5"):
+            actions.append("keyevent_call")
+        # 备用：TelephonyManager.answerRingingCall 事务号（版本可能不同）
+        if await self._adb_ok("shell", "service", "call", "phone", "5"):
+            actions.append("service_call_phone_5")
+        return actions
+
+    async def wait_ringing_and_answer(
+        self,
+        *,
+        timeout_s: float = 30.0,
+        poll_s: float = 1.0,
+    ) -> dict:
+        """等待手机进入 ringing，再 ADB 接听，直到 active 或超时。
+
+        若已是 active（已接通）直接成功；未检测到来电则不会盲目发接听键。
+        """
+        timeout_s = max(5.0, float(timeout_s))
+        poll_s = max(0.4, float(poll_s))
+        deadline = asyncio.get_running_loop().time() + timeout_s
+        saw_ringing = False
+        answer_actions: list[str] = []
+        states: list[str] = []
+        answer_round = 0
+
+        while asyncio.get_running_loop().time() < deadline:
+            state = await self.get_voice_call_state()
+            states.append(state)
+            if state == "active":
+                return {
+                    "ok": True,
+                    "phone_state": state,
+                    "saw_ringing": saw_ringing or True,
+                    "answer_actions": answer_actions,
+                    "states": states[-12:],
+                }
+            if state == "ringing":
+                saw_ringing = True
+                answer_round += 1
+                batch = await self.answer_incoming_call_once(wake=(answer_round == 1))
+                answer_actions.extend(f"{a}#{answer_round}" for a in batch)
+            elif saw_ringing:
+                # 刚发过接听，状态可能短暂 unknown/idle，再补一次
+                answer_round += 1
+                batch = await self.answer_incoming_call_once(wake=False)
+                answer_actions.extend(f"{a}#{answer_round}" for a in batch)
+            await asyncio.sleep(poll_s)
+
+        return {
+            "ok": False,
+            "phone_state": states[-1] if states else "unknown",
+            "saw_ringing": saw_ringing,
+            "answer_actions": answer_actions,
+            "states": states[-12:],
+        }
+
+    async def answer_incoming_call(
+        self,
+        *,
+        attempts: int = 10,
+        interval_s: float = 1.5,
+        wake_first: bool = True,
+    ) -> dict:
+        """在超时窗口内重复尝试接听来电（不先判断 ringing，兼容旧调用）。"""
+        attempts = max(1, int(attempts))
+        interval_s = max(0.3, float(interval_s))
+        all_actions: list[str] = []
+        for i in range(attempts):
+            batch = await self.answer_incoming_call_once(wake=(wake_first and i == 0) or False)
+            all_actions.extend(f"{a}#{i + 1}" for a in batch)
+            if i + 1 < attempts:
+                await asyncio.sleep(interval_s)
+        return {"attempts": attempts, "actions": all_actions}
+
     def _resolve_module(self, state: PhoneState) -> str | None:
         """将 YAML phone_state 映射为 EMC TestModule id。"""
         if state.emc_module:
@@ -375,7 +508,8 @@ class PhoneController:
         await self.wait_for_module_ready(module_id)
         await asyncio.sleep(0.5)
         # 对“灭屏场景”（如振动/灯带）强制回到黑屏，避免与 APK 常亮策略冲突。
-        if state.screen == "off":
+        # music 播放期间不强制灭屏，保留 APK/系统自身的显示策略。
+        if state.screen == "off" and module_id != "music":
             await self.screen_off()
 
     async def get_current_state(self) -> PhoneState:

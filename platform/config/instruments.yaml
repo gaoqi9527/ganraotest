@@ -18,9 +18,15 @@ instruments:
         - "PRESET"
       select_lte:
         - "STDSEL LTE"
+      # 同一台 MT8821 可切制式；WCDMA 分步若误选本 profile 也能下发
+      select_wcdma:
+        - "STDSEL WCDMA"
+      select_rat:
+        - "STDSEL WCDMA"
       set_sim_model:
         - "SIMMODELNUM {sim_model}"
       set_ext_loss:
+        # LTE：总开关 EXTLOSSW（勿用 WCDMA 的 DLEXTLOSSW/ULEXTLOSSW）
         - "EXTLOSSW ON"
         - "ULEXTLOSS {ext_loss_ul_db:.0f}"
         - "DLEXTLOSS {ext_loss_dl_db:.0f}"
@@ -84,6 +90,116 @@ instruments:
           - "SWP"
         bler_query:
           - "TPUT? PER"
+
+  # WCDMA：先打通 B1 Mid（UL 9750 / DL 10700）灵敏度探底
+  mt8821_wcdma:
+    name: "MT8821 (WCDMA)"
+    instrument_type: mt8821c
+    transport:
+      type: tcpip_raw
+      host: "192.168.20.4"
+      port: 56001
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    scpi_profile:
+      preset:
+        - "PRESET"
+      select_wcdma:
+        - "STDSEL WCDMA"
+      select_rat:
+        - "STDSEL WCDMA"
+      set_sim_model:
+        - "SIMMODELNUM {sim_model}"
+        - "INTEGRITY ON"
+      set_ext_loss:
+        - "DLEXTLOSSW ON"
+        - "ULEXTLOSSW ON"
+        - "DLEXTLOSS {ext_loss_dl_db:.0f}"
+        - "ULEXTLOSS {ext_loss_ul_db:.0f}"
+      # Band I 用 AUTO；其它频段用 BANDIND THREE/EIGHT/...
+      set_band:
+        - "BANDIND {band_ind}"
+        - "DLCHAN {dl_channel}"
+        - "ULCHAN {ul_channel}"
+      set_bandwidth: []
+      set_cell_power:
+        - "OLVL {power_dbm:.1f}"
+        - "ILVL 30.0"
+      # RX Measurement → Bit Error Rate → BER Upper Limit（单位 %）
+      # 0.1 = 0.1%，对应平台目标 BER 比率 0.001
+      set_ber_limit:
+        - "BER_LIMIT {ber_limit_pct}"
+      # 扫功率仅改下行电平；WCDMA 无 LTE 的 SWP
+      set_cell_power_sweep:
+        - "OLVL {power_dbm:.1f}"
+      activate_cell:
+        - "CALLPROC ON"
+        - "CALLSO"
+      stop_cell:
+        - "CALLPROC OFF"
+      start_call:
+        - "CALLSA"
+      end_call:
+        - "CALLSO"
+      refresh_call:
+        - "CALLRFR"
+      enter_loopback:
+        - "TESTMODE {test_loop_mode}"
+      connection_state_query:
+        - "CALLSTAT?"
+      connected_tokens: ["2"]
+      # 驻网闸门：仅 Idle(Regist)=2
+      callstat_registered_codes: [2]
+      callstat_registered_code: 2
+      callstat_idle_code: 1
+      # BER/Desense 目标：Loop Mode（7–12），不是语音 Communication(6)
+      # 手册：6=Communication(语音) 7=Loop Mode 1 10=Loop Mode 2
+      callstat_connected_codes: [7, 8, 9, 10, 11, 12]
+      callstat_loop_mode1_codes: [7, 8, 9]
+      callstat_loop_mode2_codes: [10, 11, 12]
+      callstat_voice_code: 6
+      # WCDMA 远程手册无 CALLSTATIC?（LTE 用）；扫功率里发会报 Undefined command
+      use_callstatic: false
+      sensitivity_mode: ber
+      sensitivity_settle_s: 2.0
+      sensitivity_fine_step_db: 0.2
+      sensitivity_max_fine_steps: 5
+      connection_check_timeout_s: 3.0
+      default_test_loop_mode: MODE1
+      default_ber_limit_pct: 0.1
+      # Continuous 探底：须先 CONTS，再 BER_MEAS ON；每点 BER_MEAS OFF→ON 后快查 BER?
+      ber_poll_during_sample: true
+      ber_poll_interval_s: 0.2
+      # 发送比特过少时 BER 抖动大，达到该数后再做超门限判定（0=立即判定）
+      ber_poll_min_transmit: 100
+      ber_wait_full_sample: false
+      ber_point_settle_s: 2.0
+      # TESTMODE 必须在 Off/Idle 设置；接通后只能配 BER 测量参数
+      # 对齐分步 W13：Limit/Sample/Input + Continuous + BER_MEAS ON
+      bler_prepare:
+        - "BER_LIMIT {ber_limit_pct}"
+        - "BER_SAMPLE {measurements_per_step}"
+        - "BER_MEASINPUT RF"
+        - "CONTS"
+        - "BER_MEAS ON"
+      # WCDMA BER 为 Continuous：改 OLVL 后直接 BER?，禁止 LTE 的 SWP
+      bler_measure: []
+      bler_query:
+        - "BER?"
+      # 首轮打通：先不做 LTE 式 RSRP/TX 门禁
+      rsrp_query: []
+      tx_power_query: []
+      skip_rsrp_query: true
+      skip_tx_power_guard: true
+      olvl_floor_dbm: -120.0
+      min_tx_power_dbm: -50.0
+      per_query_timeout_s: 15.0
+      connect_probe_timeout_s: 10.0
+      assume_connected_when_unknown: false
+      bler_fallback: null
+      bler_gray_low: 0.0008
+      bler_gray_high: 0.0012
 
   mt8000_nr:
     name: "MT8000 (NR)"

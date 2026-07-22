@@ -30,6 +30,9 @@ class InstrumentSetup:
     cell_id: int | None = None
     ext_loss_ul_db: float | None = None
     ext_loss_dl_db: float | None = None
+    # WCDMA W6：BER Upper Limit（单位 %）；LTE 可忽略
+    ber_limit_pct: float | None = None
+    test_loop_mode: str | None = None
 
 
 def resolve_instrument_id(name_or_id: str) -> str:
@@ -90,7 +93,7 @@ def build_instrument_setup(
 
     # Phase2 优先级：testcase > instrument.yaml > lab_system.yaml
     return InstrumentSetup(
-        technology=band_cfg.technology,
+        technology=str(tc.get("technology") or band_cfg.technology),
         band=band_name,
         dl_channel=int(dl),
         ul_channel=int(ul),
@@ -105,4 +108,12 @@ def build_instrument_setup(
         cell_id=_system_value(system, "cell_id"),
         ext_loss_ul_db=ext_tc.get("ul_db", default_loss),
         ext_loss_dl_db=ext_tc.get("dl_db", default_loss),
+        ber_limit_pct=(
+            float(tc["ber_limit_pct"]) if tc.get("ber_limit_pct") is not None else None
+        ),
+        test_loop_mode=(
+            str(tc["test_loop_mode"]).strip().upper()
+            if tc.get("test_loop_mode")
+            else None
+        ),
     )

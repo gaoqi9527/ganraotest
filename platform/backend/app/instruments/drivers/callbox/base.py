@@ -1,7 +1,7 @@
 """Abstract base class for call box instruments (CMW500, CMX500, etc.)."""
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from app.instruments.base import BaseInstrument
@@ -18,6 +18,8 @@ class SensitivityResult:
     sweep_data: list[dict]  # [{power_dbm, bler, subframes, rsrp_report?}, ...]
     measurement_time_s: float
     sensitivity_rsrp_report: float | None = None  # 5% BLER 灵敏度点对应的 RSRP 原始报码
+    # 分步调试：每点 SCPI / 判据过程（供前端 SCPI 日志窗）
+    scpi_trace: list[dict] = field(default_factory=list)
 
 
 class BaseCallBox(BaseInstrument, ABC):

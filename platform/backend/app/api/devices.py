@@ -68,6 +68,22 @@ async def verify_emc_test_apk(request: DeviceActionRequest):
     }
 
 
+@router.post("/disable-temperature-warning")
+async def disable_temperature_warning(request: DeviceActionRequest):
+    """关闭手机系统高温告警弹窗：settings put global show_temperature_warning 0。"""
+    phone = PhoneController(request.phone_serial)
+    try:
+        output = await phone.disable_temperature_warning()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"关闭高温告警失败: {exc}") from exc
+    return {
+        "status": "ok",
+        "phone_serial": request.phone_serial,
+        "command": "settings put global show_temperature_warning 0",
+        "output": (output or "").strip(),
+    }
+
+
 @router.post("/scenario-debug")
 async def debug_apk_scenario(request: ScenarioDebugRequest):
     """Stop the prior scenario and run one exact APK TestModule through ADB."""

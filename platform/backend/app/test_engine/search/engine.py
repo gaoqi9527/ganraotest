@@ -311,7 +311,7 @@ class SearchEngine:
             probe = round(float(start_power) - cfg.fine_step, 1)
         else:
             probe = round(float(start_power), 1)
-        stop_after_fails = max(2, min(3, int(cfg.debounce_repeat_count)))
+        stop_after_fails = max(1, min(3, int(cfg.debounce_repeat_count or 1)))
         max_steps = max(1, int(cfg.max_fine_steps))
         steps_done = 0
 

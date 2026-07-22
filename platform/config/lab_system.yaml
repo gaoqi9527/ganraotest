@@ -14,3 +14,12 @@ instruments:
     auth: true
     tac: 12345
     cell_id: 1
+
+  mt8821_wcdma:
+    sim_profile: SIM1
+    sim_model: "p0250"
+    mcc: "460"
+    mnc: "01"
+    auth: true
+    tac: 12345
+    cell_id: 1

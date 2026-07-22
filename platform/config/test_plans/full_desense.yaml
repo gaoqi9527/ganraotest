@@ -18,6 +18,14 @@ settings:
 technologies:
   - name: LTE
     bands: [B1, B3, B5, B7, B8, B20, B28, B38, B40, B41]
+  - name: WCDMA
+    # 矩阵：Excel 全部 band × L/M/H(top3) × 全场景；无扫频
+    bands: [B1, B2, B4, B5, B6, B8, B19]
+    settings:
+      target_ber: 0.001
+      measurements_per_step: 10000
+      test_loop_mode: MODE1
+      channel_mode: top3
   - name: NR
     bands: [N1, N3, N28, N41, N77, N78, N79]
 
@@ -33,32 +41,55 @@ scenarios:
     phone_state:
       screen: on
 
-  - name: rear_camera
-    display_name: "rear_camera（后摄录像）"
-    phone_state:
-      emc_module: rear_camera
-      screen: on
-
-  - name: vibrator
-    display_name: "vibrator（振动）"
-    phone_state:
-      emc_module: vibrator
-      screen: off
-
-  - name: music
-    display_name: "music（音乐播放）"
-    phone_state:
-      emc_module: music
-      screen: off
-
   - name: cpu_stress
     display_name: "cpu_stress（CPU 满载）"
     phone_state:
       emc_module: cpu_stress
       screen: on
 
+  - name: music
+    display_name: "music（音乐播放）"
+    phone_state:
+      emc_module: music
+
+  - name: front_camera
+    display_name: "front_camera（前摄录像）"
+    phone_state:
+      emc_module: front_camera
+      screen: on
+
+  - name: rear_camera
+    display_name: "rear_camera（后摄录像）"
+    phone_state:
+      emc_module: rear_camera
+      screen: on
+
+  - name: wide_preview
+    display_name: "wide_preview（广角预览）"
+    phone_state:
+      emc_module: wide_preview
+      screen: on
+
+  - name: tele_preview
+    display_name: "tele_preview（长焦预览）"
+    phone_state:
+      emc_module: tele_preview
+      screen: on
+
+  - name: flashlight
+    display_name: "flashlight（闪光灯）"
+    phone_state:
+      emc_module: flashlight
+      screen: off
+
   - name: glyph_torch
     display_name: "glyph_torch（灯带常亮）"
     phone_state:
       emc_module: glyph_torch
+      screen: off
+
+  - name: vibrator
+    display_name: "vibrator（振动）"
+    phone_state:
+      emc_module: vibrator
       screen: off

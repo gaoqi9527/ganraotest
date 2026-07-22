@@ -17,7 +17,12 @@ from app.config import load_yaml_config
 from app.test_engine.band_checklist import get_checklist_scan_range
 from app.lab_sessions import get_session, list_sessions, save_session, update_session
 from app.models import SessionLocal, TestRun, now_utc, get_db
-from app.services.band_index import BAND_INDEX_WORKBOOK, build_matrix_tasks, load_lte_band_index
+from app.services.band_index import (
+    build_matrix_tasks,
+    load_band_index,
+    normalize_technology,
+    workbook_for,
+)
 from app.services.lab_run_control import lab_run_control
 from app.services.lab_resume import (
     finalize_lab_run,
@@ -94,7 +99,7 @@ LAB_STEPS = [
     {
         "id": "ext_loss",
         "title": "S4 线损",
-        "description": "EXTLOSSW ON + ULEXTLOSS + DLEXTLOSS",
+        "description": "DLEXTLOSSW/ULEXTLOSSW ON + DLEXTLOSS + ULEXTLOSS",
         "profile_key": "set_ext_loss",
     },
     {
@@ -160,6 +165,111 @@ LAB_STEPS = [
     },
 ]
 
+# WCDMA 分步：固定先打通 B1 Mid（UL 9750 / DL 10700）
+WCDMA_DEFAULT_BAND = "B1"
+WCDMA_DEFAULT_UL = 9750
+WCDMA_DEFAULT_DL = 10700
+
+WCDMA_LAB_STEPS = [
+    {
+        "id": "connect",
+        "title": "W0 连接",
+        "description": "TCP 连接 MT8821（WCDMA）",
+        "special": "connect",
+    },
+    {
+        "id": "preset",
+        "title": "W1 PRESET",
+        "description": "PRESET",
+        "profile_key": "preset",
+    },
+    {
+        "id": "select_rat",
+        "title": "W2 STDSEL WCDMA",
+        "description": "STDSEL WCDMA（需 MX882100C）",
+        "profile_key": "select_wcdma",
+    },
+    {
+        "id": "sim_model",
+        "title": "W3 白卡 SIM",
+        "description": "SIMMODELNUM + INTEGRITY ON",
+        "profile_key": "set_sim_model",
+    },
+    {
+        "id": "ext_loss",
+        "title": "W4 线损",
+        "description": "DLEXTLOSSW/ULEXTLOSSW ON + DLEXTLOSS + ULEXTLOSS",
+        "profile_key": "set_ext_loss",
+    },
+    {
+        "id": "band",
+        "title": "W5 B1 Mid 信道",
+        "description": "BANDIND AUTO + DLCHAN 10700 + ULCHAN 9750",
+        "profile_key": "set_band",
+    },
+    {
+        "id": "power",
+        "title": "W6 下行功率 / BER Limit",
+        "description": "OLVL + ILVL 30 + BER_LIMIT（默认 0.1%，对应目标 BER=0.001）",
+        "profile_keys": ["set_cell_power", "set_ber_limit"],
+    },
+    {
+        "id": "activate",
+        "title": "W7 起小区",
+        "description": "CALLPROC ON + CALLSO",
+        "profile_key": "activate_cell",
+    },
+    {
+        "id": "callstat",
+        "title": "W8 驻网状态",
+        "description": "CALLSTAT?（2=Idle Regist）",
+        "profile_key": "connection_state_query",
+        "query_only": True,
+    },
+    {
+        "id": "wait_registration",
+        "title": "W9 等待驻网",
+        "description": "轮询 CALLSTAT? 至已注册",
+        "special": "wait_registration",
+    },
+    {
+        "id": "enter_loopback",
+        "title": "W10 Test Loop",
+        "description": "Idle 下 TESTMODE MODE1（OFF=语音；MODE1=Loop Mode1）",
+        "special": "enter_loopback",
+    },
+    {
+        "id": "start_call",
+        "title": "W11 Start Call",
+        "description": "CALLSA（仪表寻呼；须已设 TESTMODE MODE1）",
+        "profile_key": "start_call",
+    },
+    {
+        "id": "answer_call",
+        "title": "W12 等待 Loop Mode1",
+        "description": "轮询 CALLSTAT? 至 7（Loop Mode 1；无需 ADB 接听）",
+        "special": "answer_call",
+    },
+    {
+        "id": "ber_prepare",
+        "title": "W13 BER 准备",
+        "description": "BER_SAMPLE + BER_MEASINPUT RF + CONTS + BER_MEAS ON",
+        "special": "bler_prepare",
+    },
+    {
+        "id": "read_ber",
+        "title": "W14 读 BER",
+        "description": "BER?（当前 OLVL）",
+        "special": "read_bler",
+    },
+    {
+        "id": "ber_sweep",
+        "title": "W15 BER 扫功率",
+        "description": "逐点 OLVL↓ → CONTS + BER_MEAS OFF→ON → 采样中快查 BER?（超门限即 fail）",
+        "special": "bler_sweep",
+    },
+]
+
 
 class LabInstrumentConfig(BaseModel):
     # 注网默认用较强电平（-55）；灵敏度扫功率另用 sweep_*，勿把注网功率设到太弱
@@ -178,6 +288,7 @@ class LabConnectRequest(BaseModel):
 
 class LabStepRequest(BaseModel):
     band: str = "B3"
+    technology: str = "LTE"
     instrument: LabInstrumentConfig = Field(default_factory=LabInstrumentConfig)
     timeout_s: float = 3.0
     wait_registration_s: float = 30.0
@@ -192,6 +303,12 @@ class LabStepRequest(BaseModel):
     channel_scan_start_ul: int | None = None
     channel_scan_end_ul: int | None = None
     channel_scan_step: int | None = None
+    dl_channel: int | None = None
+    ul_channel: int | None = None
+    test_loop_mode: str = "MODE1"
+    # WCDMA/GSM Start Call（Termination）后需手机接听；分步调试与正式链路共用
+    phone_serial: str = ""
+    answer_call_timeout_s: float = 30.0
 
 
 class Phase3AcceptanceRequest(LabStepRequest):
@@ -233,6 +350,7 @@ class ScenarioChannelBatchRequest(ChannelSensitivityRequest):
 class MatrixChannelBatchRequest(BaseModel):
     """多 Band × 多信道 × 多场景矩阵探底。"""
 
+    technology: str = "LTE"  # LTE | WCDMA | GSM
     bands: list[str] = Field(default_factory=list)
     channel_mode: str  # scan | top3
     phone_serial: str = ""
@@ -248,15 +366,26 @@ class MatrixChannelBatchRequest(BaseModel):
     stabilisation_delay_s: float = 3.0
     recovery_profile: str = "default"
     iterations: int = 1
+    test_loop_mode: str = "MODE1"  # WCDMA only; LTE ignored
 
     @model_validator(mode="after")
     def _validate_matrix(self):
+        try:
+            tech = normalize_technology(self.technology)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
+        self.technology = tech
         mode = str(self.channel_mode or "").strip().lower()
         if mode not in {"scan", "top3"}:
             raise ValueError("channel_mode 必须为 scan 或 top3")
+        if tech == "WCDMA" and mode != "top3":
+            raise ValueError("WCDMA 仅支持 3 信道测试")
         self.channel_mode = mode
+        self.test_loop_mode = str(self.test_loop_mode or "MODE1").strip().upper()
+        if self.test_loop_mode not in {"MODE1", "MODE2", "OFF"}:
+            self.test_loop_mode = "MODE1"
         if not self.bands:
-            raise ValueError("请至少选择一个 LTE 频段")
+            raise ValueError(f"请至少选择一个 {tech} 频段")
         if not self.scenarios:
             raise ValueError("请至少选择一个测试场景")
         references = [scenario for scenario in self.scenarios if scenario.reference]
@@ -282,29 +411,38 @@ class LabProbeRequest(BaseModel):
 
 
 @router.get("/steps")
-def list_lab_steps():
+def list_lab_steps(technology: str = "LTE"):
+    tech = str(technology or "LTE").strip().upper()
+    if tech == "WCDMA":
+        return WCDMA_LAB_STEPS
     return LAB_STEPS
 
 
 @router.get("/band-index")
-def get_lte_band_index():
-    """从 Band/Channel Excel 读取可在测试配置页选择的 LTE Band。"""
-    if not BAND_INDEX_WORKBOOK.exists():
+def get_band_index_api(technology: str = "LTE"):
+    """从 Band/Channel Excel 读取可在测试配置页选择的频段。"""
+    try:
+        tech = normalize_technology(technology)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    path = workbook_for(tech)
+    if not path.exists():
         raise HTTPException(
             status_code=404,
-            detail=f"未找到 LTE Band 索引表: {BAND_INDEX_WORKBOOK.name}",
+            detail=f"未找到 {tech} Band 索引表: {path.name}",
         )
     try:
-        bands = load_lte_band_index()
+        bands = load_band_index(tech)
         return {
-            "technology": "LTE",
-            "source": BAND_INDEX_WORKBOOK.name,
+            "technology": tech,
+            "source": path.name,
             "bands": bands,
         }
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"读取 LTE Band 索引表失败: {exc}") from exc
+        raise HTTPException(status_code=500, detail=f"读取 {tech} Band 索引表失败: {exc}") from exc
 
 
 @router.get("/tasks/{task_id}/search-log")
@@ -623,6 +761,9 @@ async def lab_connect(name: str, req: LabConnectRequest | None = None):
         port = transport.get("port")
         idn = getattr(inst, "_idn", None)
         return {
+            "step_id": "connect",
+            "title": "连接仪表",
+            "ok": True,
             "name": resolve_instrument_id(name),
             "connected": True,
             "host": host,
@@ -632,6 +773,13 @@ async def lab_connect(name: str, req: LabConnectRequest | None = None):
             "message": f"已断开并重连 {host}:{port}"
             + (f"（{idn}）" if idn else "")
             + "，后续步骤将保持会话",
+            "results": [
+                {
+                    "command": "CONNECT",
+                    "response": f"{host}:{port}" + (f" | {idn}" if idn else ""),
+                    "ok": True,
+                }
+            ],
         }
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -778,11 +926,20 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
     if not req.phone_serial.strip():
         raise HTTPException(status_code=400, detail="请选择被测手机")
 
+    tech = normalize_technology(req.technology)
+    # LTE / WCDMA 已接入矩阵探底；GSM 仅完成频段索引。
+    if tech not in {"LTE", "WCDMA"}:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{tech} 频段与信道配置已就绪，灵敏度测量流程尚未接入",
+        )
+
     try:
         matrix_tasks = build_matrix_tasks(
             [str(band).upper() for band in req.bands],
             req.channel_mode,  # type: ignore[arg-type]
             [scenario.model_dump() for scenario in req.scenarios],
+            technology=tech,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -793,7 +950,7 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
         raise HTTPException(status_code=400, detail="矩阵任务为空，请检查频段与信道模式")
 
     notes = (
-        f"matrix-channel batch mode={req.channel_mode} "
+        f"matrix-channel batch tech={tech} mode={req.channel_mode} "
         f"bands={','.join(str(b).upper() for b in req.bands)} "
         f"tasks={len(matrix_tasks)} "
         f"scenarios={','.join(s.name for s in req.scenarios)}"
@@ -827,6 +984,8 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
             wait_registration_s=float(req.wait_registration_s),
             recovery_profile=req.recovery_profile,
             stabilisation_delay_s=max(0.0, float(req.stabilisation_delay_s)),
+            technology=tech,
+            test_loop_mode=str(req.test_loop_mode or "MODE1"),
             scenario_phone_states={
                 scenario.name: dict(scenario.phone_state) for scenario in req.scenarios
             },
@@ -841,6 +1000,7 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
             "system",
             "matrix_channel_batch_started",
             payload={
+                "technology": tech,
                 "channel_mode": req.channel_mode,
                 "bands": [str(b).upper() for b in req.bands],
                 "task_count": len(matrix_tasks),
@@ -865,6 +1025,7 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
         "test_run_id": test_run_id,
         "task_count": len(matrix_tasks),
         "channel_mode": req.channel_mode,
+        "technology": tech,
         "bands": [str(b).upper() for b in req.bands],
         "poll_url": f"/api/lab/runs/{test_run_id}/status",
         "export_url": f"/api/export/run/{test_run_id}/sensitivity.xlsx",
@@ -909,7 +1070,12 @@ async def run_phase3_acceptance(name: str, req: Phase3AcceptanceRequest):
 
 @router.post("/{name}/steps/{step_id}")
 async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
-    meta = next((s for s in LAB_STEPS if s["id"] == step_id), None)
+    tech = str(req.technology or "LTE").strip().upper()
+    step_catalog = WCDMA_LAB_STEPS if tech == "WCDMA" else LAB_STEPS
+    meta = next((s for s in step_catalog if s["id"] == step_id), None)
+    if not meta:
+        # 兼容：WCDMA 步骤 id 在未带 technology 时也可从 WCDMA 表解析
+        meta = next((s for s in LAB_STEPS + WCDMA_LAB_STEPS if s["id"] == step_id), None)
     if not meta:
         raise HTTPException(status_code=404, detail=f"未知步骤 {step_id}")
 
@@ -925,13 +1091,19 @@ async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
     if step_id == "wait_registration":
         return await _wait_registration(name, req)
 
-    if step_id == "bler_prepare":
+    if step_id == "answer_call":
+        return await _run_answer_call(name, req)
+
+    if step_id in {"bler_prepare", "ber_prepare"}:
         return await _run_bler_prepare(name, req)
 
-    if step_id == "read_bler":
+    if step_id == "enter_loopback":
+        return await _run_enter_loopback(name, req)
+
+    if step_id in {"read_bler", "read_ber"}:
         return await _run_read_bler(name, req)
 
-    if step_id == "bler_sweep":
+    if step_id in {"bler_sweep", "ber_sweep"}:
         return await _run_bler_sweep(name, req)
 
     if step_id == "band_scan":
@@ -942,16 +1114,9 @@ async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"连接失败: {exc}") from exc
 
-    setup = build_instrument_setup(
-        name,
-        req.band,
-        {
-            "output_level_dbm": req.instrument.output_level_dbm,
-            "ext_loss": req.instrument.ext_loss,
-        },
-    )
+    setup = _build_lab_step_setup(name, req)
 
-    commands = _render_step_commands(inst, meta, setup)
+    commands = _render_step_commands(inst, meta, setup, req=req)
     if not commands:
         raise HTTPException(status_code=400, detail=f"步骤 {step_id} 无可用 SCPI 命令")
 
@@ -973,6 +1138,7 @@ async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
         "step_id": step_id,
         "title": meta["title"],
         "band": req.band,
+        "technology": tech,
         "setup": asdict(setup),
         "ok": ok,
         "results": results,
@@ -1047,6 +1213,93 @@ async def _wait_registration(name: str, req: LabStepRequest) -> dict:
     }
 
 
+async def _run_answer_call(name: str, req: LabStepRequest) -> dict:
+    """W12：只等仪表进入 Loop Mode1（CALLSTAT=7），不再下发 ADB 接听。"""
+    import asyncio
+    import time
+
+    tech = str(req.technology or "WCDMA").strip().upper()
+    mode = str(req.test_loop_mode or "MODE1").strip().upper()
+    if mode not in {"MODE1", "MODE2", "OFF"}:
+        mode = "MODE1"
+
+    inst = await _get_lab_inst(name)
+    testmode_raw = None
+    try:
+        testmode_raw = (await inst.scpi_query("TESTMODE?") or "").strip()
+    except Exception:
+        testmode_raw = None
+
+    target_codes = (
+        inst._loop_mode_callstat_codes(mode)
+        if hasattr(inst, "_loop_mode_callstat_codes")
+        else ({7, 8, 9} if mode == "MODE1" else {10, 11, 12})
+    )
+    voice_code = int((getattr(inst, "_profile", {}) or {}).get("callstat_voice_code", 6))
+
+    results: list[dict] = []
+    if testmode_raw is not None:
+        results.append(
+            {
+                "command": "TESTMODE?",
+                "response": testmode_raw,
+                "ok": mode in testmode_raw.upper() if mode != "OFF" else True,
+            }
+        )
+
+    last_code: int | None = None
+    ok = False
+    deadline = time.monotonic() + max(float(req.answer_call_timeout_s), 20.0)
+    while time.monotonic() < deadline:
+        batch = await _execute_commands(inst, ["CALLSTAT?"], req.timeout_s, query_only=True)
+        for item in batch:
+            if hasattr(inst, "_parse_callstat"):
+                code = inst._parse_callstat(item.get("response"))
+                item["parsed_code"] = code
+                last_code = code
+                item["loop_mode_ok"] = code in target_codes if code is not None else False
+                if code in target_codes:
+                    ok = True
+        results.extend(batch)
+        if ok:
+            break
+        await asyncio.sleep(max(float(req.poll_interval_s), 0.5))
+
+    if ok:
+        hint = (
+            f"已进入 Loop Mode：CALLSTAT={last_code}，TESTMODE?={testmode_raw or mode}"
+        )
+    elif last_code == voice_code:
+        hint = (
+            f"当前为语音 Communication(CALLSTAT={voice_code})，不是 Loop Mode "
+            f"(期望 {sorted(target_codes)})。TESTMODE?={testmode_raw or '?'}。"
+            "请挂断后：W10 设 MODE1 → W11 CALLSA，再点 W12"
+        )
+    else:
+        hint = (
+            f"等待 Loop Mode 超时：CALLSTAT={last_code}，期望 {sorted(target_codes)}，"
+            f"TESTMODE?={testmode_raw or '?'}"
+        )
+
+    return {
+        "step_id": "answer_call",
+        "title": "W12 等待 Loop Mode1",
+        "band": req.band,
+        "technology": tech,
+        "ok": ok,
+        "connected": ok,
+        "loop_mode_ok": ok,
+        "parsed_callstat": last_code,
+        "target_callstat_codes": sorted(target_codes),
+        "test_loop_mode": mode,
+        "testmode_query": testmode_raw,
+        "results": results,
+        "hint": hint,
+        "summary": hint,
+        "message": hint,
+    }
+
+
 async def _get_lab_inst(name: str):
     try:
         return await inst_manager.get_or_connect(name)
@@ -1057,21 +1310,175 @@ async def _get_lab_inst(name: str):
 async def _run_bler_prepare(name: str, req: LabStepRequest) -> dict:
     inst = await _get_lab_inst(name)
     if not hasattr(inst, "prepare_bler_measurement"):
-        raise HTTPException(status_code=400, detail="当前仪表不支持 BLER 准备")
+        raise HTTPException(status_code=400, detail="当前仪表不支持灵敏度测量准备")
+    ber_limit_pct = round(float(req.target_bler) * 100.0, 4)
     try:
+        await inst.prepare_bler_measurement(
+            req.measurements_per_step,
+            test_loop_mode=req.test_loop_mode,
+            ber_limit_pct=ber_limit_pct,
+        )
+    except TypeError:
         await inst.prepare_bler_measurement(req.measurements_per_step)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    mode = str(req.test_loop_mode or "MODE1").strip().upper()
     cmds = inst._render_profile_commands(
         inst._profile.get("bler_prepare") or [],
         measurements_per_step=req.measurements_per_step,
+        test_loop_mode=mode,
+        ber_limit_pct=ber_limit_pct,
     )
+    title = "W13 BER 准备" if str(req.technology).upper() == "WCDMA" else "S11 BLER 准备"
     return {
-        "step_id": "bler_prepare",
-        "title": "S11 BLER 准备",
+        "step_id": "ber_prepare" if str(req.technology).upper() == "WCDMA" else "bler_prepare",
+        "title": title,
         "ok": True,
         "results": [{"command": c, "response": "(write ok)", "ok": True} for c in cmds],
         "measurements_per_step": req.measurements_per_step,
+        "test_loop_mode": mode,
+        "ber_limit_pct": ber_limit_pct,
+    }
+
+
+async def _run_enter_loopback(name: str, req: LabStepRequest) -> dict:
+    """WCDMA：TESTMODE 只能在 Call Proc=Off/Idle 时设置。
+
+    若当前已接通，先 CALLSO 回到 Idle，再设 TESTMODE；随后需重新 Start Call + 接听。
+    """
+    import asyncio
+    import time
+
+    inst = await _get_lab_inst(name)
+    if not hasattr(inst, "enter_loopback"):
+        raise HTTPException(status_code=400, detail="当前仪表不支持 Test Loop")
+    mode = str(req.test_loop_mode or "MODE1").strip().upper()
+    if mode not in {"MODE1", "MODE2", "OFF"}:
+        mode = "MODE1"
+
+    results: list[dict] = []
+    released = False
+    last_code: int | None = None
+
+    def _idle_ok(code: int | None) -> bool:
+        # 0=Off, 1=Idle, 2=Idle(Regist) — 均可设 TESTMODE
+        return code in {0, 1, 2}
+
+    if hasattr(inst, "query_callstat"):
+        last_code, raw = await inst.query_callstat()
+        results.append(
+            {
+                "command": "CALLSTAT?",
+                "response": (raw or "").strip(),
+                "ok": True,
+                "parsed_code": last_code,
+            }
+        )
+
+    connected_codes = (
+        inst._connected_callstat_codes()
+        if hasattr(inst, "_connected_callstat_codes")
+        else {6, 7, 8, 9, 10, 11, 12}
+    )
+    if last_code is not None and not _idle_ok(last_code):
+        # Communication / Test Loop / 过渡态：先挂断回 Idle
+        if hasattr(inst, "_write_profile"):
+            ok_end = await inst._write_profile("end_call")
+        else:
+            ok_end = False
+            if hasattr(inst, "scpi_write"):
+                await inst.scpi_write("CALLSO")
+                ok_end = True
+        results.append(
+            {
+                "command": "CALLSO",
+                "response": "(write ok)" if ok_end else "(failed)",
+                "ok": bool(ok_end),
+            }
+        )
+        released = True
+        deadline = time.monotonic() + 20.0
+        while time.monotonic() < deadline:
+            if hasattr(inst, "query_callstat"):
+                last_code, raw = await inst.query_callstat()
+                results.append(
+                    {
+                        "command": "CALLSTAT?",
+                        "response": (raw or "").strip(),
+                        "ok": True,
+                        "parsed_code": last_code,
+                    }
+                )
+                if _idle_ok(last_code):
+                    break
+            await asyncio.sleep(1.0)
+        if not _idle_ok(last_code):
+            raise HTTPException(
+                status_code=502,
+                detail=(
+                    f"无法回到 Idle 以设置 TESTMODE（CALLSTAT={last_code}）。"
+                    "请面板 End Call 后再试 W10"
+                ),
+            )
+
+    try:
+        await inst.enter_loopback(mode)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"{exc}。手册要求 Call Proc Status 为 Off/Idle 才能设 TESTMODE；"
+                f"当前 CALLSTAT={last_code}"
+            ),
+        ) from exc
+
+    cmds = []
+    if hasattr(inst, "_render_commands"):
+        cmds = inst._render_commands("enter_loopback", test_loop_mode=mode)
+    for cmd in cmds:
+        results.append({"command": cmd, "response": "(write ok)", "ok": True})
+
+    testmode_raw = None
+    try:
+        testmode_raw = (await inst.scpi_query("TESTMODE?") or "").strip()
+        results.append(
+            {
+                "command": "TESTMODE?",
+                "response": testmode_raw,
+                "ok": mode in (testmode_raw or "").upper(),
+            }
+        )
+    except Exception as exc:
+        results.append({"command": "TESTMODE?", "response": str(exc), "ok": False})
+
+    if testmode_raw and mode not in testmode_raw.upper():
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"TESTMODE 设置失败：期望 {mode}，实际 TESTMODE?={testmode_raw}。"
+                "未设 MODE1 时起呼会进入语音 Communication(6) 而非 Loop Mode1(7)"
+            ),
+        )
+
+    hint = (
+        f"已在 Idle 设置并确认 {mode}（CALLSTAT={last_code}，TESTMODE?={testmode_raw}）。"
+        "下一步 W11 CALLSA → W12 接听，目标 CALLSTAT=7 Loop Mode 1"
+    )
+    if released:
+        hint += "；因原状态非 Idle 已先 CALLSO，请重新起呼接听"
+
+    return {
+        "step_id": "enter_loopback",
+        "title": "W10 Test Loop",
+        "ok": True,
+        "released_to_idle": released,
+        "parsed_callstat": last_code,
+        "test_loop_mode": mode,
+        "testmode_query": testmode_raw,
+        "results": results,
+        "hint": hint,
+        "summary": hint,
+        "message": hint,
     }
 
 
@@ -1125,6 +1532,8 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
     inst = await _get_lab_inst(name)
     if not hasattr(inst, "measure_sensitivity"):
         raise HTTPException(status_code=400, detail="当前仪表不支持灵敏度扫频")
+    tech = str(req.technology or "LTE").strip().upper()
+    is_wcdma = tech == "WCDMA"
     try:
         result = await inst.measure_sensitivity(
             target_bler=req.target_bler,
@@ -1141,12 +1550,24 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
     if sensitivity_rsrp is None and result.sweep_data:
         sensitivity_rsrp = result.sweep_data[-1].get("sensitivity_rsrp_report")
 
+    title = "W15 BER 扫功率 / 灵敏度" if is_wcdma else "S13 BLER 扫功率 / 灵敏度"
+    metric = "BER" if is_wcdma else "BLER"
+    summary = (
+        f"{req.target_bler:.2%} {metric} 灵敏度 ≈ {result.sensitivity_dbm:.1f} dBm"
+        + (
+            f"，RSRP 报告值≈ {sensitivity_rsrp:.1f}"
+            if sensitivity_rsrp is not None and not is_wcdma
+            else ""
+        )
+        + f"（共 {len(result.sweep_data)} 点，跨越目标即停）"
+    )
     session = save_session(
         {
             "kind": "bler_sweep",
-            "title": "S13 BLER 扫功率 / 灵敏度",
+            "title": title,
             "instrument_id": resolve_instrument_id(name),
             "band": req.band,
+            "technology": tech,
             "output_level_dbm": req.instrument.output_level_dbm,
             "measurements_per_step": req.measurements_per_step,
             "target_bler": result.target_bler,
@@ -1158,21 +1579,53 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
             "achieved_bler": result.achieved_bler,
             "sweep_data": result.sweep_data,
             "measurement_time_s": result.measurement_time_s,
-            "summary": (
-                f"5% BLER 灵敏度 ≈ {result.sensitivity_dbm:.1f} dBm"
-                + (
-                    f"，RSRP 报告值≈ {sensitivity_rsrp:.1f}"
-                    if sensitivity_rsrp is not None
-                    else ""
-                )
-                + f"（共 {len(result.sweep_data)} 点，跨越目标即停）"
-            ),
+            "summary": summary,
+        }
+    )
+    # 让前端 SCPI 日志能看到全过程（每点 OLVL / BER_MEAS 重启 / BER? / 门限判定）
+    results: list[dict] = []
+    trace = list(getattr(result, "scpi_trace", None) or [])
+    if is_wcdma:
+        results.append(
+            {
+                "command": "# W15 BER measure style",
+                "response": (
+                    "Continuous：每点 BER_MEAS OFF→ON 后，Number of Sample 过程中快速 BER?；"
+                    "任一次 ber>=target 即该点 FAIL（早停）；采满未超则 PASS"
+                ),
+                "ok": True,
+            }
+        )
+    if trace:
+        results.extend(trace)
+    elif result.sweep_data:
+        for pt in result.sweep_data:
+            ber = float(pt.get("bler") or 0)
+            passed = ber < float(result.target_bler)
+            results.append(
+                {
+                    "command": f"OLVL {pt.get('power_dbm')}",
+                    "response": (
+                        f"BER={ber:.6f} ({ber * 100:.4g}%) "
+                        f"target={result.target_bler} pass={passed} "
+                        f"CALLSTAT={pt.get('callstat')} raw={pt.get('bler_raw')}"
+                    ),
+                    "ok": True,
+                    "passed": passed,
+                }
+            )
+    results.append(
+        {
+            "command": "# W15 summary",
+            "response": summary,
+            "ok": True,
         }
     )
     return {
-        "step_id": "bler_sweep",
-        "title": "S13 BLER 扫功率",
+        "step_id": "ber_sweep" if is_wcdma else "bler_sweep",
+        "title": "W15 BER 扫功率" if is_wcdma else "S13 BLER 扫功率",
         "ok": True,
+        "technology": tech,
         "sensitivity_dbm": result.sensitivity_dbm,
         "sensitivity_rsrp_report": sensitivity_rsrp,
         "target_bler": result.target_bler,
@@ -1181,7 +1634,14 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
         "measurement_time_s": result.measurement_time_s,
         "session_id": session["id"],
         "analysis": session.get("analysis"),
-        "summary": session["summary"],
+        "summary": summary,
+        "results": results,
+        "hint": (
+            "WCDMA：Continuous 采样中快查 BER?，任一次超门限即 fail（早停探底）"
+            if is_wcdma
+            else None
+        ),
+        "message": summary,
     }
 
 
@@ -1450,6 +1910,7 @@ async def _wait_for_initial_cell_connection(
         "band": cfg.band,
         "dl_channel": cfg.dl_channel,
         "ul_channel": cfg.ul_channel,
+        "technology": cfg.technology,
     }
     while asyncio.get_running_loop().time() < deadline:
         remaining = max(1.0, deadline - asyncio.get_running_loop().time())
@@ -1472,25 +1933,28 @@ async def _wait_for_initial_cell_connection(
             "phone_registered": phone_registered,
             "instrument_registered": instrument_registered,
             "callstatic": callstatic,
+            "technology": cfg.technology,
         }
         if phone_registered and instrument_registered:
             preflight_steps: list[dict[str, Any]] = []
             try:
                 await runner._start_measurement_call(inst, cfg, preflight_steps, phone)
                 callstatic, _ = await inst.query_callstatic()
+                connected = runner._is_connected_callstat(inst, cfg, callstatic)
                 last_state.update(
                     {
                         "callstatic": callstatic,
                         "start_call": True,
+                        "connected": connected,
                         "preflight_steps": preflight_steps,
                     }
                 )
                 if test_run_id:
                     registration_log(
-                        f"Start Call 完成 CALLSTATIC={callstatic}",
+                        f"Start Call 完成 CALLSTATIC={callstatic} connected={connected}",
                         last_state,
                     )
-                return callstatic == 6, last_state
+                return connected, last_state
             except Exception as exc:
                 last_state.update(
                     {
@@ -1509,6 +1973,46 @@ async def _wait_for_initial_cell_connection(
                 continue
         await asyncio.sleep(2.0)
     return False, last_state
+
+
+async def _disable_phone_temperature_warning(phone_serial: str, test_run_id: str | None = None) -> None:
+    """开始测试前关闭系统高温告警弹窗。"""
+    serial = (phone_serial or "").strip()
+    if not serial:
+        return
+    phone = PhoneController(serial)
+    try:
+        output = await phone.disable_temperature_warning()
+        if test_run_id:
+            db = SessionLocal()
+            try:
+                log_run_event(
+                    db,
+                    test_run_id,
+                    "system",
+                    "disable_temperature_warning",
+                    payload={
+                        "phone_serial": serial,
+                        "command": "settings put global show_temperature_warning 0",
+                        "output": (output or "").strip(),
+                    },
+                )
+            finally:
+                db.close()
+    except Exception as exc:
+        if test_run_id:
+            db = SessionLocal()
+            try:
+                log_run_event(
+                    db,
+                    test_run_id,
+                    "system",
+                    "disable_temperature_warning_failed",
+                    level="warning",
+                    payload={"phone_serial": serial, "error": str(exc)},
+                )
+            finally:
+                db.close()
 
 
 async def _run_scenario_channel_batch_bg(
@@ -1531,6 +2035,7 @@ async def _run_scenario_channel_batch_bg(
     results: list[dict[str, Any]] = []
 
     try:
+        await _disable_phone_temperature_warning(req.phone_serial, test_run_id)
         # S0：每个新的场景批次先释放旧 Raw Socket，再建立干净会话。
         await inst_manager.disconnect(name)
         await asyncio.sleep(0.5)
@@ -1623,14 +2128,23 @@ async def _run_scenario_channel_batch_bg(
 
 
 async def _soft_reconfigure_cell(inst, setup) -> None:
-    """信道/频段切换：恢复 OLVL，重配 Band/Channel/带宽，尽量不做 PRESET。"""
-    if hasattr(inst, "set_cell_power") and setup.output_level_dbm is not None:
-        await inst.set_cell_power(float(setup.output_level_dbm))
+    """信道/频段切换：对齐分步 W5–W6（Band/Chan + OLVL/ILVL/BER_LIMIT），不做 PRESET。
+
+    WCDMA 无 BANDWIDTH 命令：set_bandwidth 为空 profile 时自动跳过。
+    """
     if hasattr(inst, "set_band"):
         await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
     if hasattr(inst, "set_bandwidth") and setup.bandwidth_mhz:
+        # WCDMA：空命令会 no-op；LTE 才真正下发 BANDWIDTH
         await inst.set_bandwidth(float(setup.bandwidth_mhz))
-    if hasattr(inst, "set_cell_power") and setup.output_level_dbm is not None:
+    if setup.output_level_dbm is None:
+        return
+    if hasattr(inst, "apply_registration_power"):
+        await inst.apply_registration_power(
+            float(setup.output_level_dbm),
+            ber_limit_pct=getattr(setup, "ber_limit_pct", None),
+        )
+    elif hasattr(inst, "set_cell_power"):
         await inst.set_cell_power(float(setup.output_level_dbm))
 
 
@@ -1681,9 +2195,10 @@ async def _ensure_matrix_channel_connected(
         "ul_channel": cfg.ul_channel,
         "callstatic": static,
         "action": "soft_reconfig",
+        "technology": cfg.technology,
     }
 
-    if static == 6:
+    if runner._is_connected_callstat(inst, cfg, static):
         state["action"] = "keep_connected"
         return True, state
 
@@ -1693,16 +2208,18 @@ async def _ensure_matrix_channel_connected(
             await runner._start_measurement_call(inst, cfg, steps, phone)
             if hasattr(inst, "query_callstatic"):
                 static, _ = await inst.query_callstatic()
+            connected = runner._is_connected_callstat(inst, cfg, static)
             state.update(
                 {
                     "action": "start_call_only",
                     "callstatic": static,
+                    "connected": connected,
                     "steps": steps,
                 }
             )
             if test_run_id:
                 registration_log(f"换信道 Start Call 完成 CALLSTATIC={static}", state)
-            return static == 6, state
+            return connected, state
         except Exception as exc:
             state.update({"action": "start_call_only", "error": str(exc), "steps": steps})
 
@@ -1730,11 +2247,11 @@ async def _ensure_matrix_channel_connected(
             test_run_id=test_run_id,
         )
         callstatic = reg_state.get("callstatic")
-        if callstatic == 6:
+        if runner._is_connected_callstat(inst, cfg, callstatic):
             last_state.update(
                 {
                     "action": "reregister_already_connected",
-                    "callstatic": 6,
+                    "callstatic": callstatic,
                     "instrument_registered": True,
                     **reg_state,
                 }
@@ -1755,10 +2272,12 @@ async def _ensure_matrix_channel_connected(
                 await runner._start_measurement_call(inst, cfg, steps, phone)
                 if hasattr(inst, "query_callstatic"):
                     callstatic, _ = await inst.query_callstatic()
+                connected = runner._is_connected_callstat(inst, cfg, callstatic)
                 last_state.update(
                     {
                         "callstatic": callstatic,
                         "start_call": True,
+                        "connected": connected,
                         "steps": steps,
                     }
                 )
@@ -1767,7 +2286,7 @@ async def _ensure_matrix_channel_connected(
                         f"换信道驻网后 Start Call 完成 CALLSTATIC={callstatic}",
                         last_state,
                     )
-                return callstatic == 6, last_state
+                return connected, last_state
             except Exception as exc:
                 last_state.update({"start_call": False, "error": str(exc), "steps": steps})
                 if test_run_id:
@@ -1790,6 +2309,7 @@ async def _run_matrix_channel_batch_bg(
     phone_serial = req.phone_serial.strip()
 
     try:
+        await _disable_phone_temperature_warning(phone_serial, test_run_id)
         await inst_manager.disconnect(name)
         await asyncio.sleep(0.5)
         inst = await inst_manager.connect(name)
@@ -1837,6 +2357,8 @@ async def _run_matrix_channel_batch_bg(
                 is_reference=bool(task.get("is_reference")),
                 phone_state=dict(task.get("phone_state") or {}),
                 channel_label=task.get("channel_label"),
+                technology=str(req.technology or task.get("technology") or "LTE"),
+                test_loop_mode=str(req.test_loop_mode or "MODE1"),
                 iteration=0,
                 test_run_id=test_run_id,
                 finalize_run=False,
@@ -2235,12 +2757,45 @@ async def _run_band_scan(name: str, req: LabStepRequest) -> dict:
     }
 
 
-def _render_step_commands(inst, meta: dict, setup) -> list[str]:
+def _build_lab_step_setup(name: str, req: LabStepRequest):
+    tech = str(req.technology or "LTE").strip().upper()
+    band = req.band
+    dl = req.dl_channel
+    ul = req.ul_channel
+    if tech == "WCDMA":
+        band = band or WCDMA_DEFAULT_BAND
+        if dl is None:
+            dl = WCDMA_DEFAULT_DL
+        if ul is None:
+            ul = WCDMA_DEFAULT_UL
+    tc: dict[str, Any] = {
+        "technology": tech,
+        "output_level_dbm": req.instrument.output_level_dbm,
+        "ext_loss": req.instrument.ext_loss,
+    }
+    if dl is not None:
+        tc["dl_channel"] = int(dl)
+    if ul is not None:
+        tc["ul_channel"] = int(ul)
+    if tech == "WCDMA":
+        tc["bandwidth_mhz"] = 5.0
+    return build_instrument_setup(name, band, tc)
+
+
+def _render_step_commands(inst, meta: dict, setup, req: LabStepRequest | None = None) -> list[str]:
     if not hasattr(inst, "_render_commands"):
         return []
 
+    band_ind = "AUTO"
+    if hasattr(inst, "_band_indicator"):
+        try:
+            band_ind = inst._band_indicator(setup.band)
+        except Exception:
+            band_ind = "AUTO"
+
     kwargs = {
         "band_num": _band_num(setup.band),
+        "band_ind": band_ind,
         "ul_channel": setup.ul_channel,
         "dl_channel": setup.dl_channel,
         "bandwidth_label": f"{int(setup.bandwidth_mhz)}MHZ",
@@ -2248,13 +2803,21 @@ def _render_step_commands(inst, meta: dict, setup) -> list[str]:
         "sim_model": setup.sim_model or "",
         "ext_loss_ul_db": setup.ext_loss_ul_db or 0,
         "ext_loss_dl_db": setup.ext_loss_dl_db or 0,
+        "test_loop_mode": str((req.test_loop_mode if req else None) or "MODE1").upper(),
+        "measurements_per_step": int(req.measurements_per_step) if req else 100,
+        # 仪表 BER_LIMIT 单位为 %；平台 target_bler 为比率（0.001 → 0.1）
+        "ber_limit_pct": (
+            round(float(req.target_bler) * 100.0, 4) if req is not None else 0.1
+        ),
     }
 
     commands: list[str] = []
     keys = meta.get("profile_keys")
     if keys:
         for key in keys:
-            if key == "set_bandwidth" and not setup.bandwidth_mhz:
+            if key == "set_bandwidth" and (
+                not setup.bandwidth_mhz or not inst._render_commands(key, **kwargs)
+            ):
                 continue
             commands.extend(inst._render_commands(key, **kwargs))
         return commands
@@ -2269,8 +2832,14 @@ def _render_step_commands(inst, meta: dict, setup) -> list[str]:
         setup.ext_loss_ul_db is None or setup.ext_loss_dl_db is None
     ):
         return []
+    if key == "set_bandwidth" and not inst._render_commands(key, **kwargs):
+        return []
 
-    return inst._render_commands(key, **kwargs)
+    commands = inst._render_commands(key, **kwargs)
+    # WCDMA 选制式：即便当前连的是 LTE profile，也保证能下发 STDSEL WCDMA
+    if not commands and key in {"select_wcdma", "select_rat"}:
+        return ["STDSEL WCDMA"]
+    return commands
 
 
 def _band_num(band: str) -> int:
