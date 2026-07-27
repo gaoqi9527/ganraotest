@@ -7,7 +7,7 @@ instruments:
     instrument_type: mt8821c
     transport:
       type: tcpip_raw
-      host: "192.168.20.4"
+      host: "169.254.178.105"
       # Phone1；S0 每次点击会先断开再重连。若无 SCPI 可改回 56002(Phone2)。
       port: 56001
       timeout: 10.0
@@ -97,7 +97,7 @@ instruments:
     instrument_type: mt8821c
     transport:
       type: tcpip_raw
-      host: "192.168.20.4"
+      host: "169.254.178.105"
       port: 56001
       timeout: 10.0
       read_timeout_s: 10.0
@@ -200,6 +200,162 @@ instruments:
       bler_fallback: null
       bler_gray_low: 0.0008
       bler_gray_high: 0.0012
+
+  # GSM：先打通 GSM850 ARFCN 128（CCH=TCH），OLVL=-55，RF Loopback + C(FAST, Burst)
+  mt8821_gsm:
+    name: "MT8821 (GSM)"
+    instrument_type: mt8821c
+    transport:
+      type: tcpip_raw
+      host: "169.254.178.105"
+      port: 56001
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    scpi_profile:
+      preset:
+        - "PRESET"
+      select_gsm:
+        - "STDSEL GSM"
+      select_rat:
+        - "STDSEL GSM"
+      set_sim_model: []
+      # GSM：EXTLOSSW + 按 BAND1/2/3 设 DL/UL 线损（手册 Level）
+      set_ext_loss:
+        - "EXTLOSSW ON"
+        - "DLEXTLOSS BAND1,{ext_loss_dl_db:.2f}"
+        - "DLEXTLOSS BAND2,{ext_loss_dl_db:.2f}"
+        - "DLEXTLOSS BAND3,{ext_loss_dl_db:.2f}"
+        - "ULEXTLOSS BAND1,{ext_loss_ul_db:.2f}"
+        - "ULEXTLOSS BAND2,{ext_loss_ul_db:.2f}"
+        - "ULEXTLOSS BAND3,{ext_loss_ul_db:.2f}"
+        - "OLCOR TCH"
+      set_band:
+        - "OPEMODE GSM"
+        - "SYSCMB {gsm_syscmb}"
+        - "FREQSETMODE BAND"
+        - "CTRLBAND {gsm_band}"
+        - "BAND {gsm_band}"
+        - "CTRLCH {dl_channel}"
+        - "CHAN {ul_channel}"
+      set_bandwidth: []
+      # GSM：通话中恢复功率只许 OLVL（见 channel_runner for_sweep）；
+      # 完整 set_cell_power 含 MSPWR/ILVL/PCL，通话中重写易导致上行测量塌到噪声（-38/-59 dBm）。
+      set_cell_power:
+        - "OLVL {power_dbm:.1f}"
+        - "MSPWR {ms_power_level}"
+        - "ILVL {ilvl_dbm:.1f}"
+        - "ILVLCTRL PCL"
+        - "ILVLCTRL_REF TCH"
+      # 仅初始建小区 / 分步 G5 写一次 LAC
+      set_lac:
+        - "LAC {lac}"
+      set_cell_power_sweep:
+        - "OLVL {power_dbm:.1f}"
+      activate_cell:
+        - "ILVLCTRL PCL"
+        - "CALLPROC ON"
+        - "CALLSO"
+      stop_cell:
+        - "CALLPROC OFF"
+      start_call:
+        - "CALLSA"
+      end_call:
+        - "CALLSO"
+      refresh_call:
+        - "CALLRFR"
+      # GSM：LOOPBACK 已在 Idle 起呼前设置；接通后再 LOOPBACK ON 易扰动上行。
+      # prepare：须在 Idle/起呼前执行（分步 G10）；接通后只 OLVL+BER?。
+      enter_loopback:
+        - "LOOPBACK ON"
+      connection_state_query:
+        - "CALLSTAT?"
+      connected_tokens: ["7"]
+      # GSM CALLSTAT：1=Idle（含驻网后），7=Communication
+      callstat_registered_codes: [1]
+      callstat_registered_code: 1
+      callstat_idle_code: 1
+      callstat_connected_codes: [7]
+      callstat_voice_code: 7
+      use_callstatic: false
+      sensitivity_mode: ber
+      sensitivity_settle_s: 2.5
+      sensitivity_fine_step_db: 0.2
+      sensitivity_max_fine_steps: 5
+      connection_check_timeout_s: 3.0
+      # 台面默认：GSM850 MS PWR 15 / ILVLCTRL PCL / LAC 003E / C(FAST, Burst)
+      # DCS1800/PCS1900：PCL 0 = 最大上行（约 30 dBm）；勿沿用 850 的 PCL 15（高带≈0 dBm）
+      default_ms_power_level: 15
+      ms_power_level_by_band:
+        GSM850: 15
+        GSM900: 15
+        E-GSM: 15
+        P-GSM: 15
+        R-GSM: 15
+        GSM1800: 0
+        DCS1800: 0
+        GSM1900: 0
+        PCS1900: 0
+      default_ilvl_dbm: 35.0
+      default_lac: "003E"
+      default_lbtype: FAST
+      default_ber_sample_fast: 10000
+      # GSM：每个 OLVL 采用完整 BER 窗口。只读计数/BER，不在通话中重发
+      # LBTYPE、BER_MEAS、LOOPBACK 或 Continuous；三窗聚合消除单读离群值。
+      gsm_ber_windowed_sampling: true
+      gsm_ber_window_count: 3
+      gsm_ber_window_completion_ratio: 0.95
+      gsm_ber_window_poll_interval_s: 0.75
+      gsm_ber_window_timeout_s: 30.0
+      ber_progress_query: "BERRECEIVE? FAST"
+      ber_error_count_query: "BERCNT? FAST"
+      # BERRECEIVE 在样本满后固定为 BER_SAMPLE，不会继续累加。每个统计窗
+      # 仅复位/启动 BER 计量；不重发 LOOPBACK、CALLSA、CONTS 或 LBTYPE。
+      gsm_ber_window_start:
+        - "BER_MEAS OFF"
+        - "BER_MEAS ON"
+      # 旧的单次 BER? 路径保留为 profile 回退，不在 GSM 完整窗口模式使用。
+      ber_poll_during_sample: false
+      ber_poll_interval_s: 0.2
+      ber_poll_min_transmit: 100
+      ber_wait_full_sample: false
+      ber_point_settle_s: 0.0
+      # Idle 只配 BER 参数；接通后再 CONTS（见 bler_start_continuous）。
+      # 每点只 OLVL + settle 2.5s + BER? FAST。
+      ber_restart_each_point: false
+      ber_point_restart_style: none
+      ber_query_is_percent: true
+      # 弱场断呼：先标 call_dropped；若上一 PASS 远未达 BER 门限则 SearchEngine 升 LinkLost 重测，
+      # 避免把掉线邻点误报为灵敏度。接近门限的掉线仍可当该点 FAIL。
+      call_drop_as_ber_fail: true
+      skip_ber_transmit_query: true
+      # Idle 只配 BER 参数，不开 CONTS：Continuous 若在 Idle 启动再经 CALLSA，
+      # 跨状态后 G14 扫 OLVL 易掉话；接通后再单独 CONTS（见 bler_start_continuous）。
+      bler_prepare:
+        - "BER_MEASINPUT RF"
+        - "LBTYPE {lbtype}"
+        - "BER_SAMPLE FAST,{measurements_per_step}"
+        - "BER_MEAS ON"
+      bler_start_continuous:
+        - "CONTS"
+      bler_measure: []
+      bler_query:
+        - "BER? FAST"
+      rsrp_query: []
+      tx_power_query: []
+      skip_rsrp_query: true
+      skip_tx_power_guard: true
+      olvl_floor_dbm: -120.0
+      min_tx_power_dbm: -50.0
+      per_query_timeout_s: 15.0
+      connect_probe_timeout_s: 10.0
+      assume_connected_when_unknown: false
+      bler_fallback: null
+      # 灰区贴 2.4% 门限，供二分附近防抖
+      bler_gray_low: 0.020
+      bler_gray_high: 0.028
+      default_target_ber: 0.024
+      # GSM BER? 可能返回百分比；_parse_ber_value 会把 >1 换算成比率
 
   mt8000_nr:
     name: "MT8000 (NR)"

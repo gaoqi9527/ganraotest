@@ -49,7 +49,7 @@ CAMERA_STATUS_URI = "content://com.emc.testtool.camera-status/status"
 @dataclass
 class PhoneState:
     screen: str = "off"       # "off", "on"
-    brightness: int = 50
+    brightness: int = 100     # 保留 payload 兼容；亮屏场景统一强制最大亮度
     camera: str = "off"       # "off", "preview", "recording"
     vibration: bool = False
     audio: bool = False
@@ -183,10 +183,18 @@ class PhoneController:
 
     async def screen_off(self) -> None:
         """Force display sleep without toggling the current screen state."""
+        # 亮屏场景开启的 USB 保持唤醒必须先撤销，否则 KEYCODE_SLEEP 可能被忽略。
+        await self._adb_ok("shell", "svc", "power", "stayon", "false")
         await self._adb("shell", "input", "keyevent", "223")  # KEYCODE_SLEEP
 
-    async def screen_on(self) -> None:
-        """Wake, dismiss the lock screen, leave the foreground app, and return Home."""
+    async def screen_on(self, *, force_unlock_desktop: bool = False) -> None:
+        """点亮可交互屏幕，并始终保持最大亮度和 USB 唤醒。"""
+        brightness_value = 255
+        await self._adb_ok("shell", "settings", "put", "system", "screen_brightness_mode", "0")
+        await self._adb_ok(
+            "shell", "settings", "put", "system", "screen_brightness", str(brightness_value)
+        )
+        await self._adb_ok("shell", "svc", "power", "stayon", "true")
         await self._adb("shell", "input", "keyevent", "224")  # KEYCODE_WAKEUP
         await asyncio.sleep(0.3)
 
@@ -232,15 +240,34 @@ class PhoneController:
             "200",
         )
         # HOME is the final deterministic step; a swipe alone cannot guarantee Launcher.
+        if force_unlock_desktop:
+            # GSM 通话过程中系统常回到锁屏层；额外模拟人工连续上划，确保
+            # 从锁屏/通话界面进入可交互桌面。默认关闭，避免改变 LTE/WCDMA。
+            for _ in range(2):
+                await self._adb(
+                    "shell",
+                    "input",
+                    "swipe",
+                    str(width // 2),
+                    str(round(height * 0.88)),
+                    str(width // 2),
+                    str(round(height * 0.18)),
+                    "350",
+                )
+                await asyncio.sleep(0.35)
         await self._adb("shell", "input", "keyevent", "3")  # KEYCODE_HOME
 
     async def is_screen_on(self) -> bool:
-        """读取系统显示状态，用于场景切换后的亮/灭屏确认。"""
+        """读取屏幕可交互状态；AOD/Dreaming 不属于亮屏测试的 ``on``。"""
         power = await self._adb("shell", "dumpsys", "power")
         text = power.lower()
-        if "mwakefulness=awake" in text or "mwakefulness=dreaming" in text:
+        if "mwakefulness=awake" in text:
             return True
-        if "mwakefulness=asleep" in text or "mwakefulness=dozing" in text:
+        if (
+            "mwakefulness=asleep" in text
+            or "mwakefulness=dozing" in text
+            or "mwakefulness=dreaming" in text
+        ):
             return False
 
         display = (await self._adb("shell", "dumpsys", "display")).lower()
@@ -362,6 +389,11 @@ class PhoneController:
             return "ringing"
         if re.search(r"\[Call id=TC@\d+, state=ACTIVE\b", telecom):
             return "active"
+        # 兼容部分机型 dumpsys 格式差异
+        if re.search(r"\bstate\s*=\s*RINGING\b", telecom, re.I):
+            return "ringing"
+        if re.search(r"\bstate\s*=\s*ACTIVE\b", telecom, re.I):
+            return "active"
         if "mCallState=" in reg or "Call id=TC@" in telecom:
             return "idle"
         return "unknown"
@@ -369,7 +401,8 @@ class PhoneController:
     async def answer_incoming_call_once(self, *, wake: bool = True) -> list[str]:
         """尝试接听一次来电（WCDMA/GSM Termination：仪表 CALLSA 后手机需接听）。
 
-        只用 WAKEUP + CALL，避免走 screen_on()（HOME/返回手势可能关掉来电界面）。
+        每轮最多下发一个接听动作。前一版连续下发 CALL、HEADSETHOOK、telecom、
+        phone service；前一个动作已接通时，后续动作可能再次切换呼叫状态。
         """
         actions: list[str] = []
         if wake:
@@ -379,7 +412,12 @@ class PhoneController:
         # KEYCODE_CALL — 本机实测对响铃来电有效
         if await self._adb_ok("shell", "input", "keyevent", "5"):
             actions.append("keyevent_call")
-        # 备用：TelephonyManager.answerRingingCall 事务号（版本可能不同）
+            return actions
+
+        # 仅在首选命令本身失败时才尝试一个备用动作；绝不在同一轮叠加多个动作。
+        if await self._adb_ok("shell", "cmd", "telecom", "answer-call"):
+            actions.append("cmd_telecom_answer")
+            return actions
         if await self._adb_ok("shell", "service", "call", "phone", "5"):
             actions.append("service_call_phone_5")
         return actions
@@ -389,10 +427,12 @@ class PhoneController:
         *,
         timeout_s: float = 30.0,
         poll_s: float = 1.0,
+        aggressive: bool = False,
     ) -> dict:
         """等待手机进入 ringing，再 ADB 接听，直到 active 或超时。
 
-        若已是 active（已接通）直接成功；未检测到来电则不会盲目发接听键。
+        若已是 active（已接通）直接成功。
+        aggressive=True：即使 dumpsys 未报 ringing（仪表已寻呼时）也周期性发接听键。
         """
         timeout_s = max(5.0, float(timeout_s))
         poll_s = max(0.4, float(poll_s))
@@ -418,10 +458,10 @@ class PhoneController:
                 answer_round += 1
                 batch = await self.answer_incoming_call_once(wake=(answer_round == 1))
                 answer_actions.extend(f"{a}#{answer_round}" for a in batch)
-            elif saw_ringing:
-                # 刚发过接听，状态可能短暂 unknown/idle，再补一次
+            elif saw_ringing or aggressive:
+                # 刚发过接听，或仪表侧已寻呼但手机状态未知：继续补发接听
                 answer_round += 1
-                batch = await self.answer_incoming_call_once(wake=False)
+                batch = await self.answer_incoming_call_once(wake=(answer_round == 1))
                 answer_actions.extend(f"{a}#{answer_round}" for a in batch)
             await asyncio.sleep(poll_s)
 
@@ -473,7 +513,9 @@ class PhoneController:
             return "vibrator"
         return None
 
-    async def apply_state(self, state: PhoneState) -> None:
+    async def apply_state(
+        self, state: PhoneState, *, force_unlock_desktop: bool = False
+    ) -> None:
         """应用场景：先 STOP；屏幕场景走 ADB，其余场景走 APK module。"""
         module_id = self._resolve_module(state)
         await self.stop_all_scenarios()
@@ -485,7 +527,7 @@ class PhoneController:
             if module_id == "screen_off":
                 await self.screen_off()
             else:
-                await self.screen_on()
+                await self.screen_on(force_unlock_desktop=force_unlock_desktop)
             return
 
         # 无 APK module 的屏幕状态：直接通过 ADB 控制。
@@ -493,13 +535,13 @@ class PhoneController:
             if state.screen == "off":
                 await self.screen_off()
             else:
-                await self.screen_on()
+                await self.screen_on(force_unlock_desktop=force_unlock_desktop)
             return
 
         # APK 模块（尤其 CPU 满载）从锁屏界面启动时可能仅停留在锁屏页，
         # 导致应用进程被系统限制。要求亮屏的场景先完整唤醒和解锁再启动模块。
         if state.screen == "on":
-            await self.screen_on()
+            await self.screen_on(force_unlock_desktop=force_unlock_desktop)
 
         await self.launch_emc_app()
         # 等待 MainActivity.onStart() 绑定 CameraActivityLauncher，避免广播先到而相机页被后台启动限制拦截。

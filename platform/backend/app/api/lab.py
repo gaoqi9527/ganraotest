@@ -170,6 +170,10 @@ WCDMA_DEFAULT_BAND = "B1"
 WCDMA_DEFAULT_UL = 9750
 WCDMA_DEFAULT_DL = 10700
 
+# GSM 分步：固定先打通 GSM850 ARFCN 128（CCH=TCH），OLVL=-55
+GSM_DEFAULT_BAND = "GSM850"
+GSM_DEFAULT_CHANNEL = 128
+
 WCDMA_LAB_STEPS = [
     {
         "id": "connect",
@@ -266,6 +270,100 @@ WCDMA_LAB_STEPS = [
         "id": "ber_sweep",
         "title": "W15 BER 扫功率",
         "description": "逐点 OLVL↓ → CONTS + BER_MEAS OFF→ON → 采样中快查 BER?（超门限即 fail）",
+        "special": "bler_sweep",
+    },
+]
+
+GSM_LAB_STEPS = [
+    {
+        "id": "connect",
+        "title": "G0 连接",
+        "description": "TCP 连接 MT8821（GSM）",
+        "special": "connect",
+    },
+    {
+        "id": "preset",
+        "title": "G1 PRESET",
+        "description": "PRESET",
+        "profile_key": "preset",
+    },
+    {
+        "id": "select_rat",
+        "title": "G2 STDSEL GSM",
+        "description": "STDSEL GSM（需 MX882101C）",
+        "profile_key": "select_gsm",
+    },
+    {
+        "id": "ext_loss",
+        "title": "G3 线损",
+        "description": "EXTLOSSW ON + DLEXTLOSS/ULEXTLOSS BAND1/2/3=25",
+        "profile_key": "set_ext_loss",
+    },
+    {
+        "id": "band",
+        "title": "G4 GSM850 CH128",
+        "description": "FREQSETMODE BAND + CTRLBAND/BAND GSM850 + CTRLCH/CHAN 128",
+        "profile_key": "set_band",
+    },
+    {
+        "id": "power",
+        "title": "G5 功率 / LAC",
+        "description": "OLVL -55 + MSPWR 15 + ILVL + ILVLCTRL PCL（按 MSPWR 联动 Input Level）+ LAC 003E（仅此步写 LAC）",
+        "profile_keys": ["set_cell_power", "set_lac"],
+    },
+    {
+        "id": "activate",
+        "title": "G6 起小区",
+        "description": "ILVLCTRL PCL + CALLPROC ON + CALLSO",
+        "profile_key": "activate_cell",
+    },
+    {
+        "id": "callstat",
+        "title": "G7 驻网状态",
+        "description": "CALLSTAT?（GSM：1=Idle，7=Communication）",
+        "profile_key": "connection_state_query",
+        "query_only": True,
+    },
+    {
+        "id": "wait_registration",
+        "title": "G8 等待驻网",
+        "description": "轮询 CALLSTAT? 至 Idle(1)（手机搜网驻留）",
+        "special": "wait_registration",
+    },
+    {
+        "id": "enter_loopback",
+        "title": "G9 Loop Back ON",
+        "description": "Idle：LOOPBACK ON（供 RF BER 环回；须在起呼前）",
+        "special": "enter_loopback",
+    },
+    {
+        "id": "ber_prepare",
+        "title": "G10 BER 准备",
+        "description": "Idle：BER_MEASINPUT RF + LBTYPE FAST + BER_SAMPLE FAST + BER_MEAS ON（不开 CONTS；接通后由 G12 开）",
+        "special": "bler_prepare",
+    },
+    {
+        "id": "start_call",
+        "title": "G11 Start Call",
+        "description": "CALLSA（网络寻呼；手机需接听）",
+        "profile_key": "start_call",
+    },
+    {
+        "id": "answer_call",
+        "title": "G12 接听并等 Communication",
+        "description": "ADB 接听 + CALLSTAT=7 后发 CONTS（Continuous 须在接通后开，勿在 Idle）",
+        "special": "answer_call",
+    },
+    {
+        "id": "read_ber",
+        "title": "G13 读 BER",
+        "description": "仅 BER? FAST（不重发 prepare；请先 G10 Idle + G12 接通后 CONTS）",
+        "special": "read_bler",
+    },
+    {
+        "id": "ber_sweep",
+        "title": "G14 BER 扫功率",
+        "description": "逐点 OLVL↓ → settle 2.5s → BER? FAST（Continuous 须已在接通后启动）",
         "special": "bler_sweep",
     },
 ]
@@ -415,6 +513,8 @@ def list_lab_steps(technology: str = "LTE"):
     tech = str(technology or "LTE").strip().upper()
     if tech == "WCDMA":
         return WCDMA_LAB_STEPS
+    if tech == "GSM":
+        return GSM_LAB_STEPS
     return LAB_STEPS
 
 
@@ -927,8 +1027,8 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
         raise HTTPException(status_code=400, detail="请选择被测手机")
 
     tech = normalize_technology(req.technology)
-    # LTE / WCDMA 已接入矩阵探底；GSM 仅完成频段索引。
-    if tech not in {"LTE", "WCDMA"}:
+    # LTE / WCDMA / GSM 均已接入矩阵探底（GSM：Idle=1 / Communication=7 + ADB 接听）。
+    if tech not in {"LTE", "WCDMA", "GSM"}:
         raise HTTPException(
             status_code=400,
             detail=f"{tech} 频段与信道配置已就绪，灵敏度测量流程尚未接入",
@@ -1071,11 +1171,19 @@ async def run_phase3_acceptance(name: str, req: Phase3AcceptanceRequest):
 @router.post("/{name}/steps/{step_id}")
 async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
     tech = str(req.technology or "LTE").strip().upper()
-    step_catalog = WCDMA_LAB_STEPS if tech == "WCDMA" else LAB_STEPS
+    if tech == "WCDMA":
+        step_catalog = WCDMA_LAB_STEPS
+    elif tech == "GSM":
+        step_catalog = GSM_LAB_STEPS
+    else:
+        step_catalog = LAB_STEPS
     meta = next((s for s in step_catalog if s["id"] == step_id), None)
     if not meta:
-        # 兼容：WCDMA 步骤 id 在未带 technology 时也可从 WCDMA 表解析
-        meta = next((s for s in LAB_STEPS + WCDMA_LAB_STEPS if s["id"] == step_id), None)
+        # 兼容：未带 technology 时也可从各制式表解析
+        meta = next(
+            (s for s in LAB_STEPS + WCDMA_LAB_STEPS + GSM_LAB_STEPS if s["id"] == step_id),
+            None,
+        )
     if not meta:
         raise HTTPException(status_code=404, detail=f"未知步骤 {step_id}")
 
@@ -1214,11 +1322,14 @@ async def _wait_registration(name: str, req: LabStepRequest) -> dict:
 
 
 async def _run_answer_call(name: str, req: LabStepRequest) -> dict:
-    """W12：只等仪表进入 Loop Mode1（CALLSTAT=7），不再下发 ADB 接听。"""
+    """W12：WCDMA 等 Loop Mode；G11：GSM ADB 接听并等 Communication。"""
     import asyncio
     import time
 
     tech = str(req.technology or "WCDMA").strip().upper()
+    if tech == "GSM":
+        return await _run_gsm_answer_call(name, req)
+
     mode = str(req.test_loop_mode or "MODE1").strip().upper()
     if mode not in {"MODE1", "MODE2", "OFF"}:
         mode = "MODE1"
@@ -1300,6 +1411,245 @@ async def _run_answer_call(name: str, req: LabStepRequest) -> dict:
     }
 
 
+async def _run_gsm_answer_call(name: str, req: LabStepRequest) -> dict:
+    """G11：仪表寻呼/Termination 期间并行 ADB 接听，等到 CALLSTAT=7 Communication。
+
+    与旧逻辑不同：不再“先等手机 ringing 再查仪表”，而是以 CALLSTAT 为主循环，
+    一旦看到 Paging/Radio/Termination(2/3/6) 或手机 ringing，就连续发接听键。
+    """
+    import asyncio
+    import time
+
+    from app.phone.controller import PhoneController
+
+    inst = await _get_lab_inst(name)
+    target_codes = {7}
+    # GSM：2=Paging, 3=Radio Link Establishing, 6=Termination（网络来电待接听）
+    paging_codes = {2, 3, 6}
+    voice_code = 7
+    serial = str(req.phone_serial or "").strip()
+    answer_actions: list[str] = []
+    phone_state = None
+    initial_phone_state = None
+    results: list[dict] = []
+    phone: PhoneController | None = None
+
+    if serial:
+        phone = PhoneController(serial)
+        try:
+            initial_phone_state = await phone.get_voice_call_state()
+        except Exception:
+            initial_phone_state = None
+    else:
+        results.append(
+            {
+                "command": "ADB",
+                "response": "未提供 phone_serial，请手动接听后等待 Communication",
+                "ok": True,
+            }
+        )
+
+    last_code: int | None = None
+    ok = False
+    saw_paging = False
+    answer_round = 0
+    hint = ""
+    deadline = time.monotonic() + max(float(req.answer_call_timeout_s), 30.0)
+    poll_s = max(float(req.poll_interval_s), 0.4)
+
+    while time.monotonic() < deadline:
+        batch = await _execute_commands(inst, ["CALLSTAT?"], req.timeout_s, query_only=True)
+        for item in batch:
+            if hasattr(inst, "_parse_callstat"):
+                code = inst._parse_callstat(item.get("response"))
+                item["parsed_code"] = code
+                last_code = code
+                item["connected"] = code in target_codes if code is not None else False
+                if code in target_codes:
+                    ok = True
+                if code in paging_codes:
+                    saw_paging = True
+        results.extend(batch)
+        if ok:
+            break
+
+        if phone is not None:
+            try:
+                phone_state = await phone.get_voice_call_state()
+            except Exception:
+                phone_state = "unknown"
+
+            # 同一来电只自动接听一次。ADB 短暂 offline 会把电话状态读成 unknown；
+            # 旧逻辑会借由 saw_paging 持续重复接听，可能在已接通后扰动语音链路。
+            should_answer = answer_round == 0 and (
+                phone_state in {"ringing", "unknown"}
+                or saw_paging
+                or (last_code is not None and last_code in paging_codes)
+            )
+            if phone_state == "active":
+                # 手机已接通，继续等仪表 Communication
+                pass
+            elif should_answer:
+                answer_round += 1
+                try:
+                    batch_ans = await phone.answer_incoming_call_once(
+                        wake=(answer_round == 1)
+                    )
+                    tagged = [f"{a}#{answer_round}" for a in batch_ans]
+                    answer_actions.extend(tagged)
+                    results.append(
+                        {
+                            "command": f"ADB answer_once#{answer_round}",
+                            "response": ",".join(tagged) or "(no action)",
+                            "ok": True,
+                            "phone_state": phone_state,
+                        }
+                    )
+                except Exception as exc:
+                    results.append(
+                        {
+                            "command": f"ADB answer_once#{answer_round}",
+                            "response": str(exc),
+                            "ok": False,
+                        }
+                    )
+
+        await asyncio.sleep(poll_s)
+
+    if phone is not None and phone_state is None:
+        try:
+            phone_state = await phone.get_voice_call_state()
+        except Exception:
+            phone_state = None
+
+    if ok:
+        # 现场对照表明：人工接听后等待通话稳定、再点 Continuous 可稳定探底；
+        # 原逻辑在第一次 CALLSTAT=7 后立刻发 CONTS，容易得到早掉话链路。
+        # 稳定窗口内严格禁止再发 ADB 接听动作。
+        stable_required = 3
+        stable_interval_s = 1.0
+        post_stable_wait_s = 3.0
+        stable_codes: list[int | None] = [last_code]
+        while len(stable_codes) < stable_required:
+            await asyncio.sleep(stable_interval_s)
+            batch = await _execute_commands(
+                inst, ["CALLSTAT?"], req.timeout_s, query_only=True
+            )
+            for item in batch:
+                code = (
+                    inst._parse_callstat(item.get("response"))
+                    if hasattr(inst, "_parse_callstat")
+                    else None
+                )
+                item["parsed_code"] = code
+                item["connected"] = code in target_codes if code is not None else False
+                last_code = code
+                stable_codes.append(code)
+            results.extend(batch)
+            if last_code not in target_codes:
+                ok = False
+                break
+
+        if ok:
+            results.append(
+                {
+                    "command": "# G12 Communication stability gate",
+                    "response": (
+                        f"{stable_required} consecutive CALLSTAT=7 "
+                        f"at {stable_interval_s:.1f}s interval; "
+                        f"wait {post_stable_wait_s:.1f}s before CONTS"
+                    ),
+                    "ok": True,
+                    "callstats": stable_codes,
+                }
+            )
+            await asyncio.sleep(post_stable_wait_s)
+            batch = await _execute_commands(
+                inst, ["CALLSTAT?"], req.timeout_s, query_only=True
+            )
+            for item in batch:
+                code = (
+                    inst._parse_callstat(item.get("response"))
+                    if hasattr(inst, "_parse_callstat")
+                    else None
+                )
+                item["parsed_code"] = code
+                item["connected"] = code in target_codes if code is not None else False
+                last_code = code
+            results.extend(batch)
+            if last_code not in target_codes:
+                ok = False
+
+        # Communication 稳态后才开 Continuous；避免刚接通立即改变测量状态。
+        cont_cmds: list[str] = []
+        if ok and hasattr(inst, "start_bler_continuous"):
+            try:
+                await inst.start_bler_continuous()
+                cont_cmds = list(
+                    (getattr(inst, "_profile", {}) or {}).get("bler_start_continuous")
+                    or ["CONTS"]
+                )
+                results.append(
+                    {
+                        "command": ",".join(cont_cmds),
+                        "response": "(post-stability continuous ok)",
+                        "ok": True,
+                    }
+                )
+            except Exception as exc:
+                results.append(
+                    {
+                        "command": "CONTS",
+                        "response": str(exc),
+                        "ok": False,
+                    }
+                )
+                ok = False
+                hint = (
+                    f"GSM Communication 已稳定，但 CONTS 失败: {exc}"
+                )
+        if ok:
+            hint = (
+                f"GSM 已接通并稳定：CALLSTAT={last_code}（Communication），"
+                f"phone={phone_state or '?'}，接听轮次={answer_round}"
+                + ("；已发稳定后 CONTS" if cont_cmds else "")
+            )
+        elif not hint:
+            hint = (
+                "GSM Communication 在稳定确认阶段离开 CALLSTAT=7，"
+                f"当前 CALLSTAT={last_code}；未发送 CONTS。"
+            )
+    else:
+        hint = (
+            f"等待 Communication 超时：CALLSTAT={last_code}，期望 {sorted(target_codes)}，"
+            f"phone={phone_state or initial_phone_state or '?'}，"
+            f"saw_paging={saw_paging}，接听轮次={answer_round}。"
+            "请确认 G11 CALLSA 后手机响铃；也可手动接听后重跑本步"
+        )
+
+    return {
+        "step_id": "answer_call",
+        "title": "G12 接听并等 Communication",
+        "band": req.band,
+        "technology": "GSM",
+        "ok": ok,
+        "connected": ok,
+        "parsed_callstat": last_code,
+        "target_callstat_codes": sorted(target_codes),
+        "phone_serial": serial or None,
+        "phone_state": phone_state,
+        "initial_phone_state": initial_phone_state,
+        "answer_actions": answer_actions,
+        "answer_rounds": answer_round,
+        "saw_paging": saw_paging,
+        "results": results,
+        "hint": hint,
+        "summary": hint,
+        "message": hint,
+        "callstat_voice_code": voice_code,
+    }
+
+
 async def _get_lab_inst(name: str):
     try:
         return await inst_manager.get_or_connect(name)
@@ -1311,6 +1661,39 @@ async def _run_bler_prepare(name: str, req: LabStepRequest) -> dict:
     inst = await _get_lab_inst(name)
     if not hasattr(inst, "prepare_bler_measurement"):
         raise HTTPException(status_code=400, detail="当前仪表不支持灵敏度测量准备")
+    tech = str(req.technology or "").strip().upper()
+    # GSM 的 LBTYPE / BER_MEAS 只能在 Idle 设置。若在 Communication 中重写，
+    # MT8821C 会扰动现有 TCH；之后 G14 往往在几个 OLVL 点内直接掉话。
+    # 这也是“单跑 G13/G14 稳、完整步骤后不稳”最需要防住的乱序状态。
+    if tech == "GSM":
+        callstat: int | None = None
+        raw_callstat: str | None = None
+        try:
+            if hasattr(inst, "query_callstat"):
+                callstat, raw_callstat = await inst.query_callstat()
+            else:
+                raw_callstat = await inst.scpi_query("CALLSTAT?")
+                if hasattr(inst, "_parse_callstat"):
+                    callstat = inst._parse_callstat(raw_callstat)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"G10 前无法确认 CALLSTAT: {exc}",
+            ) from exc
+
+        profile = getattr(inst, "_profile", {}) or {}
+        idle_codes = set(profile.get("callstat_registered_codes") or [])
+        idle_codes.add(int(profile.get("callstat_idle_code", 1)))
+        if callstat not in idle_codes:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "G10 BER 准备只能在 Idle 执行，当前 "
+                    f"CALLSTAT={callstat}（raw={raw_callstat!r}）。"
+                    "禁止在 Communication 重发 LBTYPE/BER_MEAS；"
+                    "请按 G9 → G10 → G11 → G12 → G13 → G14 重建流程。"
+                ),
+            )
     ber_limit_pct = round(float(req.target_bler) * 100.0, 4)
     try:
         await inst.prepare_bler_measurement(
@@ -1323,35 +1706,110 @@ async def _run_bler_prepare(name: str, req: LabStepRequest) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     mode = str(req.test_loop_mode or "MODE1").strip().upper()
+    lbtype = str((getattr(inst, "_profile", {}) or {}).get("default_lbtype", "FAST"))
     cmds = inst._render_profile_commands(
         inst._profile.get("bler_prepare") or [],
         measurements_per_step=req.measurements_per_step,
         test_loop_mode=mode,
         ber_limit_pct=ber_limit_pct,
+        lbtype=lbtype,
     )
-    title = "W13 BER 准备" if str(req.technology).upper() == "WCDMA" else "S11 BLER 准备"
+    title = (
+        "G10 BER 准备（Idle）" if tech == "GSM"
+        else ("W13 BER 准备" if str(req.technology).upper() == "WCDMA" else "S11 BLER 准备")
+    )
     return {
-        "step_id": "ber_prepare" if str(req.technology).upper() == "WCDMA" else "bler_prepare",
+        "step_id": "ber_prepare" if tech in {"WCDMA", "GSM"} else "bler_prepare",
         "title": title,
         "ok": True,
         "results": [{"command": c, "response": "(write ok)", "ok": True} for c in cmds],
         "measurements_per_step": req.measurements_per_step,
         "test_loop_mode": mode,
         "ber_limit_pct": ber_limit_pct,
+        "lbtype": lbtype if tech == "GSM" else None,
+        "precondition_callstat": callstat if tech == "GSM" else None,
     }
 
 
 async def _run_enter_loopback(name: str, req: LabStepRequest) -> dict:
-    """WCDMA：TESTMODE 只能在 Call Proc=Off/Idle 时设置。
-
-    若当前已接通，先 CALLSO 回到 Idle，再设 TESTMODE；随后需重新 Start Call + 接听。
-    """
+    """WCDMA：TESTMODE（仅 Off/Idle）；GSM：LOOPBACK ON（查 LOOPBACK?，不查 TESTMODE?）。"""
     import asyncio
     import time
 
     inst = await _get_lab_inst(name)
     if not hasattr(inst, "enter_loopback"):
         raise HTTPException(status_code=400, detail="当前仪表不支持 Test Loop")
+
+    tech = str(req.technology or "").upper()
+    is_gsm = tech == "GSM" or (
+        hasattr(inst, "_is_gsm_profile") and bool(inst._is_gsm_profile())
+    )
+
+    # —— GSM：只写 LOOPBACK ON，用 LOOPBACK? 确认（TESTMODE? 在 GSM 未定义）——
+    if is_gsm:
+        results: list[dict] = []
+        last_code: int | None = None
+        if hasattr(inst, "query_callstat"):
+            last_code, raw = await inst.query_callstat()
+            results.append(
+                {
+                    "command": "CALLSTAT?",
+                    "response": (raw or "").strip(),
+                    "ok": True,
+                    "parsed_code": last_code,
+                }
+            )
+        try:
+            await inst.enter_loopback(None)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"GSM LOOPBACK ON 失败：{exc}（CALLSTAT={last_code}）",
+            ) from exc
+
+        cmds: list[str] = []
+        if hasattr(inst, "_render_commands"):
+            cmds = inst._render_commands("enter_loopback")
+        for cmd in cmds:
+            results.append({"command": cmd, "response": "(write ok)", "ok": True})
+
+        loopback_raw = None
+        try:
+            loopback_raw = (await inst.scpi_query("LOOPBACK?") or "").strip()
+            results.append(
+                {
+                    "command": "LOOPBACK?",
+                    "response": loopback_raw,
+                    "ok": "ON" in (loopback_raw or "").upper(),
+                }
+            )
+        except Exception as exc:
+            results.append({"command": "LOOPBACK?", "response": str(exc), "ok": False})
+
+        if loopback_raw and "ON" not in loopback_raw.upper():
+            raise HTTPException(
+                status_code=502,
+                detail=f"LOOPBACK 设置失败：LOOPBACK?={loopback_raw}（期望 ON）",
+            )
+
+        hint = (
+            f"GSM LOOPBACK ON 已确认（CALLSTAT={last_code}，LOOPBACK?={loopback_raw or 'ON'}）。"
+            "作用：手机把下行 TCH 数据环回上行，供 RF BER 比对。"
+            "下一步 G10 BER 准备（Idle）→ G11 CALLSA → G12 接听"
+        )
+        return {
+            "step_id": "enter_loopback",
+            "title": "G9 Loop Back ON",
+            "ok": True,
+            "technology": "GSM",
+            "parsed_callstat": last_code,
+            "loopback_query": loopback_raw,
+            "results": results,
+            "hint": hint,
+            "summary": hint,
+            "message": hint,
+        }
+
     mode = str(req.test_loop_mode or "MODE1").strip().upper()
     if mode not in {"MODE1", "MODE2", "OFF"}:
         mode = "MODE1"
@@ -1486,8 +1944,22 @@ async def _run_read_bler(name: str, req: LabStepRequest) -> dict:
     inst = await _get_lab_inst(name)
     if not hasattr(inst, "read_bler"):
         raise HTTPException(status_code=400, detail="当前仪表不支持 BLER 读取")
+    tech = str(req.technology or "").strip().upper()
+    is_gsm = tech == "GSM" or (
+        hasattr(inst, "_is_gsm_profile") and bool(inst._is_gsm_profile())
+    )
     results: list[dict] = []
     try:
+        if is_gsm and hasattr(inst, "query_callstat"):
+            code, raw_cs = await inst.query_callstat()
+            results.append(
+                {
+                    "command": "CALLSTAT?",
+                    "response": (raw_cs or "").strip(),
+                    "ok": True,
+                    "parsed_code": code,
+                }
+            )
         bler, raw = await inst.read_bler(req.measurements_per_step)
         query = (inst._profile.get("bler_query") or ["TPUT_BLER?"])[0]
         results.append(
@@ -1501,30 +1973,38 @@ async def _run_read_bler(name: str, req: LabStepRequest) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
+    title = "G13 读 BER" if is_gsm else ("W14 读 BER" if tech == "WCDMA" else "S12 读 BLER")
+    metric = "BER" if is_gsm or tech == "WCDMA" else "BLER"
     session = save_session(
         {
             "kind": "bler_once",
-            "title": "S12 单点 BLER",
+            "title": title,
             "instrument_id": resolve_instrument_id(name),
             "band": req.band,
+            "technology": tech or None,
             "output_level_dbm": req.instrument.output_level_dbm,
             "measurements_per_step": req.measurements_per_step,
             "target_bler": req.target_bler,
             "parsed_bler": bler,
             "raw_response": (raw or "").strip(),
             "results": results,
-            "summary": f"BLER={bler:.4f}（目标 {req.target_bler:.0%}）",
+            "summary": f"{metric}={bler:.4f}（目标 {req.target_bler:.2%}）",
         }
     )
     return {
-        "step_id": "read_bler",
-        "title": "S12 读 BLER",
+        "step_id": "read_ber" if is_gsm or tech == "WCDMA" else "read_bler",
+        "title": title,
         "ok": True,
         "results": results,
         "parsed_bler": bler,
         "target_bler": req.target_bler,
         "session_id": session["id"],
-        "summary": f"BLER={bler:.4f}（目标 {req.target_bler:.0%}）",
+        "summary": f"{metric}={bler:.4f}（目标 {req.target_bler:.2%}）",
+        "hint": (
+            "GSM G13 仅发 BER? FAST（不重发 prepare）。请先 G10 Idle 准备 + G12 接通后 CONTS。"
+            if is_gsm
+            else None
+        ),
     }
 
 
@@ -1534,9 +2014,13 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
         raise HTTPException(status_code=400, detail="当前仪表不支持灵敏度扫频")
     tech = str(req.technology or "LTE").strip().upper()
     is_wcdma = tech == "WCDMA"
+    is_gsm = tech == "GSM"
+    target = float(req.target_bler)
+    if is_gsm and target <= 0:
+        target = float((getattr(inst, "_profile", {}) or {}).get("default_target_ber", 0.024))
     try:
         result = await inst.measure_sensitivity(
-            target_bler=req.target_bler,
+            target_bler=target if is_gsm else req.target_bler,
             start_power=req.sweep_start_dbm,
             stop_power=req.sweep_stop_dbm if req.sweep_stop_dbm is not None else -120.0,
             step=req.sweep_step_db,
@@ -1544,19 +2028,57 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
             debounce_repeat_count=req.debounce_repeat_count,
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        # 失败时尽量带回已采集的 SCPI 轨迹，便于对照掉线瞬间发了什么
+        partial_trace = list(getattr(inst, "_lab_trace", None) or [])
+        if hasattr(inst, "_lab_trace"):
+            inst._lab_trace = None
+        results = [
+            {
+                "command": row.get("command"),
+                "response": row.get("response"),
+                "ok": row.get("ok", True),
+            }
+            for row in partial_trace
+        ]
+        save_session(
+            {
+                "kind": "bler_sweep",
+                "title": "G14 BER 扫功率 / 失败" if is_gsm else "灵敏度扫功率 / 失败",
+                "instrument_id": resolve_instrument_id(name),
+                "band": req.band,
+                "technology": tech,
+                "error": str(exc),
+                "results": results,
+                "summary": f"失败: {exc}",
+            }
+        )
+        detail = str(exc)
+        if partial_trace:
+            preview = " | ".join(
+                f"{row.get('command')}->{str(row.get('response') or '')[:48]}"
+                for row in partial_trace[:15]
+            )
+            detail = f"{detail}；SCPI: {preview}"
+        raise HTTPException(status_code=502, detail=detail) from exc
 
     sensitivity_rsrp = getattr(result, "sensitivity_rsrp_report", None)
     if sensitivity_rsrp is None and result.sweep_data:
         sensitivity_rsrp = result.sweep_data[-1].get("sensitivity_rsrp_report")
 
-    title = "W15 BER 扫功率 / 灵敏度" if is_wcdma else "S13 BLER 扫功率 / 灵敏度"
-    metric = "BER" if is_wcdma else "BLER"
+    if is_gsm:
+        title = "G14 BER 扫功率 / 灵敏度"
+        metric = "BER"
+    elif is_wcdma:
+        title = "W15 BER 扫功率 / 灵敏度"
+        metric = "BER"
+    else:
+        title = "S13 BLER 扫功率 / 灵敏度"
+        metric = "BLER"
     summary = (
-        f"{req.target_bler:.2%} {metric} 灵敏度 ≈ {result.sensitivity_dbm:.1f} dBm"
+        f"{result.target_bler:.2%} {metric} 灵敏度 ≈ {result.sensitivity_dbm:.1f} dBm"
         + (
             f"，RSRP 报告值≈ {sensitivity_rsrp:.1f}"
-            if sensitivity_rsrp is not None and not is_wcdma
+            if sensitivity_rsrp is not None and not is_wcdma and not is_gsm
             else ""
         )
         + f"（共 {len(result.sweep_data)} 点，跨越目标即停）"
@@ -1585,13 +2107,21 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
     # 让前端 SCPI 日志能看到全过程（每点 OLVL / BER_MEAS 重启 / BER? / 门限判定）
     results: list[dict] = []
     trace = list(getattr(result, "scpi_trace", None) or [])
-    if is_wcdma:
+    if is_wcdma or is_gsm:
+        step_tag = "G14" if is_gsm else "W15"
         results.append(
             {
-                "command": "# W15 BER measure style",
+                "command": f"# {step_tag} BER measure style",
                 "response": (
-                    "Continuous：每点 BER_MEAS OFF→ON 后，Number of Sample 过程中快速 BER?；"
-                    "任一次 ber>=target 即该点 FAIL（早停）；采满未超则 PASS"
+                    (
+                        "GSM：G10 Idle 只配 BER 参数（无 CONTS）；"
+                        "G12 稳定后发 CONTS；每点 OLVL 后等 3 个完整 "
+                        "BERRECEIVE? FAST 窗口，再聚合 BER（无 BER_MEAS/LOOPBACK 重配）。"
+                        if is_gsm
+                        else "每点 BER_MEAS OFF→ON 后，采样过程中快速 BER?；"
+                        "任一次 ber>=target 即该点 FAIL（早停）；采满未超则 PASS。"
+                    )
+                    + (f" 门限={result.target_bler:.2%}（GSM 2.4%）" if is_gsm else "")
                 ),
                 "ok": True,
             }
@@ -1602,6 +2132,20 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
         for pt in result.sweep_data:
             ber = float(pt.get("bler") or 0)
             passed = ber < float(result.target_bler)
+            windows = list(pt.get("ber_windows") or [])
+            window_text = ""
+            if windows:
+                window_text = (
+                    " windows="
+                    + ",".join(
+                        (
+                            f"{item.get('ber', 0.0):.4%}"
+                            f"/{item.get('received_bits', 0)}bit"
+                        )
+                        for item in windows
+                    )
+                    + f" aggregate_bits={pt.get('ber_valid_sample_bits')}"
+                )
             results.append(
                 {
                     "command": f"OLVL {pt.get('power_dbm')}",
@@ -1609,21 +2153,23 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
                         f"BER={ber:.6f} ({ber * 100:.4g}%) "
                         f"target={result.target_bler} pass={passed} "
                         f"CALLSTAT={pt.get('callstat')} raw={pt.get('bler_raw')}"
+                        f"{window_text}"
                     ),
                     "ok": True,
                     "passed": passed,
                 }
             )
+    step_tag = "G14" if is_gsm else ("W15" if is_wcdma else "S13")
     results.append(
         {
-            "command": "# W15 summary",
+            "command": f"# {step_tag} summary",
             "response": summary,
             "ok": True,
         }
     )
     return {
-        "step_id": "ber_sweep" if is_wcdma else "bler_sweep",
-        "title": "W15 BER 扫功率" if is_wcdma else "S13 BLER 扫功率",
+        "step_id": "ber_sweep" if (is_wcdma or is_gsm) else "bler_sweep",
+        "title": "G14 BER 扫功率" if is_gsm else ("W15 BER 扫功率" if is_wcdma else "S13 BLER 扫功率"),
         "ok": True,
         "technology": tech,
         "sensitivity_dbm": result.sensitivity_dbm,
@@ -1637,9 +2183,14 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
         "summary": summary,
         "results": results,
         "hint": (
-            "WCDMA：Continuous 采样中快查 BER?，任一次超门限即 fail（早停探底）"
-            if is_wcdma
-            else None
+            "GSM：每点等待 3 个完整 BERRECEIVE? FAST 采样窗，"
+            "按错误/接收比特聚合 BER；计数不可用时取三窗 BER 中位数。门限默认 2.4%"
+            if is_gsm
+            else (
+                "WCDMA：Continuous 采样中快查 BER?，任一次超门限即 fail（早停探底）"
+                if is_wcdma
+                else None
+            )
         ),
         "message": summary,
     }
@@ -2183,6 +2734,17 @@ async def _ensure_matrix_channel_connected(
 
     setup = runner._build_setup(cfg)
     phone = PhoneController(cfg.phone_serial) if cfg.phone_serial else None
+    # GSM：换频段/信道前先挂断，避免 Communication 中改 CTRLBAND/CHAN 失败
+    if runner._tech(cfg) == "GSM" and hasattr(inst, "end_call"):
+        try:
+            await inst.end_call()
+        except Exception as exc:
+            registration_log(
+                f"GSM 换信道前挂断失败（继续软重配）: {exc}",
+                {"error": str(exc)},
+                level="warning",
+            )
+        await asyncio.sleep(0.5)
     await _soft_reconfigure_cell(inst, setup)
     await asyncio.sleep(1.0)
 
@@ -2202,7 +2764,9 @@ async def _ensure_matrix_channel_connected(
         state["action"] = "keep_connected"
         return True, state
 
-    if static == 2:
+    if runner._is_registered_idle(inst, cfg, static) and not runner._is_connected_callstat(
+        inst, cfg, static
+    ):
         steps: list[dict[str, Any]] = []
         try:
             await runner._start_measurement_call(inst, cfg, steps, phone)
@@ -2326,6 +2890,9 @@ async def _run_matrix_channel_batch_bg(
             db.close()
 
         current_key: tuple[str, int, int] | None = None
+        # 仅供同一 Band + DL/UL 信道的后续场景复用；切换信道不得沿用，
+        # 否则会把一个频点的灵敏度误用于另一个频点。
+        previous_final_point_by_channel: dict[tuple[str, int, int], float] = {}
         force_reconnect = True
         for task in matrix_tasks:
             await lab_run_control.checkpoint(test_run_id)
@@ -2333,6 +2900,16 @@ async def _run_matrix_channel_batch_bg(
                 str(task["band"]),
                 int(task["dl_channel"]),
                 int(task["ul_channel"]),
+            )
+            configured_start_dbm = float(req.sweep_start_dbm)
+            previous_final_point = previous_final_point_by_channel.get(channel_key)
+            scenario_start_dbm = (
+                configured_start_dbm
+                if previous_final_point is None
+                else min(
+                    float(req.instrument.output_level_dbm),
+                    float(previous_final_point) + 10.0,
+                )
             )
             cfg = ChannelRunConfig(
                 instrument_id=name,
@@ -2345,7 +2922,10 @@ async def _run_matrix_channel_batch_bg(
                 ul_channel=int(task["ul_channel"]),
                 bandwidth_mhz=float(task["bandwidth_mhz"]),
                 target_bler=float(req.target_bler),
-                sweep_start_dbm=float(req.sweep_start_dbm),
+                sweep_start_dbm=scenario_start_dbm,
+                inter_scenario_olvl_dbm=(
+                    scenario_start_dbm if previous_final_point is not None else None
+                ),
                 sweep_stop_dbm=float(req.sweep_stop_dbm or -120.0),
                 sweep_step_db=float(req.sweep_step_db),
                 measurements_per_step=int(req.measurements_per_step),
@@ -2369,6 +2949,27 @@ async def _run_matrix_channel_batch_bg(
                     f"UL{task['ul_channel']} {task['scenario']}"
                 ),
             )
+
+            if previous_final_point is not None:
+                db = SessionLocal()
+                try:
+                    log_run_event(
+                        db,
+                        test_run_id,
+                        "system",
+                        "matrix_scenario_start_power_reused",
+                        payload={
+                            "band": task["band"],
+                            "dl_channel": task["dl_channel"],
+                            "ul_channel": task["ul_channel"],
+                            "scenario": task["scenario"],
+                            "previous_final_point_dbm": previous_final_point,
+                            "start_power_dbm": scenario_start_dbm,
+                            "offset_db": 10.0,
+                        },
+                    )
+                finally:
+                    db.close()
 
             if force_reconnect or current_key != channel_key:
                 connected, connection_state = await _ensure_matrix_channel_connected(
@@ -2433,6 +3034,12 @@ async def _run_matrix_channel_batch_bg(
                     )
                 finally:
                     db.close()
+            elif result.sweep_data:
+                final_point = result.sweep_data[-1].get("power_dbm")
+                if final_point is not None:
+                    previous_final_point_by_channel[channel_key] = float(final_point)
+            elif result.sensitivity is not None:
+                previous_final_point_by_channel[channel_key] = float(result.sensitivity)
             await asyncio.sleep(0.5)
     except asyncio.CancelledError:
         results.append({"ok": False, "error": "用户中止测试"})
@@ -2768,6 +3375,12 @@ def _build_lab_step_setup(name: str, req: LabStepRequest):
             dl = WCDMA_DEFAULT_DL
         if ul is None:
             ul = WCDMA_DEFAULT_UL
+    elif tech == "GSM":
+        band = band or GSM_DEFAULT_BAND
+        if dl is None:
+            dl = GSM_DEFAULT_CHANNEL
+        if ul is None:
+            ul = GSM_DEFAULT_CHANNEL
     tc: dict[str, Any] = {
         "technology": tech,
         "output_level_dbm": req.instrument.output_level_dbm,
@@ -2786,29 +3399,66 @@ def _render_step_commands(inst, meta: dict, setup, req: LabStepRequest | None = 
     if not hasattr(inst, "_render_commands"):
         return []
 
+    tech = str((req.technology if req else None) or getattr(setup, "technology", None) or "LTE").upper()
     band_ind = "AUTO"
-    if hasattr(inst, "_band_indicator"):
+    band_num = 0
+    gsm_band = "GSM850"
+    gsm_syscmb = "DCS1800"
+    if tech == "GSM" or (hasattr(inst, "_is_gsm_profile") and inst._is_gsm_profile()):
+        if hasattr(inst, "_gsm_band_tokens"):
+            gsm_band, gsm_syscmb = inst._gsm_band_tokens(setup.band)
+    else:
+        if hasattr(inst, "_band_indicator"):
+            try:
+                band_ind = inst._band_indicator(setup.band)
+            except Exception:
+                band_ind = "AUTO"
         try:
-            band_ind = inst._band_indicator(setup.band)
+            band_num = _band_num(setup.band)
         except Exception:
-            band_ind = "AUTO"
+            band_num = 0
+
+    ms_power = 15
+    ilvl_dbm = 35.0
+    lac = "003E"
+    lbtype = "FAST"
+    profile = getattr(inst, "_profile", {}) or {}
+    if profile:
+        ms_power = int(profile.get("default_ms_power_level", ms_power))
+        by_band = profile.get("ms_power_level_by_band") or {}
+        if isinstance(by_band, dict):
+            for key in (
+                str(getattr(setup, "band", "") or "").strip().upper(),
+                str(gsm_band or "").strip().upper(),
+            ):
+                if key in by_band and by_band[key] is not None:
+                    ms_power = int(by_band[key])
+                    break
+        ilvl_dbm = float(profile.get("default_ilvl_dbm", ilvl_dbm))
+        lac = str(profile.get("default_lac", lac))
+        lbtype = str(profile.get("default_lbtype", lbtype))
 
     kwargs = {
-        "band_num": _band_num(setup.band),
+        "band_num": band_num,
         "band_ind": band_ind,
+        "gsm_band": gsm_band,
+        "gsm_syscmb": gsm_syscmb,
         "ul_channel": setup.ul_channel,
         "dl_channel": setup.dl_channel,
-        "bandwidth_label": f"{int(setup.bandwidth_mhz)}MHZ",
+        "bandwidth_label": f"{int(setup.bandwidth_mhz or 5)}MHZ",
         "power_dbm": float(setup.output_level_dbm or -55.0),
         "sim_model": setup.sim_model or "",
         "ext_loss_ul_db": setup.ext_loss_ul_db or 0,
         "ext_loss_dl_db": setup.ext_loss_dl_db or 0,
         "test_loop_mode": str((req.test_loop_mode if req else None) or "MODE1").upper(),
-        "measurements_per_step": int(req.measurements_per_step) if req else 100,
-        # 仪表 BER_LIMIT 单位为 %；平台 target_bler 为比率（0.001 → 0.1）
+        "measurements_per_step": int(req.measurements_per_step) if req else 10000,
         "ber_limit_pct": (
             round(float(req.target_bler) * 100.0, 4) if req is not None else 0.1
         ),
+        "ms_power_level": ms_power,
+        "ilvl_dbm": ilvl_dbm,
+        "lac": lac,
+        "lbtype": lbtype,
     }
 
     commands: list[str] = []
@@ -2836,9 +3486,10 @@ def _render_step_commands(inst, meta: dict, setup, req: LabStepRequest | None = 
         return []
 
     commands = inst._render_commands(key, **kwargs)
-    # WCDMA 选制式：即便当前连的是 LTE profile，也保证能下发 STDSEL WCDMA
-    if not commands and key in {"select_wcdma", "select_rat"}:
+    if not commands and key in {"select_wcdma", "select_rat"} and tech == "WCDMA":
         return ["STDSEL WCDMA"]
+    if not commands and key in {"select_gsm", "select_rat"} and tech == "GSM":
+        return ["STDSEL GSM"]
     return commands
 
 

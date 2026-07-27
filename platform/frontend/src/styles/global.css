@@ -7,3 +7,28 @@ body {
 .dashboard-card {
   border-radius: 6px;
 }
+
+.test-config-page .ant-card-body {
+  padding: 10px;
+}
+
+.test-config-page .ant-form-item {
+  margin-bottom: 8px;
+}
+
+.test-config-page .ant-form-item-label {
+  padding-bottom: 2px;
+}
+
+.test-config-page .ant-tabs-tab {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.test-config-page .instrument-debug-collapse {
+  display: none;
+}
+
+.lab-workbench-page .ant-card-body {
+  padding: 10px;
+}

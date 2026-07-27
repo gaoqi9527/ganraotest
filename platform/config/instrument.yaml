@@ -22,3 +22,11 @@ instruments:
     mnc: "01"
     sim_profile: "SIM1"
     sim_model: "p0250"
+
+  mt8821_gsm:
+    loss: 25
+    mcc: "001"
+    mnc: "01"
+    sim_profile: "SIM1"
+    # GSM 不写 SIMMODELNUM（WCDMA 命令）；留空避免 apply_full_setup 下发
+    sim_model: ""

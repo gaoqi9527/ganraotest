@@ -115,7 +115,19 @@ async def wait_for_cell_registration(
                 phone_registered = False
                 last_state["phone_check_error"] = str(exc)
 
-        instrument_registered = callstatic == 2
+        # LTE/WCDMA 默认 Idle Regist=2；GSM profile 为 Idle=1（经 _is_registered_callstat）。
+        if hasattr(inst, "_is_registered_callstat"):
+            instrument_registered = bool(
+                inst._is_registered_callstat(callstatic)
+                if callstatic is not None
+                else (
+                    inst._is_registered_callstat(callstat)
+                    if callstat is not None
+                    else False
+                )
+            )
+        else:
+            instrument_registered = callstatic == 2
         poll_seq += 1
         poll_state: dict[str, Any] = {
             "band": band,

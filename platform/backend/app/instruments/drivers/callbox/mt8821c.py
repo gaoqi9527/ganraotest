@@ -76,8 +76,11 @@ class MT8821C(BaseCallBox):
             "bler_fallback": None,
         }
         self._bler_session_ready = False
+        self._gsm_cont_started = False
         self._last_bler_raw: str | None = None
         self._last_bler_abnormal: bool = False
+        self._last_gsm_ber_windows: list[dict] = []
+        self._last_gsm_ber_sample_bits: int | None = None
         self._current_band: str | None = None
         self._lab_trace: list[dict] | None = None
         self._lab_trace_target: float | None = None
@@ -205,12 +208,76 @@ class MT8821C(BaseCallBox):
         19: "NINETEEN",
     }
 
+    # 平台 Excel/UI band 名 → MT8821 CTRLBAND/BAND 关键字 + SYSCMB
+    _GSM_BAND_MAP = {
+        "GSM850": ("GSM850", "DCS1800"),
+        "GSM900": ("E-GSM", "DCS1800"),
+        "E-GSM": ("E-GSM", "DCS1800"),
+        "P-GSM": ("P-GSM", "DCS1800"),
+        "R-GSM": ("R-GSM", "DCS1800"),
+        "DCS1800": ("DCS1800", "DCS1800"),
+        "PCS1900": ("PCS1900", "PCS1900"),
+        "GSM1800": ("DCS1800", "DCS1800"),
+        "GSM1900": ("PCS1900", "PCS1900"),
+    }
+
     @classmethod
     def _band_indicator(cls, band: str) -> str:
         try:
             return cls._WCDMA_BANDIND.get(cls._band_number(band), "AUTO")
         except ValueError:
             return "AUTO"
+
+    @classmethod
+    def _gsm_band_tokens(cls, band: str) -> tuple[str, str]:
+        """返回 (CTRLBAND/BAND 关键字, SYSCMB)。"""
+        key = str(band or "").strip().upper().replace(" ", "")
+        # 兼容 GSM_850 / gsm-850
+        key = key.replace("_", "").replace("-", "")
+        aliases = {
+            "GSM850": "GSM850",
+            "GSM900": "GSM900",
+            "EGSM": "E-GSM",
+            "EGSM900": "E-GSM",
+            "PGSM": "P-GSM",
+            "PGSM900": "P-GSM",
+            "RGSM": "R-GSM",
+            "DCS1800": "DCS1800",
+            "GSM1800": "DCS1800",
+            "PCS1900": "PCS1900",
+            "GSM1900": "PCS1900",
+        }
+        mapped = aliases.get(key, str(band or "").strip().upper())
+        return cls._GSM_BAND_MAP.get(mapped, ("GSM850", "DCS1800"))
+
+    def _gsm_ms_power_level(self, band: str, gsm_band: str) -> int:
+        """按频段取 MSPWR：850/900 与台面一致；DCS/PCS 用各自最大功率 PCL。"""
+        by_band = self._profile.get("ms_power_level_by_band") or {}
+        if not isinstance(by_band, dict):
+            by_band = {}
+        for key in (
+            str(band or "").strip().upper(),
+            str(gsm_band or "").strip().upper(),
+        ):
+            if key in by_band and by_band[key] is not None:
+                return int(by_band[key])
+        return int(self._profile.get("default_ms_power_level", 15))
+
+    def _gsm_setup_kwargs(self, band: str, **extra) -> dict:
+        gsm_band, gsm_syscmb = self._gsm_band_tokens(band)
+        return {
+            "gsm_band": gsm_band,
+            "gsm_syscmb": gsm_syscmb,
+            "ms_power_level": self._gsm_ms_power_level(band, gsm_band),
+            "ilvl_dbm": float(self._profile.get("default_ilvl_dbm", 35.0)),
+            "lac": str(self._profile.get("default_lac", "003E")),
+            "lbtype": str(self._profile.get("default_lbtype", "FAST")),
+            **extra,
+        }
+
+    def _is_gsm_profile(self) -> bool:
+        rat = str(self._profile.get("select_gsm") or self._profile.get("select_rat") or "")
+        return "GSM" in rat.upper() or bool(self._profile.get("default_lbtype"))
 
     @staticmethod
     def _bandwidth_label(mhz: float) -> str:
@@ -234,19 +301,35 @@ class MT8821C(BaseCallBox):
                 ok = await self._write_profile("select_rat")
             if not ok:
                 raise RuntimeError("MT8821C STDSEL WCDMA 失败")
+        elif rat == "GSM":
+            ok = await self._write_profile("select_gsm")
+            if not ok:
+                ok = await self._write_profile("select_rat")
+            if not ok:
+                raise RuntimeError("MT8821C STDSEL GSM 失败")
         else:
             raise ValueError(f"MT8821C 暂不支持制式: {tech}")
         await asyncio.sleep(1.0)
 
     async def set_band(self, band: str, dl_channel: int, ul_channel: int) -> None:
         self._current_band = band.upper()
-        await self._write_profile(
-            "set_band",
-            band_num=self._band_number(band),
-            band_ind=self._band_indicator(band),
-            ul_channel=ul_channel,
-            dl_channel=dl_channel,
-        )
+        kwargs: dict = {
+            "ul_channel": ul_channel,
+            "dl_channel": dl_channel,
+        }
+        if self._is_gsm_profile() or str(band).upper().startswith("GSM") or str(band).upper() in {
+            "E-GSM", "P-GSM", "R-GSM", "DCS1800", "PCS1900",
+        }:
+            kwargs.update(self._gsm_setup_kwargs(band))
+            # GSM 模板不需要 band_num；占位避免旧模板炸
+            kwargs.setdefault("band_num", 0)
+            kwargs.setdefault("band_ind", "AUTO")
+        else:
+            kwargs.update(
+                band_num=self._band_number(band),
+                band_ind=self._band_indicator(band),
+            )
+        await self._write_profile("set_band", **kwargs)
 
     # -------------------------------------------------------------------------
     # Phase1 标准接口（Instrument Layer）
@@ -302,6 +385,7 @@ class MT8821C(BaseCallBox):
         if not ok:
             raise RuntimeError("MT8821C 启动小区失败")
         self._bler_session_ready = False
+        self._gsm_cont_started = False
 
     async def stop_cell(self) -> None:
         """关闭呼叫处理（CALLPROC OFF）。"""
@@ -309,6 +393,7 @@ class MT8821C(BaseCallBox):
         if not ok:
             raise RuntimeError("MT8821C 关闭小区失败")
         self._bler_session_ready = False
+        self._gsm_cont_started = False
 
     async def end_call(self) -> None:
         """结束通话（End Call / CALLSO）。"""
@@ -316,6 +401,7 @@ class MT8821C(BaseCallBox):
         if not ok:
             raise RuntimeError("MT8821C End Call 失败（CALLSO）")
         self._bler_session_ready = False
+        self._gsm_cont_started = False
 
     async def save_screen(self, remote_path: str) -> bool:
         """保存仪表屏幕截图到仪表侧路径（命令模板由 scpi_profile.save_screen 提供）。"""
@@ -370,7 +456,10 @@ class MT8821C(BaseCallBox):
             for cmd in cmds:
                 self._trace_lab(cmd, "(write ok)" if ok else "(failed)", ok=ok)
         else:
-            ok = await self._write_profile("set_cell_power", power_dbm=power_dbm)
+            kwargs = {"power_dbm": power_dbm}
+            if self._is_gsm_profile():
+                kwargs.update(self._gsm_setup_kwargs(self._current_band or "GSM850"))
+            ok = await self._write_profile("set_cell_power", **kwargs)
             self._trace_lab(
                 f"OLVL {float(power_dbm):.1f} (+profile ILVL if any)",
                 "(write ok)" if ok else "(failed)",
@@ -439,13 +528,17 @@ class MT8821C(BaseCallBox):
             )
 
         self._current_band = setup.band.upper()
-        await self._write_profile(
-            "set_band",
-            band_num=self._band_number(setup.band),
-            band_ind=self._band_indicator(setup.band),
-            ul_channel=setup.ul_channel,
-            dl_channel=setup.dl_channel,
-        )
+        tech = str(setup.technology or "LTE").strip().upper()
+        if tech == "GSM" or self._is_gsm_profile():
+            await self.set_band(setup.band, setup.dl_channel, setup.ul_channel)
+        else:
+            await self._write_profile(
+                "set_band",
+                band_num=self._band_number(setup.band),
+                band_ind=self._band_indicator(setup.band),
+                ul_channel=setup.ul_channel,
+                dl_channel=setup.dl_channel,
+            )
 
         if setup.bandwidth_mhz:
             bw_cmds = self._render_commands(
@@ -464,6 +557,13 @@ class MT8821C(BaseCallBox):
                 ber_limit_pct=setup.ber_limit_pct,
             )
 
+        # GSM：LAC 只在初始 setup 写一次，场景恢复功率不再带 LAC，避免通话中改 Location ID 掉话。
+        if self._is_gsm_profile() and self._profile.get("set_lac"):
+            await self._write_profile(
+                "set_lac",
+                **self._gsm_setup_kwargs(setup.band or self._current_band or "GSM850"),
+            )
+
         await self.start_cell()
         # 起小区后给 UE 留搜网时间（PRESET 后尤其需要）
         await asyncio.sleep(3.0)
@@ -475,7 +575,13 @@ class MT8821C(BaseCallBox):
             raise RuntimeError("MT8821C Start Call 失败（CALLSA）")
 
     async def enter_loopback(self, test_loop_mode: str | None = None) -> None:
-        """WCDMA：在 Off/Idle 下设置 Test Loop Mode（接通后禁止 TESTMODE）。"""
+        """WCDMA：TESTMODE；GSM：LOOPBACK ON。"""
+        if self._is_gsm_profile():
+            ok = await self._write_profile("enter_loopback")
+            if not ok:
+                raise RuntimeError("MT8821C LOOPBACK ON 失败")
+            await asyncio.sleep(0.5)
+            return
         mode = str(test_loop_mode or self._default_test_loop_mode()).strip().upper()
         if mode not in {"MODE1", "MODE2", "OFF"}:
             mode = "MODE1"
@@ -504,15 +610,53 @@ class MT8821C(BaseCallBox):
             measurements_per_step=measurements_per_step,
             test_loop_mode=mode,
             ber_limit_pct=float(ber_limit_pct),
+            lbtype=str(self._profile.get("default_lbtype", "FAST")),
         )
         if not cmds:
             raise RuntimeError("MT8821C 灵敏度测量准备命令为空")
         if not await self._try_write_many(cmds, label="bler_prepare"):
             raise RuntimeError("MT8821C 灵敏度测量准备失败")
         self._bler_session_ready = True
+        # GSM：CONTS 须在 Communication 后另开，见 start_bler_continuous()
+        if self._is_gsm_profile():
+            self._gsm_cont_started = False
+
+    async def start_bler_continuous(self) -> None:
+        """GSM：通话已接通后启动 Continuous（仅 CONTS，不重发 LBTYPE/BER_MEAS）。
+
+        Idle 下开 CONTS 再 CALLSA，Continuous 跨呼叫态，G14 扫 OLVL 时易掉话。
+        """
+        if not self._is_gsm_profile():
+            return
+        if getattr(self, "_gsm_cont_started", False):
+            return
+        cmds = self._render_commands("bler_start_continuous") or ["CONTS"]
+        if not await self._try_write_many(cmds, label="bler_start_continuous"):
+            raise RuntimeError("MT8821C CONTS（接通后）失败")
+        for cmd in cmds:
+            self._trace_lab(cmd, "(post-call continuous)", ok=True)
+        self._gsm_cont_started = True
+        await asyncio.sleep(0.5)
 
     async def read_bler(self, measurements_per_step: int = 100) -> tuple[float, str | None]:
-        """执行一次 BLER 测量并返回 (解析值, 原始响应)。"""
+        """执行一次 BLER/BER 测量并返回 (解析值, 原始响应)。"""
+        # GSM G13：只读 BER? FAST。禁止 ensure/prepare（会重发 LBTYPE/CONTS，
+        # 通话中易把 MS Power 打到噪声底）。请先手动或 G12 开好 Continuous。
+        if self._is_gsm_profile():
+            if getattr(self, "_bler_session_ready", False) and not getattr(
+                self, "_gsm_cont_started", False
+            ):
+                await self.start_bler_continuous()
+            queries = self._render_commands(
+                "bler_query", measurements_per_step=measurements_per_step
+            ) or ["BER? FAST"]
+            text = await self._try_query_many(queries)
+            if text is None:
+                return self._resolve_bler_fallback(), text
+            ber = self._parse_ber_value(text)
+            logger.info("MT8821C G13 BER? -> %r (ber=%.6f)", text, ber)
+            return ber, text
+
         await self._ensure_bler_session(measurements_per_step)
         measure_cmds = self._render_profile_commands(
             self._profile.get("bler_measure") or [],
@@ -587,11 +731,11 @@ class MT8821C(BaseCallBox):
         return self._parse_callstat(text), text
 
     async def wait_for_steady_registered(self, timeout: float = 30.0) -> bool:
-        """等待稳态已注册 Idle(Regist)，以 CALLSTATIC?=2 为准。"""
+        """等待稳态已注册 Idle（LTE/WCDMA≈2；GSM Idle=1，读 profile）。"""
         start = time.monotonic()
         while time.monotonic() - start < timeout:
             static, _ = await self.query_callstatic()
-            if static == 2:
+            if self._is_registered_callstat(static):
                 return True
             await asyncio.sleep(0.5)
         return False
@@ -693,13 +837,29 @@ class MT8821C(BaseCallBox):
         )
 
         if mode in {"bler", "ber"}:
-            ber_limit_pct = (
-                round(float(target_bler) * 100.0, 4) if mode == "ber" else None
-            )
-            await self._ensure_bler_session(
-                measurements_per_step,
-                ber_limit_pct=ber_limit_pct,
-            )
+            # GSM：通话中禁止自动 prepare（会重发 LBTYPE/BER_MEAS/CONTS，MS Power 易掉底）。
+            # 分步请先 G12；矩阵路径应在起呼后显式 prepare 一次并置 _bler_session_ready。
+            if self._is_gsm_profile():
+                if not getattr(self, "_bler_session_ready", False):
+                    self._trace_lab(
+                        "# gsm skip auto-prepare",
+                        (
+                            "ber session not ready, but mid-call prepare is forbidden; "
+                            "expect G10 Idle prepare then G12 post-call CONTS"
+                        ),
+                        ok=False,
+                    )
+                elif not getattr(self, "_gsm_cont_started", False):
+                    # G14：若 G12 未开 CONTS（例如手动接听后直接扫），此处补一次
+                    await self.start_bler_continuous()
+            else:
+                ber_limit_pct = (
+                    round(float(target_bler) * 100.0, 4) if mode == "ber" else None
+                )
+                await self._ensure_bler_session(
+                    measurements_per_step,
+                    ber_limit_pct=ber_limit_pct,
+                )
 
         floor_dbm = float(self._profile.get("olvl_floor_dbm", stop_power))
         coarse_step = float(step or 2.0)
@@ -834,10 +994,19 @@ class MT8821C(BaseCallBox):
             return None
         return report
 
-    async def _assess_link_during_sweep(self) -> dict:
-        """探底每点门禁：呼叫须在可测态；可选检查 TXPWR。"""
-        static, _ = await self.query_callstatic()
-        callstat, _ = await self.query_callstat()
+    async def _assess_link_during_sweep(
+        self, *, known_callstat: int | None = None
+    ) -> dict:
+        """探底每点门禁：呼叫须在可测态；可选检查 TXPWR。
+
+        GSM：可传入 BER 读完后那一次 CALLSTAT，避免每点再重复查询。
+        """
+        if self._is_gsm_profile() and known_callstat is not None:
+            static = known_callstat
+            callstat = known_callstat
+        else:
+            static, _ = await self.query_callstatic()
+            callstat, _ = await self.query_callstat()
         connected_codes = self._connected_callstat_codes()
         in_call = (
             (static in connected_codes if static is not None else False)
@@ -911,29 +1080,62 @@ class MT8821C(BaseCallBox):
                     raise
                 retried += 1
                 await asyncio.sleep(retry_delay_s)
-        link = await self._assess_link_during_sweep()
+        # GSM：复用 BER 后那一次 CALLSTAT，不再额外查 2~5 次。
+        link = await self._assess_link_during_sweep(
+            known_callstat=callstat if self._is_gsm_profile() else None
+        )
         rsrp_report, rsrp_raw = await self.query_rsrp()
         registered = bool(link["registered"])
         if measure_step is self._measure_step_bler:
             registered = registered and bler < 1.0
         elif measure_step is self._measure_step_connection:
             registered = registered and bool(callstat is not None and self._is_registered_callstat(callstat))
+
+        # GSM：弱场 Communication→Idle 先标 call_dropped + BER=1.0。
+        # SearchEngine 若判定「未摸到 BER 门限就掉线」会升为 LinkLost 重测；
+        # 若上一 PASS 已接近门限，则当作该点 FAIL 继续探底。
+        link_lost = bool(link.get("link_lost", False))
+        call_dropped = False
+        drop_reason = link.get("link_abort_reason")
+        if (
+            link_lost
+            and self._is_gsm_profile()
+            and bool(self._profile.get("call_drop_as_ber_fail", True))
+        ):
+            call_dropped = True
+            link_lost = False
+            bler = 1.0
+            self._trace_lab(
+                "# gsm call drop as ber fail",
+                str(drop_reason or "CALLSTAT left Communication"),
+                ok=True,
+                parsed_ber=1.0,
+            )
+
         return {
             "power_dbm": round(power_dbm, 1),
             "bler": bler,
             "subframes": measurements_per_step,
             "callstat": callstat if callstat is not None else link.get("callstat"),
-            "registered": registered,
+            "registered": registered and not call_dropped,
             "rsrp_report": rsrp_report,
             "rsrp_raw": rsrp_raw,
             "retry_count": retried,
             "bler_raw": self._last_bler_raw,
             "bler_abnormal": self._last_bler_abnormal,
+            "ber_windows": list(self._last_gsm_ber_windows)
+            if self._is_gsm_profile()
+            else None,
+            "ber_valid_sample_bits": self._last_gsm_ber_sample_bits
+            if self._is_gsm_profile()
+            else None,
             "callstatic": link.get("callstatic"),
             "tx_power_dbm": link.get("tx_power_dbm"),
             "tx_power_raw": link.get("tx_power_raw"),
-            "link_lost": link.get("link_lost", False),
-            "link_abort_reason": link.get("link_abort_reason"),
+            "link_lost": link_lost,
+            "link_abort_reason": None if call_dropped else drop_reason,
+            "call_dropped": call_dropped,
+            "call_drop_reason": drop_reason if call_dropped else None,
         }
 
     async def _measure_point_debounced(
@@ -956,7 +1158,7 @@ class MT8821C(BaseCallBox):
                 power_dbm, measure_step, measurements_per_step, settle_s
             )
             last_point = p
-            if p.get("link_lost"):
+            if p.get("link_lost") or p.get("call_dropped"):
                 break
             b = float(p["bler"])
             samples.append(b)
@@ -1002,9 +1204,14 @@ class MT8821C(BaseCallBox):
             return bler, code, registered
 
         bler = await measure_step(measurements_per_step)
+        connected_codes = self._connected_callstat_codes()
+        # GSM：CALLSTAT 只在 BER? 后查一次（见 _measure_step_bler），此处复用。
+        if self._is_gsm_profile():
+            callstat = getattr(self, "_last_measure_callstat", None)
+            in_call = callstat in connected_codes if callstat is not None else False
+            return bler, callstat, in_call and bler < 1.0
         static, _ = await self.query_callstatic()
         callstat, _ = await self.query_callstat()
-        connected_codes = self._connected_callstat_codes()
         in_call = (
             (static in connected_codes if static is not None else False)
             or (callstat in connected_codes if callstat is not None else False)
@@ -1082,13 +1289,14 @@ class MT8821C(BaseCallBox):
         默认 false：短稳定等待后读 BER?（Continuous 重启积分窗，适合探底扫功率）
         """
         if not self._profile.get("ber_wait_full_sample", False):
-            settle = float(self._profile.get("ber_point_settle_s", 2.0))
-            await asyncio.sleep(settle)
-            self._trace_lab(
-                "# ber continuous settle",
-                f"sleep {settle:.1f}s after BER_MEAS ON (not full {sample_target} bits)",
-                ok=True,
-            )
+            settle = max(0.0, float(self._profile.get("ber_point_settle_s", 2.0)))
+            if settle > 0:
+                await asyncio.sleep(settle)
+                self._trace_lab(
+                    "# ber continuous settle",
+                    f"sleep {settle:.1f}s (not full {sample_target} bits)",
+                    ok=True,
+                )
             return None
 
         sample_target = max(1, int(sample_target))
@@ -1112,6 +1320,101 @@ class MT8821C(BaseCallBox):
             self._trace_lab("BERTRANSMIT?", "(no response, fallback settle)", ok=False)
             await asyncio.sleep(min(5.0, timeout_s))
         return last_tx
+
+    def _parse_ber_progress_count(self, text: str | None) -> float:
+        """解析 BERRECEIVE?/BERTRANSMIT? 首个累计比特数。"""
+        if not text:
+            return 0.0
+        try:
+            return float(str(text).split(",")[0].strip())
+        except ValueError:
+            floats = re.findall(r"-?\d+(?:\.\d+)?", str(text))
+            if floats:
+                return float(floats[-1])
+        return 0.0
+
+    async def _sync_gsm_ber_sample_window(self, sample_target: int) -> None:
+        """改 OLVL 后不重启 BER_MEAS：丢掉当前可能混功率的积分窗，对齐到下一完整窗起点。
+
+        Continuous 已在 prepare 打开；此处只读 BERRECEIVE? 等待窗边界。
+        """
+        sample_target = max(1, int(sample_target))
+        progress_query = str(
+            self._profile.get("ber_progress_query") or "BERRECEIVE? FAST"
+        ).strip()
+        interval = max(0.05, float(self._profile.get("ber_poll_interval_s", 0.2)))
+        timeout_s = min(60.0, max(6.0, sample_target / 1500.0 * 6.0))
+        deadline = time.monotonic() + timeout_s
+        self._trace_lab(
+            "# gsm ber sync window",
+            (
+                f"no CONTS/BER_MEAS restart; wait current window end then new window "
+                f"sample={sample_target} timeout={timeout_s:.1f}s"
+            ),
+            ok=True,
+        )
+
+        last_rx = 0.0
+        saw_near_full = False
+        while time.monotonic() < deadline:
+            if hasattr(self, "query_callstat"):
+                code, _ = await self.query_callstat()
+                connected = self._connected_callstat_codes()
+                if code is not None and code not in connected:
+                    self._trace_lab(
+                        "CALLSTAT?",
+                        f"{code} (abort sync: left Communication before sweep)",
+                        ok=False,
+                    )
+                    return
+            raw = await self._try_query_many([progress_query])
+            rx = self._parse_ber_progress_count(raw)
+            if last_rx >= sample_target * 0.5 and rx < max(50.0, last_rx * 0.3):
+                self._trace_lab(
+                    progress_query,
+                    f"{(raw or '').strip()} (window rolled, new sample started)",
+                    ok=True,
+                )
+                return
+            if rx >= sample_target * 0.90:
+                saw_near_full = True
+                self._trace_lab(
+                    progress_query,
+                    f"{(raw or '').strip()} (current window near full)",
+                    ok=True,
+                )
+                break
+            last_rx = rx
+            await asyncio.sleep(interval)
+
+        while time.monotonic() < deadline:
+            if hasattr(self, "query_callstat"):
+                code, _ = await self.query_callstat()
+                connected = self._connected_callstat_codes()
+                if code is not None and code not in connected:
+                    self._trace_lab(
+                        "CALLSTAT?",
+                        f"{code} (abort sync: left Communication before sweep)",
+                        ok=False,
+                    )
+                    return
+            raw = await self._try_query_many([progress_query])
+            rx = self._parse_ber_progress_count(raw)
+            if rx < sample_target * 0.15 or (saw_near_full and rx + 1.0 < last_rx):
+                self._trace_lab(
+                    progress_query,
+                    f"{(raw or '').strip()} (new window started)",
+                    ok=True,
+                )
+                return
+            last_rx = rx
+            await asyncio.sleep(interval)
+
+        self._trace_lab(
+            "# gsm ber sync window",
+            "timeout waiting window boundary; continue poll anyway",
+            ok=False,
+        )
 
     async def _poll_ber_during_sample(
         self, sample_target: int
@@ -1146,13 +1449,31 @@ class MT8821C(BaseCallBox):
         max_ber = 0.0
         poll_n = 0
         last_tx = 0.0
+        # WCDMA：BERTRANSMIT?；GSM：BERRECEIVE? FAST（手册 GSM 4.7 Received bits）
+        is_gsm = self._is_gsm_profile()
+        if is_gsm:
+            # GSM：禁止用 BERRECEIVE? 盯进度（通话中高频查询易掉话）；只读 BER?。
+            progress_query = ""
+        elif self._profile.get("skip_ber_transmit_query"):
+            progress_query = ""
+        else:
+            progress_query = str(
+                self._profile.get("ber_progress_query") or "BERTRANSMIT?"
+            ).strip()
+
+        if is_gsm:
+            self._trace_lab(
+                "# gsm ber poll",
+                f"progress=(disabled) query={queries[0]} (BER? only, no BERRECEIVE?)",
+                ok=True,
+            )
+
         while time.monotonic() < deadline:
-            tx_raw = await self._try_query_many(["BERTRANSMIT?"])
-            if tx_raw:
-                try:
-                    last_tx = float(str(tx_raw).split(",")[0].strip())
-                except ValueError:
-                    pass
+            tx_raw = None
+            if progress_query:
+                tx_raw = await self._try_query_many([progress_query])
+                if tx_raw:
+                    last_tx = self._parse_ber_progress_count(tx_raw)
 
             text = await self._try_query_many(queries)
             poll_n += 1
@@ -1162,7 +1483,7 @@ class MT8821C(BaseCallBox):
             if "999999" in str(text):
                 self._trace_lab(
                     queries[0],
-                    f"poll#{poll_n} raw={text!r} tx≈{last_tx:.0f} (abnormal skip)",
+                    f"poll#{poll_n} raw={text!r} rx≈{last_tx:.0f} (abnormal skip)",
                     ok=False,
                 )
                 await asyncio.sleep(interval)
@@ -1178,7 +1499,7 @@ class MT8821C(BaseCallBox):
                 queries[0],
                 (
                     f"poll#{poll_n} raw={text!r} ber={ber:.6f} ({ber * 100:.4g}%) "
-                    f"tx≈{last_tx:.0f}/{sample_target} "
+                    f"rx≈{last_tx:.0f}/{sample_target} "
                     f"gate_ready={gate_ready} fail={exceeded}"
                 ),
                 ok=True,
@@ -1188,7 +1509,7 @@ class MT8821C(BaseCallBox):
             )
             if exceeded:
                 logger.info(
-                    "MT8821C BER early-fail poll#%s ber=%.6f tx≈%.0f target=%.6f",
+                    "MT8821C BER early-fail poll#%s ber=%.6f rx≈%.0f target=%.6f",
                     poll_n,
                     ber,
                     last_tx,
@@ -1198,7 +1519,7 @@ class MT8821C(BaseCallBox):
 
             if last_tx >= sample_target * 0.95:
                 self._trace_lab(
-                    "BERTRANSMIT?",
+                    progress_query or "# sample complete",
                     f"{tx_raw} (sample complete, max_ber={max_ber:.6f})",
                     ok=True,
                 )
@@ -1208,13 +1529,218 @@ class MT8821C(BaseCallBox):
 
         self._trace_lab(
             "# ber poll timeout",
-            f"polls={poll_n} last_tx≈{last_tx:.0f} last_ber={last_ber:.6f}",
+            f"polls={poll_n} last_rx≈{last_tx:.0f} last_ber={last_ber:.6f}",
             ok=False,
         )
         if last_text is None:
             raise RuntimeError("BER 采样窗轮询超时且无有效 BER?")
         # 超时仍按末次 BER 判定（与 sweep pass_condition 一致）
         return last_ber, last_text, last_ber >= target
+
+    async def _measure_gsm_ber_windows(self, sample_target: int) -> float:
+        """以完整 GSM BER 窗口聚合一个 OLVL 点，且不在通话中重配测量状态。"""
+        sample_target = max(1, int(sample_target))
+        window_count = max(1, int(self._profile.get("gsm_ber_window_count", 3)))
+        completion_ratio = min(
+            1.0,
+            max(0.5, float(self._profile.get("gsm_ber_window_completion_ratio", 0.95))),
+        )
+        completion_bits = max(1, int(sample_target * completion_ratio))
+        poll_s = max(0.25, float(self._profile.get("gsm_ber_window_poll_interval_s", 0.75)))
+        timeout_s = max(
+            5.0,
+            float(self._profile.get("gsm_ber_window_timeout_s", 30.0)),
+        )
+        progress_query = str(
+            self._profile.get("ber_progress_query") or "BERRECEIVE? FAST"
+        ).strip()
+        error_query = str(
+            self._profile.get("ber_error_count_query") or "BERCNT? FAST"
+        ).strip()
+        ber_query = (
+            self._render_commands("bler_query", measurements_per_step=sample_target)
+            or ["BER? FAST"]
+        )[0]
+        window_start_cmds = self._render_commands(
+            "gsm_ber_window_start", measurements_per_step=sample_target
+        )
+        windows: list[dict] = []
+        self._last_gsm_ber_windows = []
+        self._last_gsm_ber_sample_bits = None
+        self._last_bler_abnormal = False
+
+        self._trace_lab(
+            "# gsm BER windowed sampling",
+            (
+                f"windows={window_count} target_bits={sample_target} "
+                f"completion_bits={completion_bits} poll={poll_s:.2f}s "
+                f"timeout/window={timeout_s:.1f}s; "
+                f"window_start={window_start_cmds or ['reuse_current_window']}"
+            ),
+            ok=True,
+        )
+
+        for window_index in range(1, window_count + 1):
+            code, raw_cs = await self.query_callstat()
+            if code not in self._connected_callstat_codes():
+                raise RuntimeError(
+                    "GSM BER 采样窗开始前已离开 Communication: "
+                    f"CALLSTAT={code} raw={raw_cs!r}"
+                )
+
+            # BERRECEIVE? FAST 是“当前固定样本窗的已收 bit 数”，达到
+            # BER_SAMPLE 后会保持在该值而不是持续累加。因此每窗必须重新
+            # 启动 BER 计量；否则从 10000 开始等待增量必然超时。
+            if window_start_cmds:
+                if not await self._try_write_many(
+                    window_start_cmds, label="gsm_ber_window_start"
+                ):
+                    raise RuntimeError(
+                        f"GSM BER 采样窗 {window_index} 启动失败: "
+                        f"{window_start_cmds!r}"
+                    )
+                for cmd in window_start_cmds:
+                    self._trace_lab(
+                        cmd, f"(window {window_index} start)", ok=True
+                    )
+
+            start_rx_raw = await self._try_query_many([progress_query])
+            start_err_raw = await self._try_query_many([error_query])
+            start_rx = self._parse_ber_progress_count(start_rx_raw)
+            start_err = self._parse_ber_progress_count(start_err_raw)
+            self._trace_lab(
+                progress_query,
+                f"{(start_rx_raw or '').strip()} (window {window_index} start)",
+                ok=start_rx_raw is not None,
+            )
+            self._trace_lab(
+                error_query,
+                f"{(start_err_raw or '').strip()} (window {window_index} start)",
+                ok=start_err_raw is not None,
+            )
+
+            deadline = time.monotonic() + timeout_s
+            # A FAST window can finish before the first query (especially at
+            # strong signal), so a complete initial value is valid directly.
+            rx_raw = start_rx_raw
+            completed_rx = start_rx if start_rx >= completion_bits else 0.0
+            end_err = start_err if completed_rx else None
+            end_err_raw = start_err_raw if completed_rx else None
+            last_progress_raw = start_rx_raw
+            last_error_raw = start_err_raw
+            while completed_rx < completion_bits and time.monotonic() < deadline:
+                await asyncio.sleep(poll_s)
+                code, raw_cs = await self.query_callstat()
+                if code not in self._connected_callstat_codes():
+                    raise RuntimeError(
+                        "GSM BER 采样窗中链路离开 Communication: "
+                        f"CALLSTAT={code} raw={raw_cs!r}"
+                    )
+                rx_raw = await self._try_query_many([progress_query])
+                last_progress_raw = rx_raw
+                rx = self._parse_ber_progress_count(rx_raw)
+                if rx < completion_bits:
+                    continue
+                completed_rx = rx
+                end_err_raw = await self._try_query_many([error_query])
+                last_error_raw = end_err_raw
+                end_err = self._parse_ber_progress_count(end_err_raw)
+                break
+
+            if completed_rx < completion_bits:
+                self._trace_lab(
+                    "# gsm BER window timeout",
+                    (
+                        f"window={window_index} received={completed_rx:.0f} "
+                        f"required={completion_bits} progress_raw={last_progress_raw!r} "
+                        f"error_raw={last_error_raw!r}"
+                    ),
+                    ok=False,
+                )
+                raise RuntimeError(
+                    "GSM BER 采样窗未完成："
+                    f"window={window_index}, received={completed_rx:.0f}, "
+                    f"required={completion_bits}, "
+                    f"{progress_query}={last_progress_raw!r}, "
+                    f"{error_query}={last_error_raw!r}"
+                )
+
+            ber_raw = await self._try_query_many([ber_query])
+            if ber_raw is None:
+                raise RuntimeError(f"GSM BER 窗口 {window_index} 查询超时")
+            ber = self._parse_ber_value(ber_raw)
+            if "999999" in str(ber_raw):
+                self._last_bler_abnormal = True
+            errors = float(end_err or 0.0)
+            use_counts = end_err_raw is not None and completed_rx > 0
+            window = {
+                "index": window_index,
+                "ber": ber,
+                "received_bits": int(round(completed_rx)),
+                "error_bits": int(round(errors)) if use_counts else None,
+                "ber_raw": str(ber_raw).strip(),
+                "received_raw": str(rx_raw or "").strip(),
+                "error_raw": str(end_err_raw or "").strip() if end_err_raw else None,
+                "counter_rolled": False,
+                "completed": True,
+            }
+            windows.append(window)
+            errors_label = f"{errors:.0f}" if use_counts else "N/A"
+            self._trace_lab(
+                ber_query,
+                (
+                    f"window={window_index}/{window_count} raw={ber_raw!r} "
+                    f"ber={ber:.6f} rx={completed_rx:.0f} errors="
+                    f"{errors_label}"
+                ),
+                ok=not self._last_bler_abnormal,
+                window=window,
+            )
+
+        usable_counts = [
+            item
+            for item in windows
+            if item["error_bits"] is not None and item["received_bits"] > 0
+        ]
+        total_rx = sum(int(item["received_bits"]) for item in windows)
+        if len(usable_counts) == len(windows) and total_rx > 0:
+            aggregate = sum(int(item["error_bits"] or 0) for item in windows) / total_rx
+            aggregate_mode = "error_bits/received_bits"
+        else:
+            # 计数不可用时仍使用三完整窗口的中位 BER，避免单个离群读数决定灵敏度。
+            ordered = sorted(float(item["ber"]) for item in windows)
+            aggregate = ordered[len(ordered) // 2]
+            aggregate_mode = "median_ber_fallback"
+
+        self._last_gsm_ber_windows = windows
+        self._last_gsm_ber_sample_bits = total_rx
+        self._last_bler_raw = "; ".join(
+            f"w{item['index']}={item['ber_raw']}" for item in windows
+        )
+        target = self._lab_trace_target
+        self._trace_lab(
+            "# gsm BER aggregate",
+            (
+                f"mode={aggregate_mode} ber={aggregate:.6f} "
+                f"windows={len(windows)} received_bits={total_rx}"
+            ),
+            ok=not self._last_bler_abnormal,
+            aggregate_ber=aggregate,
+            aggregate_mode=aggregate_mode,
+            windows=windows,
+            received_bits=total_rx,
+            target_ber=target,
+            passed=(aggregate < target) if target is not None else None,
+        )
+        callstat, raw_cs = await self.query_callstat()
+        self._last_measure_callstat = callstat
+        self._trace_lab(
+            "CALLSTAT?",
+            f"{(raw_cs or '').strip()} (post-window code={callstat})",
+            ok=callstat in self._connected_callstat_codes(),
+            parsed_code=callstat,
+        )
+        return aggregate
 
     async def _measure_step_bler(self, measurements_per_step: int) -> float:
         mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
@@ -1223,7 +1749,6 @@ class MT8821C(BaseCallBox):
             measurements_per_step=measurements_per_step,
         )
         if mode == "ber":
-            # WCDMA：Continuous。每点确保 CONTS，再重启积分窗（非 LTE Single/SWP）
             measure_cmds = [
                 c
                 for c in measure_cmds
@@ -1231,10 +1756,50 @@ class MT8821C(BaseCallBox):
                 and not re.match(r"^\s*SWP\b", c, re.IGNORECASE)
                 and "TPUT" not in c.upper()
             ]
-            restart = ["CONTS", "BER_MEAS OFF", "BER_MEAS ON"]
-            await self._try_write_many(restart, label="ber_restart_continuous")
-            for cmd in restart:
-                self._trace_lab(cmd, "(write ok)", ok=True)
+            is_gsm = self._is_gsm_profile()
+            if is_gsm and bool(
+                self._profile.get("gsm_ber_windowed_sampling", False)
+            ):
+                return await self._measure_gsm_ber_windows(measurements_per_step)
+            # 默认：WCDMA 每点 BER_MEAS OFF→ON；GSM 默认每点不发 CONTS/MEASSTOP。
+            restart_each = bool(
+                self._profile.get(
+                    "ber_restart_each_point", True if not is_gsm else False
+                )
+            )
+            gsm_style = str(
+                self._profile.get("ber_point_restart_style", "none")
+            ).strip().lower()
+            restart_label = "none"
+            if is_gsm and gsm_style == "continuous_toggle":
+                # 可选：关 Continuous → 开 Continuous（面板对齐旧路径）
+                restart = ["MEASSTOP", "CONTS"]
+                restart_label = "continuous_toggle"
+                await self._try_write_many(restart, label="ber_restart_continuous")
+                for cmd in restart:
+                    self._trace_lab(cmd, "(write ok)", ok=True)
+                settle = max(0.0, float(self._profile.get("ber_point_settle_s", 0.5)))
+                if settle > 0:
+                    await asyncio.sleep(settle)
+                    self._trace_lab(
+                        "# after CONTS settle",
+                        f"sleep {settle:.1f}s then poll BER? FAST",
+                        ok=True,
+                    )
+            elif restart_each:
+                restart = ["CONTS", "BER_MEAS OFF", "BER_MEAS ON"]
+                restart_label = "ber_meas_toggle"
+                await self._try_write_many(restart, label="ber_restart_continuous")
+                for cmd in restart:
+                    self._trace_lab(cmd, "(write ok)", ok=True)
+            elif is_gsm:
+                # 不对 BERRECEIVE? 等窗；OLVL 后由 _measure_point settle + _wait_ber_samples 定时等待，再 BER? FAST。
+                restart_label = "settle_only"
+                self._trace_lab(
+                    "# gsm ber point",
+                    "no BERRECEIVE?/MEASSTOP/CONTS; settle then BER? FAST only",
+                    ok=True,
+                )
 
             if self._profile.get("ber_poll_during_sample", False):
                 bler, text, early_fail = await self._poll_ber_during_sample(
@@ -1248,7 +1813,8 @@ class MT8821C(BaseCallBox):
                     "# ber point result",
                     (
                         f"early_fail={early_fail} ber={bler:.6f} "
-                        f"target={target} pass={passed}"
+                        f"target={target} pass={passed} "
+                        f"restart={restart_label}"
                     ),
                     ok=True,
                     parsed_ber=bler,
@@ -1256,6 +1822,7 @@ class MT8821C(BaseCallBox):
                     passed=passed,
                 )
                 callstat, raw_cs = await self.query_callstat()
+                self._last_measure_callstat = callstat
                 self._trace_lab(
                     "CALLSTAT?",
                     f"{(raw_cs or '').strip()} (code={callstat})",
@@ -1307,8 +1874,9 @@ class MT8821C(BaseCallBox):
             passed=passed,
         )
 
-        # 链路状态
+        # 链路状态：GSM 每点仅此一次 CALLSTAT?；LTE/WCDMA 仍会在外层复读。
         callstat, raw_cs = await self.query_callstat()
+        self._last_measure_callstat = callstat
         self._trace_lab(
             "CALLSTAT?",
             f"{(raw_cs or '').strip()} (code={callstat})",
@@ -1324,16 +1892,20 @@ class MT8821C(BaseCallBox):
             return max(0.0, min(1.0, value / 100.0))
         return max(0.0, min(1.0, value))
 
-    @staticmethod
-    def _parse_ber_value(text: str) -> float:
-        """解析 BER?：可能为 rate，或 format,rate；PER 时为百分比。"""
+    def _parse_ber_value(self, text: str) -> float:
+        """解析 BER?。
+
+        GSM 手册：BER? type 返回百分比（error/tx×100）；WCDMA 多为比率。
+        profile ber_query_is_percent=true 或 GSM profile 时一律按百分比÷100。
+        """
         if not text:
             return 1.0
         floats = re.findall(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", str(text))
         if not floats:
             return 1.0
         value = float(floats[-1] if len(floats) >= 2 else floats[0])
-        if value > 1.0:
+        as_percent = bool(self._profile.get("ber_query_is_percent")) or self._is_gsm_profile()
+        if as_percent or value > 1.0:
             return max(0.0, min(1.0, value / 100.0))
         return max(0.0, min(1.0, value))
 

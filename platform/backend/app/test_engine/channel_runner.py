@@ -68,6 +68,8 @@ class ChannelRunConfig:
     reuse_registered_cell: bool = False
     # 场景批次预先完成 Start Call；下探后保持 CALLSTATIC=6 供下一场景复用。
     reuse_connected_call: bool = False
+    # 同一 Band + Channel 的后续场景可在安全起点保持 OLVL，避免回退到注册功率。
+    inter_scenario_olvl_dbm: float | None = None
 
 
 @dataclass
@@ -122,14 +124,26 @@ class SingleChannelRunner:
         return str(getattr(cfg, "technology", "LTE") or "LTE").strip().upper()
 
     def _connected_codes(self, inst, cfg: ChannelRunConfig) -> set[int]:
-        """业务已接通判定码：LTE=Communication(6)；WCDMA=Loop Mode。"""
+        """业务已接通判定码：LTE=Communication(6)；WCDMA=Loop Mode；GSM=Communication(7)。"""
         tech = self._tech(cfg)
         if tech == "WCDMA":
             mode = str(getattr(cfg, "test_loop_mode", None) or "MODE1")
             if hasattr(inst, "_loop_mode_callstat_codes"):
                 return set(inst._loop_mode_callstat_codes(mode))
             return {7, 8, 9}
+        if tech == "GSM":
+            if hasattr(inst, "_connected_callstat_codes"):
+                return set(inst._connected_callstat_codes())
+            return {7}
         return {6}
+
+    def _is_registered_idle(self, inst, cfg: ChannelRunConfig, code: int | None) -> bool:
+        """已驻网 Idle（可起呼）：LTE/WCDMA≈2；GSM Idle=1。Connected 也算已注册但不走本分支。"""
+        if code is None:
+            return False
+        if hasattr(inst, "_is_registered_callstat"):
+            return bool(inst._is_registered_callstat(code))
+        return int(code) == 2
 
     def _is_connected_callstat(self, inst, cfg: ChannelRunConfig, code: int | None) -> bool:
         if code is None:
@@ -138,6 +152,26 @@ class SingleChannelRunner:
             return int(code) in self._connected_codes(inst, cfg)
         except (TypeError, ValueError):
             return False
+
+    async def _restore_cell_power_safe(self, inst, cfg: ChannelRunConfig) -> None:
+        """恢复场景起点或注册功率；GSM 通话中只写 OLVL。"""
+        if not hasattr(inst, "set_cell_power"):
+            return
+        power_dbm = (
+            float(cfg.inter_scenario_olvl_dbm)
+            if cfg.inter_scenario_olvl_dbm is not None
+            else float(cfg.output_level_dbm)
+        )
+        if self._tech(cfg) == "GSM":
+            await inst.set_cell_power(power_dbm, for_sweep=True)
+            return
+        if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
+            await inst.apply_registration_power(
+                power_dbm,
+                ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+            )
+            return
+        await inst.set_cell_power(power_dbm)
 
     def _build_setup(self, cfg: ChannelRunConfig) -> InstrumentSetup:
         tech = self._tech(cfg)
@@ -206,20 +240,13 @@ class SingleChannelRunner:
             reuse_registration = cfg.reuse_registered_cell and attempt == 0
             if reuse_registration and hasattr(inst, "set_cell_power"):
                 # 上一个场景的下探可能已降到门限；先回退 OLVL（WCDMA 含 ILVL/BER_LIMIT）再切换场景。
-                if hasattr(inst, "apply_registration_power"):
-                    await inst.apply_registration_power(
-                        float(cfg.output_level_dbm),
-                        ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4)
-                        if self._tech(cfg) == "WCDMA"
-                        else None,
-                    )
-                else:
-                    await inst.set_cell_power(float(cfg.output_level_dbm))
+                await self._restore_cell_power_safe(inst, cfg)
                 self._log_step(
                     steps,
                     "restore_registration_power",
                     True,
                     output_level_dbm=cfg.output_level_dbm,
+                    olvl_only=(self._tech(cfg) == "GSM"),
                 )
             elif hasattr(inst, "apply_full_setup"):
                 # 仅首次或已确认掉网后的重试才重置小区。
@@ -256,7 +283,7 @@ class SingleChannelRunner:
             static = reg_state.get("callstatic")
             if static is None and hasattr(inst, "query_callstatic"):
                 static, _ = await inst.query_callstatic()
-            if attached and static == 2:
+            if attached and self._is_registered_idle(inst, cfg, static):
                 self._log_step(
                     steps,
                     "attach",
@@ -285,6 +312,81 @@ class SingleChannelRunner:
         self._log_step(steps, "attach", False, error=last_err)
         raise RuntimeError(last_err)
 
+    async def _answer_gsm_to_communication(
+        self,
+        inst,
+        phone: PhoneController | None,
+        connected_codes: set[int],
+        *,
+        timeout_s: float = 45.0,
+    ) -> tuple[int | None, list[str]]:
+        """GSM：CALLSA 后并行 ADB 接听，等到 CALLSTAT=Communication(7)。复用 G11 策略。"""
+        paging_codes = {2, 3, 6}
+        answer_actions: list[str] = []
+        answer_round = 0
+        saw_paging = False
+        last_code: int | None = None
+        deadline = time.monotonic() + max(float(timeout_s), 20.0)
+
+        while time.monotonic() < deadline:
+            if hasattr(inst, "query_callstat"):
+                last_code, _ = await inst.query_callstat()
+            if last_code in connected_codes:
+                # 与分步 G12 一致：首次 Communication 后先确认业务态稳定，
+                # 再让调用方开 Continuous。避免刚接通便扰动 GSM TCH。
+                stable_required = 3
+                stable_codes = [last_code]
+                while (
+                    len(stable_codes) < stable_required
+                    and time.monotonic() < deadline
+                ):
+                    await asyncio.sleep(1.0)
+                    if hasattr(inst, "query_callstat"):
+                        last_code, _ = await inst.query_callstat()
+                    stable_codes.append(last_code)
+                    if last_code not in connected_codes:
+                        break
+                if last_code not in connected_codes:
+                    await asyncio.sleep(0.5)
+                    continue
+                # 人工流程在接听稳定后才按 Continuous；保留同样的静置窗口。
+                await asyncio.sleep(3.0)
+                if hasattr(inst, "query_callstat"):
+                    last_code, _ = await inst.query_callstat()
+                if last_code in connected_codes:
+                    answer_actions.append(
+                        "communication_stable="
+                        + ",".join(str(code) for code in stable_codes)
+                    )
+                    return last_code, answer_actions
+                await asyncio.sleep(0.5)
+                continue
+            if last_code in paging_codes:
+                saw_paging = True
+
+            phone_state = None
+            if phone is not None:
+                try:
+                    phone_state = await phone.get_voice_call_state()
+                except Exception:
+                    phone_state = "unknown"
+                # GSM 单次来电只发送一个自动接听动作。ADB 短暂 offline 时
+                # phone_state 会是 unknown；不得因为 saw_paging 而反复触发接听。
+                should_answer = answer_round == 0 and (
+                    phone_state in {"ringing", "unknown"}
+                    or saw_paging
+                    or (last_code is not None and last_code in paging_codes)
+                )
+                if phone_state != "active" and should_answer:
+                    answer_round += 1
+                    try:
+                        batch = await phone.answer_incoming_call_once(wake=(answer_round == 1))
+                        answer_actions.extend(f"{a}#{answer_round}" for a in batch)
+                    except Exception:
+                        pass
+            await asyncio.sleep(0.5)
+        return last_code, answer_actions
+
     async def _start_measurement_call(
         self,
         inst,
@@ -303,26 +405,44 @@ class SingleChannelRunner:
         for attempt in range(retries + 1):
             if hasattr(inst, "_bler_session_ready"):
                 inst._bler_session_ready = False
+            if hasattr(inst, "_gsm_cont_started"):
+                inst._gsm_cont_started = False
             if hasattr(inst, "refresh_call_status"):
                 await inst.refresh_call_status()
-            # WCDMA/GSM：TESTMODE 必须在 Idle 设置，再 Start Call
+            # WCDMA/GSM：环回须在 Idle 设置，再 Start Call
             if is_loop_rat and hasattr(inst, "enter_loopback"):
                 # 若已接通则先回 Idle
                 if hasattr(inst, "query_callstat"):
                     code, _ = await inst.query_callstat()
-                    if code not in {0, 1, 2, None} and code is not None:
+                    # GSM Idle=1；LTE/WCDMA Idle Regist≈2。业务态需先挂断。
+                    idle_ok = {0, 1, None} if tech == "GSM" else {0, 1, 2, None}
+                    if code is not None and code not in idle_ok:
                         if hasattr(inst, "_write_profile"):
                             await inst._write_profile("end_call")
                         await asyncio.sleep(2.0)
                 mode = str(getattr(cfg, "test_loop_mode", None) or "MODE1")
                 await inst.enter_loopback(mode)
-                self._log_step(steps, "enter_loopback", True, test_loop_mode=mode)
+                self._log_step(steps, "enter_loopback", True, test_loop_mode=mode, technology=tech)
+            # GSM：BER 测项在 Idle 配完再起呼（对齐分步 G10，不含 CONTS）；
+            # CONTS 须在 Communication 后再发，见 start_bler_continuous。
+            if tech == "GSM" and hasattr(inst, "prepare_bler_measurement"):
+                await inst.prepare_bler_measurement(
+                    cfg.measurements_per_step,
+                    ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+                )
+                self._log_step(steps, "ber_prepare_idle", True, technology=tech)
             if hasattr(inst, "start_call"):
                 await inst.start_call()
 
             static = None
             answer_actions: list[str] = []
-            if is_loop_rat:
+            if tech == "GSM":
+                # GSM：CALLSA 后需 ADB 接听至 Communication=7
+                await asyncio.sleep(0.5)
+                static, answer_actions = await self._answer_gsm_to_communication(
+                    inst, phone, connected_codes, timeout_s=45.0
+                )
+            elif tech == "WCDMA":
                 # WCDMA：TESTMODE MODE1 后起呼，等 CALLSTAT=Loop Mode，不需 ADB 接听
                 await asyncio.sleep(1.0)
                 deadline = time.monotonic() + 45.0
@@ -349,13 +469,18 @@ class SingleChannelRunner:
                     callstatic=static,
                     attempt=attempt + 1,
                     answer_actions=answer_actions or None,
+                    technology=tech,
                 )
+                if tech == "GSM" and hasattr(inst, "start_bler_continuous"):
+                    await inst.start_bler_continuous()
+                    self._log_step(steps, "ber_cont_post_call", True, technology=tech)
                 if prepare_bler and hasattr(inst, "prepare_bler_measurement"):
                     await inst.prepare_bler_measurement(cfg.measurements_per_step)
                     self._log_step(steps, "bler_prepare", True)
                 return
 
-            last_err = f"Start Call 未进入 Loop Mode，CALLSTAT={static}"
+            target_name = "Communication" if tech == "GSM" else ("Loop Mode" if tech == "WCDMA" else "Connected")
+            last_err = f"Start Call 未进入 {target_name}，CALLSTAT={static}"
             if attempt < retries:
                 rec = await self._run_recovery(
                     phone,
@@ -376,7 +501,7 @@ class SingleChannelRunner:
         cfg: ChannelRunConfig,
         steps: list[dict],
     ) -> None:
-        """业务接通后准备灵敏度测量（LTE: BLER；WCDMA: BER）。"""
+        """业务接通后准备灵敏度测量（LTE: BLER；WCDMA/GSM: BER）。"""
         if not hasattr(inst, "prepare_bler_measurement"):
             return
         if hasattr(inst, "_bler_session_ready"):
@@ -388,6 +513,19 @@ class SingleChannelRunner:
                 test_loop_mode=str(getattr(cfg, "test_loop_mode", None) or "MODE1"),
                 ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
             )
+        elif tech == "GSM":
+            await inst.prepare_bler_measurement(
+                cfg.measurements_per_step,
+                ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+            )
+            # 接通后 prepare 若把上行打崩，立刻失败走 Recovery，避免空转等窗。
+            if hasattr(inst, "query_callstat"):
+                code, _ = await inst.query_callstat()
+                if not self._is_connected_callstat(inst, cfg, code):
+                    raise RuntimeError(
+                        f"GSM BER 准备后呼叫已断开 CALLSTAT={code}（下探前）；"
+                        "请检查通话中是否被 MSPWR/ILVL/LOOPBACK/CONTS 扰动"
+                    )
         else:
             await inst.prepare_bler_measurement(cfg.measurements_per_step)
         self._log_step(steps, "bler_prepare", True, technology=tech)
@@ -403,18 +541,13 @@ class SingleChannelRunner:
     ) -> None:
         """场景复用业务连接：若上一场景探底/切场景后掉到 Idle，自动回 OLVL 并重进 Connected。"""
         if hasattr(inst, "set_cell_power"):
-            if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
-                await inst.apply_registration_power(
-                    float(cfg.output_level_dbm),
-                    ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
-                )
-            else:
-                await inst.set_cell_power(float(cfg.output_level_dbm))
+            await self._restore_cell_power_safe(inst, cfg)
             self._log_step(
                 steps,
                 "restore_registration_power",
                 True,
                 output_level_dbm=cfg.output_level_dbm,
+                olvl_only=(self._tech(cfg) == "GSM"),
             )
 
         static = None
@@ -424,12 +557,14 @@ class SingleChannelRunner:
             self._log_step(steps, "reuse_connected_call", True, callstatic=static)
             return
 
-        if static == 2:
+        if self._is_registered_idle(inst, cfg, static) and not self._is_connected_callstat(
+            inst, cfg, static
+        ):
             self._log_step(
                 steps,
                 "reuse_connected_call_reenter",
                 True,
-                callstatic=2,
+                callstatic=static,
                 action="start_call_only",
             )
             await self._start_measurement_call(inst, cfg, steps, phone, persist)
@@ -453,7 +588,7 @@ class SingleChannelRunner:
                 ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
             )
         elif hasattr(inst, "set_cell_power"):
-            await inst.set_cell_power(float(cfg.output_level_dbm))
+            await self._restore_cell_power_safe(inst, cfg)
         if hasattr(inst, "start_cell"):
             await inst.start_cell()
             await asyncio.sleep(2.0)
@@ -491,7 +626,7 @@ class SingleChannelRunner:
                     attempt=attempt + 1,
                 )
                 return
-            if attached and static == 2:
+            if attached and self._is_registered_idle(inst, cfg, static):
                 await self._start_measurement_call(inst, cfg, steps, phone, persist)
                 return
             if not attached and phone is not None:
@@ -591,7 +726,7 @@ class SingleChannelRunner:
                         ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
                     )
                 elif hasattr(inst, "set_cell_power"):
-                    await inst.set_cell_power(float(cfg.output_level_dbm))
+                    await self._restore_cell_power_safe(inst, cfg)
                 rec = await self._run_recovery(
                     phone,
                     inst,
@@ -608,7 +743,9 @@ class SingleChannelRunner:
                     actions=rec.get("actions"),
                 )
                 await self._start_measurement_call(inst, cfg, steps, phone, persist)
-                await self._prepare_bler_measurement(inst, cfg, steps)
+                # GSM prepare 已在 Idle 完成；其它制式仍在接通后准备
+                if self._tech(cfg) != "GSM":
+                    await self._prepare_bler_measurement(inst, cfg, steps)
 
         raise RuntimeError(str(last_err or "探底失败"))
 
@@ -623,19 +760,18 @@ class SingleChannelRunner:
             )
             return
         try:
-            if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
-                await inst.apply_registration_power(
-                    float(cfg.output_level_dbm),
-                    ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
-                )
-            elif hasattr(inst, "set_cell_power"):
-                await inst.set_cell_power(float(cfg.output_level_dbm))
+            if hasattr(inst, "set_cell_power"):
+                await self._restore_cell_power_safe(inst, cfg)
             if cfg.reuse_connected_call:
                 self._log_step(
                     steps,
                     "teardown",
                     True,
-                    output_level_dbm=cfg.output_level_dbm,
+                    output_level_dbm=(
+                        cfg.inter_scenario_olvl_dbm
+                        if cfg.inter_scenario_olvl_dbm is not None
+                        else cfg.output_level_dbm
+                    ),
                     keep_connected=True,
                 )
                 return
@@ -652,6 +788,100 @@ class SingleChannelRunner:
             )
         except Exception as exc:
             self._log_step(steps, "teardown", False, error=str(exc))
+
+    async def _apply_phone_scenario(
+        self,
+        phone: PhoneController,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        persist: ChannelTaskHandle | None = None,
+    ) -> bool | None:
+        """应用手机场景并做亮灭屏校验。返回 phone_registered（失败则抛错）。"""
+        raw_phone_state = cfg.phone_state or {"screen": "off", "camera": "off"}
+        valid_phone_fields = {item.name for item in fields(PhoneState)}
+        phone_state = PhoneState(
+            **{
+                key: value
+                for key, value in raw_phone_state.items()
+                if key in valid_phone_fields
+            }
+        )
+        try:
+            await phone.apply_state(
+                phone_state,
+                # 仅 GSM 通话场景在亮屏时追加人工上划解锁；LTE/WCDMA
+                # 仍使用原有场景切换流程。
+                force_unlock_desktop=self._tech(cfg) == "GSM"
+                and raw_phone_state.get("screen") == "on",
+            )
+            await asyncio.sleep(max(0.0, float(cfg.stabilisation_delay_s)))
+            expected_screen = raw_phone_state.get("screen")
+            if expected_screen in {"on", "off"} and hasattr(phone, "is_screen_on"):
+                screen_on = await phone.is_screen_on()
+                screen_matches = screen_on == (expected_screen == "on")
+                self._log_step(
+                    steps,
+                    "phone_scenario_check",
+                    True,
+                    screen=expected_screen,
+                    screen_on=screen_on,
+                    matched=screen_matches,
+                )
+                if not screen_matches:
+                    raise RuntimeError(f"场景切换校验失败：屏幕未处于 {expected_screen} 状态")
+            phone_reg = await phone.is_network_registered()
+            self._log_step(
+                steps,
+                "phone_scenario",
+                True,
+                scenario=cfg.scenario,
+                phone_state=raw_phone_state,
+                registered=phone_reg,
+            )
+            return phone_reg
+        except Exception as exc:
+            self._log_step(steps, "phone_scenario", False, error=str(exc))
+            if persist:
+                persist.log_event(
+                    "system",
+                    f"手机控制失败: {exc}",
+                    level="error",
+                    payload={"failure_type": "adb_error"},
+                )
+            raise RuntimeError(f"手机控制失败: {exc}") from exc
+
+    async def _gsm_read_ber_before_scenario(
+        self,
+        inst,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        persist: ChannelTaskHandle | None = None,
+    ) -> None:
+        """GSM 矩阵对齐分步 G13：接通后先读一次 BER，再切场景，再 G14 探底。"""
+        if not hasattr(inst, "read_bler"):
+            self._log_step(steps, "gsm_read_ber_pre_scenario", True, skipped=True)
+            return
+        try:
+            ber, raw = await inst.read_bler(int(cfg.measurements_per_step))
+            self._log_step(
+                steps,
+                "gsm_read_ber_pre_scenario",
+                True,
+                ber=ber,
+                raw=(raw or "").strip() if raw is not None else None,
+            )
+            if persist:
+                persist.log_event(
+                    "instrument",
+                    "gsm_g13_read_ber_before_scenario",
+                    payload={
+                        "ber": ber,
+                        "raw": (raw or "").strip() if raw else None,
+                    },
+                )
+        except Exception as exc:
+            self._log_step(steps, "gsm_read_ber_pre_scenario", False, error=str(exc))
+            raise RuntimeError(f"GSM G13 读 BER 失败（切场景前）: {exc}") from exc
 
     async def run(self, inst, cfg: ChannelRunConfig) -> ChannelRunResult:
         """执行单信道端到端探底。"""
@@ -699,54 +929,17 @@ class SingleChannelRunner:
                     if is_new_run:
                         save_run_channel_config(db, persist.test_run_id, cfg)
 
+            tech = self._tech(cfg)
+            is_gsm = tech == "GSM"
+
             if cfg.phone_serial:
-                await lab_run_control.checkpoint(cfg.test_run_id)
                 phone = PhoneController(serial=cfg.phone_serial)
-                try:
-                    raw_phone_state = cfg.phone_state or {"screen": "off", "camera": "off"}
-                    valid_phone_fields = {item.name for item in fields(PhoneState)}
-                    phone_state = PhoneState(
-                        **{
-                            key: value
-                            for key, value in raw_phone_state.items()
-                            if key in valid_phone_fields
-                        }
-                    )
-                    await phone.apply_state(phone_state)
-                    await asyncio.sleep(max(0.0, float(cfg.stabilisation_delay_s)))
-                    expected_screen = raw_phone_state.get("screen")
-                    if expected_screen in {"on", "off"} and hasattr(phone, "is_screen_on"):
-                        screen_on = await phone.is_screen_on()
-                        screen_matches = screen_on == (expected_screen == "on")
-                        self._log_step(
-                            steps,
-                            "phone_scenario_check",
-                            True,
-                            screen=expected_screen,
-                            screen_on=screen_on,
-                            matched=screen_matches,
-                        )
-                        if not screen_matches:
-                            raise RuntimeError(f"场景切换校验失败：屏幕未处于 {expected_screen} 状态")
-                    phone_reg = await phone.is_network_registered()
-                    self._log_step(
-                        steps,
-                        "phone_scenario",
-                        True,
-                        scenario=cfg.scenario,
-                        phone_state=raw_phone_state,
-                        registered=phone_reg,
-                    )
-                except Exception as exc:
-                    self._log_step(steps, "phone_scenario", False, error=str(exc))
-                    if persist:
-                        persist.log_event(
-                            "system",
-                            f"手机控制失败: {exc}",
-                            level="error",
-                            payload={"failure_type": "adb_error"},
-                        )
-                    raise RuntimeError(f"手机控制失败: {exc}") from exc
+
+            # LTE/WCDMA：保持原顺序——先切场景，再驻网/起呼/准备/探底。
+            # GSM：先起呼（Idle 已 LOOPBACK+BER 准备）→ G13 读 BER → 再切场景 → G14 探底。
+            if cfg.phone_serial and not is_gsm:
+                await lab_run_control.checkpoint(cfg.test_run_id)
+                phone_reg = await self._apply_phone_scenario(phone, cfg, steps, persist)
 
             await lab_run_control.checkpoint(cfg.test_run_id)
             if cfg.reuse_connected_call:
@@ -758,7 +951,7 @@ class SingleChannelRunner:
                 await self._attach(inst, setup, phone, cfg, steps, persist)
                 if hasattr(inst, "query_callstatic"):
                     static, _ = await inst.query_callstatic()
-                    inst_reg = static == 2
+                    inst_reg = self._is_registered_idle(inst, cfg, static)
             self._log_step(
                 steps,
                 "instrument_setup",
@@ -772,7 +965,40 @@ class SingleChannelRunner:
                 await self._start_measurement_call(inst, cfg, steps, phone, persist)
 
             await lab_run_control.checkpoint(cfg.test_run_id)
-            await self._prepare_bler_measurement(inst, cfg, steps)
+            if is_gsm:
+                # 若握手/复用后仍未接通，补一次起呼（内部 Idle prepare）
+                if cfg.reuse_connected_call:
+                    static = None
+                    if hasattr(inst, "query_callstat"):
+                        static, _ = await inst.query_callstat()
+                    if not self._is_connected_callstat(inst, cfg, static):
+                        await self._start_measurement_call(
+                            inst, cfg, steps, phone, persist
+                        )
+                await self._gsm_read_ber_before_scenario(inst, cfg, steps, persist)
+                if phone is not None:
+                    phone_reg = await self._apply_phone_scenario(
+                        phone, cfg, steps, persist
+                    )
+                if getattr(inst, "_bler_session_ready", False):
+                    self._log_step(
+                        steps,
+                        "bler_prepare",
+                        True,
+                        skipped=True,
+                        reason="already_prepared_at_idle",
+                    )
+                else:
+                    self._log_step(
+                        steps,
+                        "bler_prepare",
+                        True,
+                        skipped=True,
+                        reason="gsm_skip_mid_call_prepare",
+                    )
+            else:
+                await self._prepare_bler_measurement(inst, cfg, steps)
+
             sens = await self._measure_sensitivity(inst, cfg, steps, phone, persist)
             payload = {
                 "sensitivity": round(float(sens.sensitivity_dbm), 2),

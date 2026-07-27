@@ -8,6 +8,7 @@ import {
   Descriptions,
   Input,
   InputNumber,
+  Radio,
   Row,
   Select,
   Space,
@@ -65,6 +66,7 @@ export default function LabWorkbench() {
   const [instruments, setInstruments] = useState<any[]>([]);
   const [steps, setSteps] = useState<StepMeta[]>([]);
   const [instrumentId, setInstrumentId] = useState('mt8821_lte');
+  const [technology, setTechnology] = useState<'LTE' | 'WCDMA' | 'GSM'>('LTE');
   const [band, setBand] = useState('B3');
   const [connected, setConnected] = useState(false);
   const [host, setHost] = useState('');
@@ -172,7 +174,7 @@ export default function LabWorkbench() {
   }, [instrumentId, band, instCfg.output_level_dbm]);
 
   useEffect(() => {
-    Promise.all([api.get('/instruments/'), api.get('/lab/steps')])
+    Promise.all([api.get('/instruments/'), api.get('/lab/steps', { params: { technology } })])
       .then(([instRes, stepRes]) => {
         setInstruments(instRes.data);
         setSteps(stepRes.data);
@@ -180,19 +182,22 @@ export default function LabWorkbench() {
       .catch(() => message.error('加载实验室配置失败'));
     refreshStatus();
     loadResumableRuns();
-  }, [refreshStatus, loadResumableRuns]);
+  }, [refreshStatus, loadResumableRuns, technology]);
 
   useEffect(() => {
     loadPreview().catch(() => undefined);
   }, [loadPreview]);
 
   const payload = () => ({
-    band,
+    technology,
+    band: technology === 'WCDMA' ? 'B1' : technology === 'GSM' ? 'GSM850' : band,
+    ...(technology === 'WCDMA' ? { dl_channel: 10700, ul_channel: 9750, test_loop_mode: 'MODE1' }
+      : technology === 'GSM' ? { dl_channel: 128, ul_channel: 128 } : {}),
     instrument: instCfg,
     timeout_s: 5,
     wait_registration_s: 45,
-    measurements_per_step: sweepCfg.measurements_per_step,
-    target_bler: sweepCfg.target_bler,
+    measurements_per_step: technology === 'LTE' ? sweepCfg.measurements_per_step : 10000,
+    target_bler: technology === 'WCDMA' ? 0.001 : technology === 'GSM' ? 0.024 : sweepCfg.target_bler,
     debounce_repeat_count: sweepCfg.debounce_repeat_count,
     sweep_start_dbm: sweepCfg.start_dbm,
     sweep_step_db: sweepCfg.step_db,
@@ -464,12 +469,12 @@ export default function LabWorkbench() {
   const mappedDlEnd = Number(scanCfg.end_ul) - ulDlOffset;
 
   return (
-    <div>
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="lab-workbench-page">
+      <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h2 style={{ margin: 0 }}>实验室分步调试</h2>
-          <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-            B3 BLER：单点流程 + TX(UL) 全信道扫描（起始/截至/步进）
+          <Paragraph type="secondary" style={{ margin: '2px 0 0' }}>
+            仪表连接、分步执行与 SCPI 日志
           </Paragraph>
         </div>
         <Space>
@@ -504,21 +509,38 @@ export default function LabWorkbench() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="Desense BLER 流程"
-        description={
-          <>
-            S7 起小区（注册）→ S9 等驻网 → <b>S10 CALLSA</b> → <b>S11 BLER 准备</b> →{' '}
-            <b>S12 TPUT_BLER?</b> → <b>S13 扫功率</b>（跨越 5% 即停，插值灵敏度）→ <b>S14 全信道扫描</b>。
-            B3 建议先验证：TX(UL) 19200~19949，步进 50。
-            S14 每个信道会自动等驻网并 Start Call；手机需开机、插白卡、关闭飞行模式
-          </>
-        }
+        message={`${technology} 分步调试`}
+        description="连接仪表后按步骤执行；SCPI 命令与响应记录在下方日志。"
       />
 
       <Row gutter={16}>
         <Col span={8}>
           <Card title="参数" size="small" style={{ marginBottom: 16 }}>
             <Space direction="vertical" style={{ width: '100%' }}>
+              <div>
+                <Text type="secondary">制式</Text>
+                <Radio.Group
+                  size="small"
+                  style={{ width: '100%', marginTop: 4 }}
+                  value={technology}
+                  onChange={(e) => {
+                    const next = e.target.value as 'LTE' | 'WCDMA' | 'GSM';
+                    setTechnology(next);
+                    const matched = instruments.find((i) =>
+                      String(i.name || i.id || '').toLowerCase().includes(next.toLowerCase()),
+                    );
+                    if (matched) {
+                      const id = matched.id || matched.name;
+                      setInstrumentId(id);
+                      void refreshStatus(id);
+                    }
+                  }}
+                >
+                  <Radio.Button value="LTE">LTE</Radio.Button>
+                  <Radio.Button value="WCDMA">WCDMA</Radio.Button>
+                  <Radio.Button value="GSM">GSM</Radio.Button>
+                </Radio.Group>
+              </div>
               <div>
                 <Text type="secondary">仪表</Text>
                 <Select
@@ -534,7 +556,8 @@ export default function LabWorkbench() {
                   style={{ width: '100%', marginTop: 4 }}
                   value={band}
                   onChange={setBand}
-                  options={[{ value: 'B3', label: 'B3（先验证）' }]}
+                  disabled={technology !== 'LTE'}
+                  options={[{ value: 'B3', label: technology === 'LTE' ? 'B3' : technology === 'WCDMA' ? 'B1 Mid（固定）' : 'GSM850 CH128（固定）' }]}
                 />
               </div>
               <div>

@@ -67,8 +67,21 @@ NR_TDD_BANDS = [
     BandConfig("N79", 4750.0, 4750.0, 730000, 730000, 100.0, "TDD", "NR"),
 ]
 
+# GSM：dl_earfcn/ul_earfcn 存默认 ARFCN（GSM UL=DL 同号）
+GSM_BANDS = [
+    BandConfig("GSM850", 869.2, 824.2, 128, 128, 0.2, "FDD", "GSM"),
+    BandConfig("GSM900", 947.4, 902.4, 62, 62, 0.2, "FDD", "GSM"),
+    BandConfig("E-GSM", 947.4, 902.4, 62, 62, 0.2, "FDD", "GSM"),
+    BandConfig("P-GSM", 947.4, 902.4, 62, 62, 0.2, "FDD", "GSM"),
+    BandConfig("R-GSM", 947.4, 902.4, 62, 62, 0.2, "FDD", "GSM"),
+    BandConfig("DCS1800", 1842.8, 1747.8, 698, 698, 0.2, "FDD", "GSM"),
+    BandConfig("GSM1800", 1842.8, 1747.8, 698, 698, 0.2, "FDD", "GSM"),
+    BandConfig("PCS1900", 1960.0, 1880.0, 661, 661, 0.2, "FDD", "GSM"),
+    BandConfig("GSM1900", 1960.0, 1880.0, 661, 661, 0.2, "FDD", "GSM"),
+]
+
 ALL_BANDS: dict[str, BandConfig] = {}
-for b in LTE_BANDS + LTE_TDD_BANDS + NR_FDD_BANDS + NR_TDD_BANDS:
+for b in LTE_BANDS + LTE_TDD_BANDS + NR_FDD_BANDS + NR_TDD_BANDS + GSM_BANDS:
     ALL_BANDS[b.name] = b
 
 

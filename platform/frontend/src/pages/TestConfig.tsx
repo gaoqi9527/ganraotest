@@ -19,6 +19,37 @@ const APK_SCENARIOS = [
 ] as const;
 const DEFAULT_APK_SCENARIOS = APK_SCENARIOS.map((item) => item.id);
 
+const LAB_TRANSPORT_HOST_KEY = 'lab.instrument_host';
+const LAB_TRANSPORT_PORT_KEY = 'lab.instrument_port';
+
+function readRememberedTransport(): { host?: string; port?: number } {
+  try {
+    const host = String(localStorage.getItem(LAB_TRANSPORT_HOST_KEY) || '').trim();
+    const portRaw = localStorage.getItem(LAB_TRANSPORT_PORT_KEY);
+    const portNum = portRaw == null || portRaw === '' ? NaN : Number(portRaw);
+    return {
+      host: host || undefined,
+      port: portNum === 56001 || portNum === 56002 ? portNum : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function rememberTransport(host?: string | null, port?: number | null) {
+  try {
+    const h = String(host || '').trim();
+    if (h) {
+      localStorage.setItem(LAB_TRANSPORT_HOST_KEY, h);
+    }
+    if (port === 56001 || port === 56002) {
+      localStorage.setItem(LAB_TRANSPORT_PORT_KEY, String(port));
+    }
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
 type LiveLogRow = {
   key: string;
   systemTime: string;
@@ -184,6 +215,7 @@ export default function TestConfig() {
   const [liveSensitivityScenarios, setLiveSensitivityScenarios] = useState<string[]>([]);
   const [labSteps, setLabSteps] = useState<LabStep[]>([]);
   const [wcdmaLabSteps, setWcdmaLabSteps] = useState<LabStep[]>([]);
+  const [gsmLabSteps, setGsmLabSteps] = useState<LabStep[]>([]);
   const [labConnected, setLabConnected] = useState(false);
   const [labHost, setLabHost] = useState('');
   const [labRunning, setLabRunning] = useState(false);
@@ -195,6 +227,7 @@ export default function TestConfig() {
   const scenarioPollTimer = useRef<number>();
   const liveLogContainer = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
+  const testRunning = scenarioRunStatus === 'running';
 
   useEffect(() => {
     Promise.all([
@@ -202,20 +235,24 @@ export default function TestConfig() {
       api.get('/instruments/'),
       api.get('/lab/steps', { params: { technology: 'LTE' } }),
       api.get('/lab/steps', { params: { technology: 'WCDMA' } }),
+      api.get('/lab/steps', { params: { technology: 'GSM' } }),
       api.get('/lab/band-index', { params: { technology: 'LTE' } }),
       api.get('/lab/band-index', { params: { technology: 'WCDMA' } }),
       api.get('/lab/band-index', { params: { technology: 'GSM' } }),
-    ]).then(([d, i, lteStepRes, wcdmaStepRes, lteIndexRes, wcdmaIndexRes, gsmIndexRes]) => {
+    ]).then(([d, i, lteStepRes, wcdmaStepRes, gsmStepRes, lteIndexRes, wcdmaIndexRes, gsmIndexRes]) => {
       setDevices(d.data);
       setInstruments(i.data);
       setLabSteps(lteStepRes.data || []);
       setWcdmaLabSteps(wcdmaStepRes.data || []);
+      setGsmLabSteps(gsmStepRes.data || []);
       const first = i.data[0];
       if (first) {
+        const remembered = readRememberedTransport();
         form.setFieldsValue({
           callbox_name: first.name,
-          instrument_host: first.transport?.host || '',
-          instrument_port: first.transport?.port === 56002 ? 56002 : 56001,
+          instrument_host: remembered.host || first.transport?.host || '',
+          instrument_port: remembered.port
+            ?? (first.transport?.port === 56002 ? 56002 : 56001),
         });
       }
       const lteBands: BandIndexItem[] = lteIndexRes.data?.bands || [];
@@ -232,7 +269,8 @@ export default function TestConfig() {
       const gsmBands: BandIndexItem[] = gsmIndexRes.data?.bands || [];
       setGsmBandIndex(gsmBands);
       if (gsmBands.length) {
-        setSelectedGsm([gsmBands[0].band]);
+        // 四频默认全选：GSM850 / GSM900 / GSM1800 / GSM1900
+        setSelectedGsm(gsmBands.map((item) => item.band));
       }
     }).catch(() => message.error('加载配置失败'));
   }, []);
@@ -259,9 +297,12 @@ export default function TestConfig() {
       (item: any) => item.name === instrumentName || item.id === instrumentName,
     );
     if (!inst?.transport) return;
+    const remembered = readRememberedTransport();
+    // 优先用最近一次用户输入的 IP/端口，避免切制式/切 profile 弹回 yaml 旧地址
     form.setFieldsValue({
-      instrument_host: inst.transport.host || '',
-      instrument_port: inst.transport.port === 56002 ? 56002 : 56001,
+      instrument_host: remembered.host || inst.transport.host || '',
+      instrument_port: remembered.port
+        ?? (inst.transport.port === 56002 ? 56002 : 56001),
     });
   };
 
@@ -271,14 +312,21 @@ export default function TestConfig() {
       message.warning('请输入仪表 IP');
       return;
     }
+    rememberTransport(host, form.getFieldValue('instrument_port'));
     if (techMode === 'WCDMA') {
       const connectStep = wcdmaLabSteps.find((step) => step.id === 'connect')
         || { id: 'connect', title: 'W0 连接', description: 'TCP 连接' };
       await runLabStepFor(connectStep, 0, 'WCDMA');
       return;
     }
+    if (techMode === 'GSM') {
+      const connectStep = gsmLabSteps.find((step) => step.id === 'connect')
+        || { id: 'connect', title: 'G0 连接', description: 'TCP 连接' };
+      await runLabStepFor(connectStep, 0, 'GSM');
+      return;
+    }
     if (techMode !== 'LTE') {
-      message.warning(`当前制式 ${techMode} 暂未接入仪表连接，请先选 LTE 或 WCDMA`);
+      message.warning(`当前制式 ${techMode} 暂未接入仪表连接，请先选 LTE / WCDMA / GSM`);
       return;
     }
     const connectStep = labSteps.find((step) => step.id === 'connect');
@@ -290,17 +338,18 @@ export default function TestConfig() {
   const labPayload = () => {
     const values = form.getFieldsValue(true);
     const isWcdma = techMode === 'WCDMA';
+    const isGsm = techMode === 'GSM';
     const band = (
       techMode === 'LTE' ? selectedLte[0]
         : techMode === 'WCDMA' ? 'B1'
-          : techMode === 'GSM' ? selectedGsm[0]
+          : techMode === 'GSM' ? 'GSM850'
             : selectedNr[0]
     );
     return {
-      technology: isWcdma ? 'WCDMA' : 'LTE',
-      band: band || (isWcdma ? 'B1' : 'B3'),
-      dl_channel: isWcdma ? 10700 : undefined,
-      ul_channel: isWcdma ? 9750 : undefined,
+      technology: isWcdma ? 'WCDMA' : (isGsm ? 'GSM' : 'LTE'),
+      band: band || (isWcdma ? 'B1' : (isGsm ? 'GSM850' : 'B3')),
+      dl_channel: isWcdma ? 10700 : (isGsm ? 128 : undefined),
+      ul_channel: isWcdma ? 9750 : (isGsm ? 128 : undefined),
       test_loop_mode: values.wcdma_test_loop || 'MODE1',
       instrument: {
         output_level_dbm: values.registration_power ?? -55,
@@ -315,11 +364,11 @@ export default function TestConfig() {
       wait_registration_s: 45,
       measurements_per_step: isWcdma
         ? (values.wcdma_ber_sample ?? 10000)
-        : (values.subframes ?? 200),
+        : (isGsm ? (values.gsm_ber_sample ?? 10000) : (values.subframes ?? 200)),
       target_bler: isWcdma
         ? (values.wcdma_target_ber ?? 0.001)
-        : (values.target_bler ?? 0.05),
-      debounce_repeat_count: isWcdma
+        : (isGsm ? (values.gsm_target_ber ?? 0.024) : (values.target_bler ?? 0.05)),
+      debounce_repeat_count: (isWcdma || isGsm)
         ? (values.debounce_repeat_count ?? 1)
         : (values.debounce_repeat_count ?? 3),
       sweep_start_dbm: values.power_start ?? -80,
@@ -358,15 +407,18 @@ export default function TestConfig() {
   const refreshLabStatus = useCallback(async (instrumentId = selectedInstrumentId()) => {
     try {
       const response = await api.get(`/lab/${instrumentId}/status`);
-      setLabConnected(Boolean(response.data.connected));
+      const connected = Boolean(response.data.connected);
+      setLabConnected(connected);
       const host = response.data.host;
       const port = response.data.port;
       setLabHost(host ? `${host}:${port}` : '');
-      if (host) {
+      // 仅在已连接时回写 IP，避免未连接时用 yaml 默认旧 IP 覆盖用户输入
+      if (connected && host) {
         form.setFieldsValue({
           instrument_host: host,
           instrument_port: port === 56002 ? 56002 : 56001,
         });
+        rememberTransport(host, port === 56002 ? 56002 : 56001);
       }
     } catch {
       setLabConnected(false);
@@ -428,8 +480,8 @@ export default function TestConfig() {
       const end = Number(entry.ul_end ?? entry.channels[entry.channels.length - 1]?.ul_channel);
       const step = Number(entry.scan_step || (Number(entry.bandwidth_mhz) <= 5 ? 50 : 100));
       if (!Number.isFinite(start) || !Number.isFinite(end) || step <= 0) return total;
-      // GSM900 E-GSM 回绕：Low>=975 且 High<=124
-      if (bandName === 'GSM900' && start >= 975 && end <= 124) {
+      // GSM900 / E-GSM 回绕：Low>=975 且 High<=124
+      if ((bandName === 'GSM900' || bandName === 'E-GSM') && start >= 975 && end <= 124) {
         const first = [];
         for (let ch = start; ch <= 1023; ch += step) first.push(ch);
         const second = [];
@@ -475,18 +527,41 @@ export default function TestConfig() {
         applyInstrumentTransportDefaults(lteInst.name);
       }
     } else if (next === 'GSM') {
-      setChannelMode(null);
+      setChannelMode('top3');
+      setDebugCollapseKeys(['gsm-step-debug', 'step-log']);
+      form.setFieldsValue({
+        debounce_repeat_count: 1,
+        registration_power: -55,
+        power_start: -80,
+        power_stop: -110,
+        power_step: 1,
+        gsm_ber_sample: 10000,
+        gsm_target_ber: 0.024,
+      });
+      if (gsmBandIndex.length) {
+        setSelectedGsm(gsmBandIndex.map((item) => item.band));
+      }
+      const gsmInst = instruments.find((item: any) => {
+        const name = String(item.name || item.id || '').toLowerCase();
+        return name.includes('gsm') || name.includes('mt8821_gsm');
+      });
+      if (gsmInst) {
+        form.setFieldsValue({ callbox_name: gsmInst.name });
+        applyInstrumentTransportDefaults(gsmInst.name);
+      }
     } else {
       setChannelMode(null);
     }
   };
 
-  const runLabStepFor = async (step: LabStep, index: number, technology: 'LTE' | 'WCDMA') => {
+  const runLabStepFor = async (step: LabStep, index: number, technology: 'LTE' | 'WCDMA' | 'GSM') => {
     // 点分步按钮时同步切换整页测试界面（频段 Tab / 专用参数 / 折叠面板）
     if (technology === 'WCDMA' && techMode !== 'WCDMA') {
       handleTechModeChange('WCDMA');
     } else if (technology === 'LTE' && techMode !== 'LTE') {
       handleTechModeChange('LTE');
+    } else if (technology === 'GSM' && techMode !== 'GSM') {
+      handleTechModeChange('GSM');
     }
     let instrumentId = selectedInstrumentId();
     if (technology === 'WCDMA') {
@@ -496,10 +571,21 @@ export default function TestConfig() {
       });
       if (wcdmaInst) {
         instrumentId = wcdmaInst.name || wcdmaInst.id;
+        // 只切 profile，不覆盖用户已输入的 IP/端口
         form.setFieldsValue({ callbox_name: instrumentId });
-        applyInstrumentTransportDefaults(instrumentId);
       } else {
         message.warning('未找到 MT8821 (WCDMA) 仪表配置，请先在「仪表」中选择 WCDMA profile');
+      }
+    } else if (technology === 'GSM') {
+      const gsmInst = instruments.find((item: any) => {
+        const name = String(item.name || item.id || '').toLowerCase();
+        return name.includes('gsm') || name.includes('mt8821_gsm');
+      });
+      if (gsmInst) {
+        instrumentId = gsmInst.name || gsmInst.id;
+        form.setFieldsValue({ callbox_name: instrumentId });
+      } else {
+        message.warning('未找到 MT8821 (GSM) 仪表配置，请先在「仪表」中选择 GSM profile');
       }
     } else if (technology === 'LTE') {
       const lteInst = instruments.find((item: any) => {
@@ -509,7 +595,6 @@ export default function TestConfig() {
       if (lteInst) {
         instrumentId = lteInst.name || lteInst.id;
         form.setFieldsValue({ callbox_name: instrumentId });
-        applyInstrumentTransportDefaults(instrumentId);
       }
     }
     setLabRunning(true);
@@ -524,7 +609,9 @@ export default function TestConfig() {
         technology,
         ...(technology === 'WCDMA'
           ? { band: 'B1', dl_channel: 10700, ul_channel: 9750 }
-          : {}),
+          : technology === 'GSM'
+            ? { band: 'GSM850', dl_channel: 128, ul_channel: 128 }
+            : {}),
       };
       const response = await api.post(`/lab/${instrumentId}/steps/${step.id}`, payload);
       const results = response.data.results || [];
@@ -569,8 +656,17 @@ export default function TestConfig() {
         ]);
       }
       if (step.id === 'connect') {
-        setLabConnected(true);
-        setLabHost(response.data.host ? `${response.data.host}:${response.data.port}` : '');
+        setLabConnected(Boolean(response.data.connected));
+        const host = response.data.host;
+        const port = response.data.port;
+        setLabHost(host ? `${host}:${port}` : '');
+        if (host) {
+          form.setFieldsValue({
+            instrument_host: host,
+            instrument_port: port === 56002 ? 56002 : 56001,
+          });
+          rememberTransport(host, port === 56002 ? 56002 : 56001);
+        }
         if (response.data.idn) {
           message.success(response.data.message || `已连接：${response.data.idn}`);
         }
@@ -667,16 +763,8 @@ export default function TestConfig() {
         return;
       }
 
-      if (techMode === 'GSM') {
-        message.warning('GSM 请先用「仪表连接与分步调试」折叠区跑通单信道；矩阵探底稍后接入');
-        return;
-      }
-      if (techMode !== 'LTE' && techMode !== 'WCDMA') {
-        message.error('矩阵探底当前仅支持 LTE / WCDMA（MT8821）');
-        return;
-      }
-
       const isWcdma = techMode === 'WCDMA';
+      const isGsm = techMode === 'GSM';
       let callboxName = values.callbox_name;
       if (isWcdma) {
         const wcdmaInst = instruments.find((item: any) => {
@@ -685,6 +773,15 @@ export default function TestConfig() {
         });
         if (wcdmaInst) {
           callboxName = wcdmaInst.name || wcdmaInst.id;
+          form.setFieldsValue({ callbox_name: callboxName });
+        }
+      } else if (isGsm) {
+        const gsmInst = instruments.find((item: any) => {
+          const name = String(item.name || item.id || '').toLowerCase();
+          return name.includes('gsm') || name.includes('mt8821_gsm');
+        });
+        if (gsmInst) {
+          callboxName = gsmInst.name || gsmInst.id;
           form.setFieldsValue({ callbox_name: callboxName });
         }
       }
@@ -701,12 +798,20 @@ export default function TestConfig() {
             dl_db: values.dl_loss_db,
           },
         },
-        target_bler: isWcdma ? (values.wcdma_target_ber ?? 0.001) : values.target_bler,
+        target_bler: isWcdma
+          ? (values.wcdma_target_ber ?? 0.001)
+          : isGsm
+            ? (values.gsm_target_ber ?? 0.024)
+            : values.target_bler,
         sweep_start_dbm: values.power_start,
         sweep_stop_dbm: values.power_stop,
         sweep_step_db: values.power_step,
-        measurements_per_step: isWcdma ? (values.wcdma_ber_sample ?? 10000) : values.subframes,
-        debounce_repeat_count: isWcdma ? (values.debounce_repeat_count ?? 1) : values.debounce_repeat_count,
+        measurements_per_step: isWcdma
+          ? (values.wcdma_ber_sample ?? 10000)
+          : isGsm
+            ? (values.gsm_ber_sample ?? 10000)
+            : values.subframes,
+        debounce_repeat_count: (isWcdma || isGsm) ? (values.debounce_repeat_count ?? 1) : values.debounce_repeat_count,
         wait_registration_s: 60,
         iterations: values.iterations,
         stabilisation_delay_s: values.stab_delay,
@@ -1028,6 +1133,12 @@ export default function TestConfig() {
     }
   };
 
+  const setAllScenarios = (checked: boolean) => {
+    form.setFieldsValue(
+      Object.fromEntries(APK_SCENARIOS.map(({ id }) => [`include_${id}`, checked])),
+    );
+  };
+
   const handleDisableTemperatureWarning = async () => {
     const values = form.getFieldsValue(true);
     if (!values.phone_serial) {
@@ -1085,9 +1196,9 @@ export default function TestConfig() {
   };
 
   return (
-    <div style={{ maxWidth: 1680, margin: '0 auto' }}>
-      <h2 style={{ margin: '0 0 12px' }}>测试配置</h2>
-      <Form form={form} layout="vertical" size="small" initialValues={{
+    <div className="test-config-page" style={{ maxWidth: 1680, margin: '0 auto' }}>
+      <h2 style={{ margin: '0 0 8px' }}>测试配置</h2>
+      <Form form={form} layout="vertical" size="small" disabled={testRunning} initialValues={{
         callbox_name: instruments[0]?.name,
         phone_serial: devices[0]?.serial,
         target_bler: 0.05, stab_delay: 3, iterations: 1,
@@ -1097,6 +1208,8 @@ export default function TestConfig() {
         wcdma_target_ber: 0.001,
         wcdma_ber_sample: 10000,
         wcdma_test_loop: 'MODE1',
+        gsm_target_ber: 0.024,
+        gsm_ber_sample: 10000,
         registration_power: -55, ul_loss_db: 25, dl_loss_db: 25,
         instrument_host: '', instrument_port: 56001,
         ...Object.fromEntries(DEFAULT_APK_SCENARIOS.map((id) => [`include_${id}`, true])),
@@ -1107,27 +1220,41 @@ export default function TestConfig() {
               <span>仪表连接与分步调试</span>
               <Radio.Group
                 size="small"
-                value={techMode === 'WCDMA' ? 'WCDMA' : 'LTE'}
+                value={techMode === 'WCDMA' || techMode === 'GSM' || techMode === 'LTE' ? techMode : 'LTE'}
                 optionType="button"
                 buttonStyle="solid"
                 onChange={(e) => handleTechModeChange(e.target.value)}
               >
                 <Radio.Button value="LTE">LTE</Radio.Button>
                 <Radio.Button value="WCDMA">WCDMA</Radio.Button>
+                <Radio.Button value="GSM">GSM</Radio.Button>
               </Radio.Group>
-              <Tag color={techMode === 'WCDMA' ? 'blue' : 'green'}>
-                当前连接制式：{techMode === 'WCDMA' ? 'WCDMA' : 'LTE'}
+              <Tag color={techMode === 'WCDMA' ? 'blue' : (techMode === 'GSM' ? 'orange' : 'green')}>
+                当前连接制式：{techMode === 'WCDMA' ? 'WCDMA' : (techMode === 'GSM' ? 'GSM' : 'LTE')}
               </Tag>
             </Space>
           )}
           size="small"
-          style={{ marginBottom: 12 }}
+          style={{ marginBottom: 8 }}
           bodyStyle={{ paddingTop: 8, paddingBottom: 8 }}
           extra={
             <Space wrap align="center" size="small">
-              <Tooltip title="Raw Socket 目标 IP，换仪表后在此修改">
+              <Tooltip title="Raw Socket 目标 IP；会记住最近一次输入，刷新/切制式不回退">
                 <Form.Item name="instrument_host" noStyle>
-                  <Input placeholder="仪表 IP" style={{ width: 132 }} disabled={labConnected} />
+                  <Input
+                    placeholder="仪表 IP"
+                    style={{ width: 132 }}
+                    disabled={labConnected}
+                    onBlur={(e) => {
+                      rememberTransport(e.target.value, form.getFieldValue('instrument_port'));
+                    }}
+                    onPressEnter={(e) => {
+                      rememberTransport(
+                        (e.target as HTMLInputElement).value,
+                        form.getFieldValue('instrument_port'),
+                      );
+                    }}
+                  />
                 </Form.Item>
               </Tooltip>
               <Tooltip title="Phone1=56001，Phone2=56002">
@@ -1139,18 +1266,21 @@ export default function TestConfig() {
                       { value: 56001, label: '56001' },
                       { value: 56002, label: '56002' },
                     ]}
+                    onChange={(port) => {
+                      rememberTransport(form.getFieldValue('instrument_host'), port);
+                    }}
                   />
                 </Form.Item>
               </Tooltip>
               <Tag color={labConnected ? 'green' : 'default'}>
                 {labConnected ? `已连接 ${labHost}` : '未连接'}
               </Tag>
-              <Button size="small" icon={<ReloadOutlined />} onClick={() => refreshLabStatus()}>
+              <Button size="small" icon={<ReloadOutlined />} onClick={() => refreshLabStatus()} disabled={testRunning}>
                 刷新
               </Button>
               {labConnected ? (
                 <>
-                  <Button size="small" icon={<DisconnectOutlined />} onClick={disconnectLabInstrument}>
+                  <Button size="small" icon={<DisconnectOutlined />} onClick={disconnectLabInstrument} disabled={testRunning}>
                     断开
                   </Button>
                   <Button
@@ -1158,8 +1288,9 @@ export default function TestConfig() {
                     icon={<ApiOutlined />}
                     onClick={() => { void connectLabInstrument(); }}
                     loading={labRunning}
+                    disabled={testRunning}
                   >
-                    {`重连 (${techMode === 'WCDMA' ? 'WCDMA' : 'LTE'})`}
+                    {`重连 (${techMode === 'WCDMA' ? 'WCDMA' : (techMode === 'GSM' ? 'GSM' : 'LTE')})`}
                   </Button>
                 </>
               ) : (
@@ -1169,18 +1300,19 @@ export default function TestConfig() {
                   icon={<ApiOutlined />}
                   onClick={() => { void connectLabInstrument(); }}
                   loading={labRunning}
+                  disabled={testRunning}
                 >
-                  {`连接仪表 (${techMode === 'WCDMA' ? 'WCDMA' : 'LTE'})`}
+                  {`连接仪表 (${techMode === 'WCDMA' ? 'WCDMA' : (techMode === 'GSM' ? 'GSM' : 'LTE')})`}
                 </Button>
               )}
             </Space>
           }
         >
-          <div style={{ color: '#888', fontSize: 12, marginBottom: 8 }}>
-            切换测试界面：① 本卡片标题的 <b>LTE / WCDMA</b>；② 下方「频段与信道」里的「测试技术」。
-            选好制式后再点「连接仪表」，分步折叠会自动展开对应面板。
+          <div style={{ color: '#888', fontSize: 12, marginBottom: 6 }}>
+            选择制式后连接仪表。
           </div>
           <Collapse
+            className="instrument-debug-collapse"
             size="small"
             activeKey={debugCollapseKeys}
             onChange={(keys) => setDebugCollapseKeys(Array.isArray(keys) ? keys as string[] : [keys])}
@@ -1253,6 +1385,35 @@ export default function TestConfig() {
                 ),
               },
               {
+                key: 'gsm-step-debug',
+                label: techMode === 'GSM'
+                  ? '▶ GSM 分步调试（当前制式 · G0–G14，GSM850 CH128）'
+                  : 'GSM 分步调试（G0–G14，固定 GSM850 ARFCN 128，OLVL=-55）',
+                children: (
+                  <>
+                    <div style={{ marginBottom: 8, color: '#666', fontSize: 12 }}>
+                      请先选择仪表「MT8821 (GSM)」。台面默认：线损 25、MSPWR 15、ILVLCTRL PCL、
+                      LAC 003E、LOOPBACK ON、BER_MEASINPUT RF、LBTYPE FAST（C Fast,Burst）、BER_SAMPLE FAST=10000。
+                      无白卡 SIM 步。顺序：G9 Loopback → G10 BER准备（Idle）→ G11 CALLSA → G12 接听 → G13/G14 只读。
+                      G14 门限默认 2.4%。
+                    </div>
+                    <Space wrap>
+                      {gsmLabSteps.map((step, index) => (
+                        <Button
+                          key={step.id}
+                          size="small"
+                          icon={<PlayCircleOutlined />}
+                          loading={labRunning}
+                          onClick={() => void runLabStepFor(step, index, 'GSM')}
+                        >
+                          {step.title}
+                        </Button>
+                      ))}
+                    </Space>
+                  </>
+                ),
+              },
+              {
                 key: 'step-log',
                 label: 'SCPI 日志',
                 children: (
@@ -1261,7 +1422,7 @@ export default function TestConfig() {
                     pagination={{ pageSize: 20, size: 'small', showSizeChanger: true, pageSizeOptions: [10, 20, 50, 100] }}
                     scroll={{ y: 320 }}
                     dataSource={labLogs}
-                    locale={{ emptyText: '点击步骤模块后，在此显示 SCPI 命令与响应（W15 会输出每点全过程）' }}
+                    locale={{ emptyText: '点击步骤模块后，在此显示 SCPI 命令与响应（W15/G15 会输出每点全过程）' }}
                     columns={[
                       { title: '时间', dataIndex: 'time', width: 80 },
                       { title: '步骤', dataIndex: 'stepTitle', width: 110 },
@@ -1292,8 +1453,10 @@ export default function TestConfig() {
           />
         </Card>
 
-        <Row gutter={[12, 12]}>
-          <Col xs={24} lg={9}>
+        <Row gutter={[8, 8]} align="stretch">
+          <Col xs={24} lg={12} style={{ display: 'flex', flexDirection: 'column' }}>
+            <Row gutter={[8, 8]} align="stretch">
+              <Col xs={24} md={16}>
             <Card title="设备与仪表" size="small" style={{ height: '100%' }}>
               <Row gutter={8}>
                 <Col xs={24} md={12}>
@@ -1375,15 +1538,15 @@ export default function TestConfig() {
                 }]}
               />
             </Card>
-          </Col>
+              </Col>
 
-          <Col xs={24} lg={5}>
+              <Col xs={24} md={8}>
             <Card title="APK" size="small" style={{ height: '100%' }}>
-              <Space direction="vertical" size={8} style={{ width: '100%' }}>
-                <Button block size="small" onClick={handleApkInstall} loading={apkInstalling}>
+              <Space direction="vertical" size={4} style={{ width: '100%' }}>
+                <Button block size="small" onClick={handleApkInstall} loading={apkInstalling} disabled={testRunning}>
                   安装 EMC_Test.apk
                 </Button>
-                <Button block size="small" onClick={handleApkVerify} loading={apkVerifying}>
+                <Button block size="small" onClick={handleApkVerify} loading={apkVerifying} disabled={testRunning}>
                   APK 校验（Glyph）
                 </Button>
                 <Button
@@ -1391,19 +1554,47 @@ export default function TestConfig() {
                   size="small"
                   onClick={handleDisableTemperatureWarning}
                   loading={tempWarningDisabling}
+                  disabled={testRunning}
                 >
                   关闭高温告警弹窗
                 </Button>
               </Space>
             </Card>
+              </Col>
+            </Row>
+
+            <Card
+              title="测试场景"
+              size="small"
+              style={{ marginTop: 8, flex: 1 }}
+              extra={(
+                <Space size={4}>
+                  <Button size="small" disabled={testRunning} onClick={() => setAllScenarios(true)}>全选</Button>
+                  <Button size="small" disabled={testRunning} onClick={() => setAllScenarios(false)}>全部取消</Button>
+                  <Button size="small" icon={<PlayCircleOutlined />} onClick={handleScenarioDebug} loading={scenarioDebugging} disabled={testRunning}>调试</Button>
+                  <Button size="small" danger onClick={handleScenarioStop} loading={scenarioStopping} disabled={testRunning}>停止</Button>
+                </Space>
+              )}
+            >
+              <div style={{ color: '#666', fontSize: 12, marginBottom: 6 }}>灭屏为基准。</div>
+              <Row gutter={[4, 0]}>
+                {APK_SCENARIOS.map(({ id, label }) => (
+                  <Col xs={12} sm={8} md={6} key={id}>
+                    <Form.Item name={`include_${id}`} valuePropName="checked" style={{ marginBottom: 2 }}>
+                      <Checkbox style={{ fontSize: 12 }}>{label}</Checkbox>
+                    </Form.Item>
+                  </Col>
+                ))}
+              </Row>
+            </Card>
           </Col>
 
-          <Col xs={24} lg={10}>
+          <Col xs={24} lg={12}>
             <Card title="灵敏度与扫功率参数" size="small" style={{ height: '100%' }}>
               <Row gutter={8}>
                 <Col xs={8} sm={6}>
                   <Form.Item name="target_bler" label="目标 BLER">
-                    <InputNumber min={0.01} max={0.20} step={0.01} style={{ width: '100%' }} disabled={techMode === 'WCDMA'} />
+                    <InputNumber min={0.01} max={0.20} step={0.01} style={{ width: '100%' }} disabled={techMode === 'WCDMA' || techMode === 'GSM'} />
                   </Form.Item>
                 </Col>
                 <Col xs={8} sm={6}>
@@ -1418,7 +1609,7 @@ export default function TestConfig() {
                 </Col>
                 <Col xs={8} sm={6}>
                   <Form.Item name="subframes" label="子帧数">
-                    <InputNumber min={50} max={1000} step={50} style={{ width: '100%' }} disabled={techMode === 'WCDMA'} />
+                    <InputNumber min={50} max={1000} step={50} style={{ width: '100%' }} disabled={techMode === 'WCDMA' || techMode === 'GSM'} />
                   </Form.Item>
                 </Col>
                 <Col xs={8} sm={6}>
@@ -1479,20 +1670,39 @@ export default function TestConfig() {
                 </Col>
                 <Col xs={24} sm={6}>
                   <div style={{ color: '#888', fontSize: 12, paddingTop: 28 }}>
-                    分步固定 B1 Mid：UL 9750 / DL 10700
+                    B1 Mid：UL9750 / DL10700
+                  </div>
+                </Col>
+              </Row>
+              <Row gutter={8} style={{ marginTop: 4 }}>
+                <Col span={24}>
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>GSM 专用</div>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="gsm_target_ber" label="目标 BER(比率，默认 2.4%)">
+                    <InputNumber min={0.001} max={0.10} step={0.001} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item name="gsm_ber_sample" label="FAST 采样数">
+                    <InputNumber min={1000} max={228000} step={1000} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} sm={12}>
+                  <div style={{ color: '#888', fontSize: 12, paddingTop: 28 }}>
+                    GSM850 CH128；G10 准备，G12 接听
                   </div>
                 </Col>
               </Row>
               <div style={{ color: '#888', fontSize: 12, lineHeight: 1.5 }}>
-                共用：扫功率起止/步进/防抖。LTE 用目标 BLER+子帧；WCDMA 用上方专用 BER 参数。
-                矩阵：LTE 支持扫频/3 信道；WCDMA 仅 3 信道（Band→L/M/H→场景），探底算法与分步 W15 相同。
+                LTE：BLER/子帧；WCDMA/GSM：专用 BER。WCDMA 仅 3 信道。
               </div>
             </Card>
           </Col>
         </Row>
 
-        <Row gutter={[12, 12]} style={{ marginTop: 12 }}>
-          <Col xs={24} xl={14}>
+        <Row gutter={[8, 8]} style={{ marginTop: 8 }}>
+          <Col xs={24}>
             <Card title="频段与信道" size="small">
               <Form.Item label="测试技术" style={{ marginBottom: 8 }}>
                 <Radio.Group
@@ -1525,17 +1735,23 @@ export default function TestConfig() {
                       label: `LTE (${selectedLte.length})`,
                       disabled: techMode !== 'LTE',
                       children: (
-                        <Checkbox.Group
-                          value={selectedLte}
-                          onChange={(v) => setSelectedLte(v as string[])}
-                          style={bandCheckboxGroupStyle}
-                        >
-                          {lteBandIndex.map((item) => (
-                            <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
-                              {renderBandCheckboxLabel(item.band, `${item.bandwidth_mhz}MHz`)}
-                            </Checkbox>
-                          ))}
-                        </Checkbox.Group>
+                        <div>
+                          <Space size={8} style={{ marginBottom: 6 }}>
+                            <Button size="small" disabled={testRunning} onClick={() => setSelectedLte(lteBandIndex.map((item) => item.band))}>全选</Button>
+                            <Button size="small" disabled={testRunning} onClick={() => setSelectedLte([])}>清空</Button>
+                          </Space>
+                          <Checkbox.Group
+                            value={selectedLte}
+                            onChange={(v) => setSelectedLte(v as string[])}
+                            style={bandCheckboxGroupStyle}
+                          >
+                            {lteBandIndex.map((item) => (
+                              <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
+                                {renderBandCheckboxLabel(item.band, `${item.bandwidth_mhz}MHz`)}
+                              </Checkbox>
+                            ))}
+                          </Checkbox.Group>
+                        </div>
                       ),
                     },
                     {
@@ -1543,38 +1759,78 @@ export default function TestConfig() {
                       label: `WCDMA (${selectedWcdma.length})`,
                       disabled: techMode !== 'WCDMA',
                       children: (
-                        <Checkbox.Group
-                          value={selectedWcdma}
-                          onChange={(v) => setSelectedWcdma(v as string[])}
-                          style={bandCheckboxGroupStyle}
-                        >
-                          {wcdmaBandIndex.map((item) => (
-                            <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
-                              {renderBandCheckboxLabel(item.band, `${item.bandwidth_mhz}MHz`)}
-                            </Checkbox>
-                          ))}
-                        </Checkbox.Group>
+                        <div>
+                          <Space size={8} style={{ marginBottom: 6 }}>
+                            <Button size="small" disabled={testRunning} onClick={() => setSelectedWcdma(wcdmaBandIndex.map((item) => item.band))}>全选</Button>
+                            <Button size="small" disabled={testRunning} onClick={() => setSelectedWcdma([])}>清空</Button>
+                          </Space>
+                          <Checkbox.Group
+                            value={selectedWcdma}
+                            onChange={(v) => setSelectedWcdma(v as string[])}
+                            style={bandCheckboxGroupStyle}
+                          >
+                            {wcdmaBandIndex.map((item) => (
+                              <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
+                                {renderBandCheckboxLabel(item.band, `${item.bandwidth_mhz}MHz`)}
+                              </Checkbox>
+                            ))}
+                          </Checkbox.Group>
+                        </div>
                       ),
                     },
                     {
                       key: 'gsm',
-                      label: `GSM (${selectedGsm.length})`,
+                      label: `GSM (${selectedGsm.length}/${gsmBandIndex.length || 4})`,
                       disabled: techMode !== 'GSM',
                       children: (
-                        <Checkbox.Group
-                          value={selectedGsm}
-                          onChange={(v) => setSelectedGsm(v as string[])}
-                          style={bandCheckboxGroupStyle}
-                        >
-                          {gsmBandIndex.map((item) => (
-                            <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
-                              {renderBandCheckboxLabel(
-                                item.band,
-                                item.scan_step ? `步进${item.scan_step}` : undefined,
-                              )}
-                            </Checkbox>
-                          ))}
-                        </Checkbox.Group>
+                        <div>
+                          <Space size={8} style={{ marginBottom: 8 }}>
+                            <Button
+                              size="small"
+                              disabled={testRunning || techMode !== 'GSM' || !gsmBandIndex.length}
+                              onClick={() => setSelectedGsm(gsmBandIndex.map((item) => item.band))}
+                            >
+                              全选四频
+                            </Button>
+                            <Button
+                              size="small"
+                              disabled={testRunning || techMode !== 'GSM' || selectedGsm.length === 0}
+                              onClick={() => setSelectedGsm([])}
+                            >
+                              清空
+                            </Button>
+                            <span style={{ color: '#888', fontSize: 12 }}>
+                              850/900/1800/1900 · 3 信道=L/M/H · 扫频步进 5/5/10/10
+                            </span>
+                          </Space>
+                          <Checkbox.Group
+                            value={selectedGsm}
+                            onChange={(v) => setSelectedGsm(v as string[])}
+                            style={bandCheckboxGroupStyle}
+                          >
+                            {gsmBandIndex.map((item) => {
+                              const low = item.channels?.find((c) => String(c.position).toLowerCase() === 'low');
+                              const mid = item.channels?.find((c) => String(c.position).toLowerCase() === 'mid');
+                              const high = item.channels?.find((c) => String(c.position).toLowerCase() === 'high');
+                              const lmh = [low, mid, high]
+                                .filter(Boolean)
+                                .map((c) => c!.ul_channel)
+                                .join('/');
+                              const hint = [
+                                lmh ? `L/M/H ${lmh}` : null,
+                                item.scan_step ? `扫步进${item.scan_step}` : null,
+                                typeof item.channel_count_scan === 'number'
+                                  ? `扫${item.channel_count_scan}点`
+                                  : null,
+                              ].filter(Boolean).join(' · ');
+                              return (
+                                <Checkbox key={item.band} value={item.band} style={{ marginInlineStart: 0 }}>
+                                  {renderBandCheckboxLabel(item.band, hint || undefined)}
+                                </Checkbox>
+                              );
+                            })}
+                          </Checkbox.Group>
+                        </div>
                       ),
                     },
                     {
@@ -1632,7 +1888,7 @@ export default function TestConfig() {
                     {techMode === 'WCDMA'
                       ? 'WCDMA 仅 3 信道（无扫频）· Band→L/M/H→场景；同信道复用 Loop Mode，换信道/换 Band 软重配'
                       : techMode === 'GSM'
-                        ? 'GSM 扫频步进：850/900=5，1800/1900=10 · 顺序 Band→信道→场景'
+                        ? 'GSM 四频：850/900/1800/1900；3 信道=L/M/H；扫频步进 850/900=5、1800/1900=10 · Band→信道→场景'
                         : '互斥必选 · 顺序 Band→信道→场景'}
                     {(techMode === 'LTE' || techMode === 'WCDMA' || techMode === 'GSM') && channelMode && (
                       <> · 预计信道 {estimateChannelCount(selectedBandsForTech, channelMode, activeBandIndex)}</>
@@ -1643,12 +1899,18 @@ export default function TestConfig() {
             </Card>
           </Col>
 
-          <Col xs={24} xl={10}>
+          <Col xs={24} style={{ display: 'none' }}>
             <Card
               title="测试场景"
               size="small"
               extra={(
                 <Space size={4}>
+                  <Button size="small" onClick={() => setAllScenarios(true)}>
+                    全选
+                  </Button>
+                  <Button size="small" onClick={() => setAllScenarios(false)}>
+                    全部取消
+                  </Button>
                   <Button size="small" icon={<PlayCircleOutlined />} onClick={handleScenarioDebug} loading={scenarioDebugging}>
                     调试
                   </Button>
@@ -1659,7 +1921,7 @@ export default function TestConfig() {
               )}
             >
               <div style={{ color: '#666', fontSize: 12, marginBottom: 8 }}>
-                screen_off 为基准；其余 ID 与 EMC Test Tool APK 一致。
+                灭屏为基准。
               </div>
               <Row gutter={[4, 0]}>
                 {APK_SCENARIOS.map(({ id, label }) => (
@@ -1675,7 +1937,7 @@ export default function TestConfig() {
         </Row>
 
         <Space wrap style={{ marginTop: 16 }}>
-          <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStart} loading={starting}>
+          <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStart} loading={starting} disabled={testRunning}>
             开始测试
           </Button>
           <Button

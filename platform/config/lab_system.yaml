@@ -23,3 +23,13 @@ instruments:
     auth: true
     tac: 12345
     cell_id: 1
+
+  mt8821_gsm:
+    sim_profile: SIM1
+    # GSM 不需要白卡 SIMMODELNUM（该 SCPI 仅 WCDMA）
+    sim_model: ""
+    mcc: "460"
+    mnc: "01"
+    auth: true
+    tac: 12345
+    cell_id: 1
