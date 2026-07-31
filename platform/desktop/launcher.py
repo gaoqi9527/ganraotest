@@ -187,7 +187,7 @@ def main() -> None:
         )
         raise SystemExit(1)
 
-    url = f"http://{HOST}:{PORT}"
+    url = f"http://{HOST}:{PORT}/config"
     server_thread = threading.Thread(target=run_server, daemon=True, name="desense-backend")
     server_thread.start()
 

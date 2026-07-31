@@ -64,6 +64,41 @@ def _phase2_instrument_config(instrument_id: str) -> dict:
     return {**defaults, **inst_cfg}
 
 
+def build_wifi_instrument_setup(
+    instrument_id: str,
+    wifi_standard: str,
+    channel: int,
+    testcase_instrument: dict | None = None,
+) -> InstrumentSetup:
+    """WiFi 专用 setup（不依赖蜂窝 band.yaml）。"""
+    instrument_id = resolve_instrument_id(instrument_id)
+    phase2_inst = _phase2_instrument_config(instrument_id)
+    lab = load_yaml_config("lab_system.yaml")
+    system = (lab.get("instruments") or {}).get(instrument_id) or {}
+    tc = testcase_instrument or {}
+    ext_tc = tc.get("ext_loss") or {}
+    default_loss = phase2_inst.get("loss")
+    std = str(wifi_standard or "802.11a").strip()
+    ch = int(channel)
+    return InstrumentSetup(
+        technology="WIFI",
+        band=std,
+        dl_channel=ch,
+        ul_channel=ch,
+        bandwidth_mhz=float(tc.get("bandwidth_mhz") or 20.0),
+        output_level_dbm=tc.get("output_level_dbm"),
+        mcc=phase2_inst.get("mcc") or _system_value(system, "mcc"),
+        mnc=phase2_inst.get("mnc") or _system_value(system, "mnc"),
+        sim_profile=phase2_inst.get("sim_profile") or _system_value(system, "sim_profile"),
+        sim_model=phase2_inst.get("sim_model") or _system_value(system, "sim_model"),
+        auth=_system_value(system, "auth"),
+        tac=_system_value(system, "tac"),
+        cell_id=_system_value(system, "cell_id"),
+        ext_loss_ul_db=ext_tc.get("ul_db", default_loss),
+        ext_loss_dl_db=ext_tc.get("dl_db", default_loss),
+    )
+
+
 def build_instrument_setup(
     instrument_id: str,
     band_name: str,
@@ -79,6 +114,9 @@ def build_instrument_setup(
     lab = load_yaml_config("lab_system.yaml")
     system = (lab.get("instruments") or {}).get(instrument_id) or {}
     tc = testcase_instrument or {}
+    if str(tc.get("technology") or "").upper() == "WIFI":
+        ch = int(tc.get("dl_channel") or tc.get("channel") or 36)
+        return build_wifi_instrument_setup(instrument_id, band_name, ch, tc)
 
     band_cfg: BandConfig = get_band(band_name)
     ext_tc = tc.get("ext_loss") or {}

@@ -12,7 +12,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 
 from app.instruments.manager import InstrumentManager
-from app.instruments.setup import build_instrument_setup, resolve_instrument_id
+from app.instruments.setup import build_instrument_setup, build_wifi_instrument_setup, resolve_instrument_id
 from app.config import load_yaml_config
 from app.test_engine.band_checklist import get_checklist_scan_range
 from app.lab_sessions import get_session, list_sessions, save_session, update_session
@@ -23,7 +23,7 @@ from app.services.band_index import (
     normalize_technology,
     workbook_for,
 )
-from app.services.lab_run_control import lab_run_control
+from app.services.wifi_matrix import build_wifi_matrix_tasks
 from app.services.lab_resume import (
     finalize_lab_run,
     finalize_tasks_on_user_stop,
@@ -368,6 +368,100 @@ GSM_LAB_STEPS = [
     },
 ]
 
+WIFI_DEFAULT_STANDARD = "802.11a"
+WIFI_DEFAULT_CHANNEL = 36
+WIFI_DEFAULT_AP_SSID = "CMW-AP"
+WIFI_DEFAULT_PACKET_COUNT = 200
+WIFI_DEFAULT_DEBOUNCE = 1
+
+WIFI_LAB_STEPS = [
+    {
+        "id": "connect",
+        "title": "W0 连接",
+        "description": "TCP 5025 + *IDN?（CMW500 WiFi）",
+        "special": "connect",
+    },
+    {
+        "id": "preset",
+        "title": "W1 复位",
+        "description": "*RST",
+        "profile_key": "preset",
+    },
+    {
+        "id": "select_wifi",
+        "title": "W2 WLAN 模块",
+        "description": "关蜂窝 RAT + SOURce:WLAN:SIGN:STATe ON",
+        "profile_keys": ["deselect_cellular", "select_wifi"],
+    },
+    {
+        "id": "ext_loss",
+        "title": "W3 线损",
+        "description": "ROUTe → EATTenuation → OMODe AP（手册顺序）",
+        "special": "wifi_ext_loss",
+    },
+    {
+        "id": "standard",
+        "title": "W4 标准 + RX PEP",
+        "description": "802.11a/b/g + DFDef/PER:FDEF + Expected PEP",
+        "special": "wifi_standard_pep",
+    },
+    {
+        "id": "channel",
+        "title": "W5 信道",
+        "description": "CONFigure:WLAN:SIGN:RFSettings:FREQuency:CHANnel",
+        "profile_key": "set_channel",
+    },
+    {
+        "id": "power",
+        "title": "W6 AP 功率",
+        "description": "CONFigure:WLAN:SIGN:RFSettings:LEVel",
+        "profile_key": "set_cell_power",
+    },
+    {
+        "id": "activate",
+        "title": "W7 SoftAP",
+        "description": "CONFigure:WLAN:SIGN:APPLication:STATe ON",
+        "profile_key": "activate_cell",
+    },
+    {
+        "id": "association_state",
+        "title": "W8 关联状态",
+        "description": "FETCh:WLAN:SIGN:STATe?",
+        "profile_key": "connection_state_query",
+        "query_only": True,
+    },
+    {
+        "id": "phone_connect_wifi",
+        "title": "W9 手机连 CMW-AP",
+        "description": "ADB 连接 WiFi（默认 SSID=CMW-AP）",
+        "special": "phone_connect_wifi",
+    },
+    {
+        "id": "wait_association",
+        "title": "W10 连接完成检测",
+        "description": "手机已连 CMW-AP + 仪表 PSWitched ASS",
+        "special": "wait_association",
+    },
+    {
+        "id": "per_prepare",
+        "title": "W11 PER 准备",
+        "description": "CONFigure PER + INITiate:WLAN:SIGN:PER",
+        "special": "bler_prepare",
+    },
+    {
+        "id": "read_per",
+        "title": "W12 读 PER",
+        "description": "FETCh:WLAN:SIGN:PER:PERCent?",
+        "special": "read_bler",
+    },
+    {
+        "id": "per_sweep",
+        "title": "W13 PER 扫功率",
+        "description": "扫 AP Level 找目标 PER 灵敏度点",
+        "special": "bler_sweep",
+    },
+]
+
 
 class LabInstrumentConfig(BaseModel):
     # 注网默认用较强电平（-55）；灵敏度扫功率另用 sweep_*，勿把注网功率设到太弱
@@ -387,12 +481,14 @@ class LabConnectRequest(BaseModel):
 class LabStepRequest(BaseModel):
     band: str = "B3"
     technology: str = "LTE"
+    wifi_standard: str = WIFI_DEFAULT_STANDARD
+    wifi_channel: int = WIFI_DEFAULT_CHANNEL
     instrument: LabInstrumentConfig = Field(default_factory=LabInstrumentConfig)
     timeout_s: float = 3.0
     wait_registration_s: float = 30.0
     poll_interval_s: float = 2.0
-    measurements_per_step: int = 100
-    debounce_repeat_count: int = 3  # 二分探底防抖次数，建议 2~3
+    measurements_per_step: int | None = None
+    debounce_repeat_count: int | None = None  # WiFi 建议 1；LTE 建议 2~3
     target_bler: float = 0.05
     # S13 只需起始功率与步进；下限固定仪表能力约 -120，跨越 5% 即停
     sweep_start_dbm: float = -85.0
@@ -407,6 +503,28 @@ class LabStepRequest(BaseModel):
     # WCDMA/GSM Start Call（Termination）后需手机接听；分步调试与正式链路共用
     phone_serial: str = ""
     answer_call_timeout_s: float = 30.0
+    wifi_ap_ssid: str = WIFI_DEFAULT_AP_SSID
+    wifi_ap_security: str = "open"  # open | wpa2
+    wifi_ap_password: str = ""
+
+    @model_validator(mode="after")
+    def _apply_step_defaults(self):
+        tech = str(self.technology or "LTE").strip().upper()
+        if self.measurements_per_step is None:
+            self.measurements_per_step = (
+                WIFI_DEFAULT_PACKET_COUNT if tech == "WIFI" else 100
+            )
+        elif tech == "WIFI" and int(self.measurements_per_step) == 100:
+            # CMW500 页历史默认 100（LTE 遗留），WiFi 统一按 200
+            self.measurements_per_step = WIFI_DEFAULT_PACKET_COUNT
+        if self.debounce_repeat_count is None:
+            self.debounce_repeat_count = (
+                WIFI_DEFAULT_DEBOUNCE if tech == "WIFI" else 3
+            )
+        elif tech == "WIFI" and int(self.debounce_repeat_count) == 3:
+            # LTE 页遗留默认 3，WiFi 灵敏度探底默认 1
+            self.debounce_repeat_count = WIFI_DEFAULT_DEBOUNCE
+        return self
 
 
 class Phase3AcceptanceRequest(LabStepRequest):
@@ -436,6 +554,13 @@ class ScenarioChannelItem(BaseModel):
     phone_state: dict[str, Any] = Field(default_factory=dict)
 
 
+class WifiChannelItem(BaseModel):
+    """WiFi 矩阵：标准 + 信道。"""
+
+    standard: str
+    channel: int
+
+
 class ScenarioChannelBatchRequest(ChannelSensitivityRequest):
     """同一信道下，按场景顺序执行单信道灵敏度探底。"""
 
@@ -448,8 +573,9 @@ class ScenarioChannelBatchRequest(ChannelSensitivityRequest):
 class MatrixChannelBatchRequest(BaseModel):
     """多 Band × 多信道 × 多场景矩阵探底。"""
 
-    technology: str = "LTE"  # LTE | WCDMA | GSM
+    technology: str = "LTE"  # LTE | WCDMA | GSM | WIFI
     bands: list[str] = Field(default_factory=list)
+    wifi_channels: list[WifiChannelItem] = Field(default_factory=list)
     channel_mode: str  # scan | top3
     phone_serial: str = ""
     instrument: LabInstrumentConfig = Field(default_factory=LabInstrumentConfig)
@@ -458,8 +584,8 @@ class MatrixChannelBatchRequest(BaseModel):
     sweep_start_dbm: float = -85.0
     sweep_step_db: float = 2.0
     sweep_stop_dbm: float = -120.0
-    measurements_per_step: int = 100
-    debounce_repeat_count: int = 3
+    measurements_per_step: int | None = None
+    debounce_repeat_count: int | None = None
     wait_registration_s: float = 60.0
     stabilisation_delay_s: float = 3.0
     recovery_profile: str = "default"
@@ -468,10 +594,9 @@ class MatrixChannelBatchRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_matrix(self):
-        try:
-            tech = normalize_technology(self.technology)
-        except ValueError as exc:
-            raise ValueError(str(exc)) from exc
+        tech = str(self.technology or "LTE").strip().upper()
+        if tech not in {"LTE", "WCDMA", "GSM", "WIFI"}:
+            raise ValueError(f"不支持的制式: {self.technology}")
         self.technology = tech
         mode = str(self.channel_mode or "").strip().lower()
         if mode not in {"scan", "top3"}:
@@ -482,10 +607,25 @@ class MatrixChannelBatchRequest(BaseModel):
         self.test_loop_mode = str(self.test_loop_mode or "MODE1").strip().upper()
         if self.test_loop_mode not in {"MODE1", "MODE2", "OFF"}:
             self.test_loop_mode = "MODE1"
-        if not self.bands:
+        if tech == "WIFI":
+            if not self.wifi_channels:
+                raise ValueError("WiFi 矩阵请至少选择一个标准/信道")
+        elif not self.bands:
             raise ValueError(f"请至少选择一个 {tech} 频段")
         if not self.scenarios:
             raise ValueError("请至少选择一个测试场景")
+        if self.measurements_per_step is None:
+            self.measurements_per_step = (
+                WIFI_DEFAULT_PACKET_COUNT if tech == "WIFI" else 100
+            )
+        elif tech == "WIFI" and int(self.measurements_per_step) == 100:
+            self.measurements_per_step = WIFI_DEFAULT_PACKET_COUNT
+        if self.debounce_repeat_count is None:
+            self.debounce_repeat_count = (
+                WIFI_DEFAULT_DEBOUNCE if tech == "WIFI" else 3
+            )
+        elif tech == "WIFI" and int(self.debounce_repeat_count) == 3:
+            self.debounce_repeat_count = WIFI_DEFAULT_DEBOUNCE
         references = [scenario for scenario in self.scenarios if scenario.reference]
         if len(references) != 1 or references[0].name != "screen_off":
             raise ValueError("矩阵测试必须且只能包含 screen_off 作为基准态")
@@ -511,6 +651,8 @@ class LabProbeRequest(BaseModel):
 @router.get("/steps")
 def list_lab_steps(technology: str = "LTE"):
     tech = str(technology or "LTE").strip().upper()
+    if tech == "WIFI":
+        return WIFI_LAB_STEPS
     if tech == "WCDMA":
         return WCDMA_LAB_STEPS
     if tech == "GSM":
@@ -828,12 +970,17 @@ def lab_connection_status(name: str):
         raise HTTPException(status_code=404, detail=f"未找到仪表 {name}")
     inst = inst_manager.get_instance(name)
     transport = inst_manager.get_active_transport(name)
+    scpi_info = inst.wlan_scpi_info() if inst is not None and hasattr(inst, "wlan_scpi_info") else {}
     return {
         "name": resolve_instrument_id(name),
         "connected": inst_manager.is_online(name),
         "host": transport.get("host"),
         "port": transport.get("port"),
         "has_session": inst is not None,
+        "idn": getattr(inst, "_idn", None) if inst is not None else None,
+        "firmware": scpi_info.get("firmware"),
+        "wlan_scpi": scpi_info.get("wlan_scpi"),
+        "wlan_scpi_threshold": scpi_info.get("threshold"),
     }
 
 
@@ -860,6 +1007,7 @@ async def lab_connect(name: str, req: LabConnectRequest | None = None):
         host = transport.get("host")
         port = transport.get("port")
         idn = getattr(inst, "_idn", None)
+        scpi_info = inst.wlan_scpi_info() if hasattr(inst, "wlan_scpi_info") else {}
         return {
             "step_id": "connect",
             "title": "连接仪表",
@@ -869,9 +1017,13 @@ async def lab_connect(name: str, req: LabConnectRequest | None = None):
             "host": host,
             "port": port,
             "idn": idn,
+            "firmware": scpi_info.get("firmware"),
+            "wlan_scpi": scpi_info.get("wlan_scpi"),
+            "wlan_scpi_threshold": scpi_info.get("threshold"),
             "reconnected": True,
             "message": f"已断开并重连 {host}:{port}"
             + (f"（{idn}）" if idn else "")
+            + (f"；WLAN SCPI={scpi_info.get('wlan_scpi')}" if scpi_info.get("wlan_scpi") else "")
             + "，后续步骤将保持会话",
             "results": [
                 {
@@ -1026,25 +1178,32 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
     if not req.phone_serial.strip():
         raise HTTPException(status_code=400, detail="请选择被测手机")
 
-    tech = normalize_technology(req.technology)
-    # LTE / WCDMA / GSM 均已接入矩阵探底（GSM：Idle=1 / Communication=7 + ADB 接听）。
-    if tech not in {"LTE", "WCDMA", "GSM"}:
-        raise HTTPException(
-            status_code=400,
-            detail=f"{tech} 频段与信道配置已就绪，灵敏度测量流程尚未接入",
-        )
-
-    try:
-        matrix_tasks = build_matrix_tasks(
-            [str(band).upper() for band in req.bands],
-            req.channel_mode,  # type: ignore[arg-type]
-            [scenario.model_dump() for scenario in req.scenarios],
-            technology=tech,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"生成矩阵任务失败: {exc}") from exc
+    tech = str(req.technology or "LTE").strip().upper()
+    if tech == "WIFI":
+        try:
+            matrix_tasks = build_wifi_matrix_tasks(
+                [item.model_dump() for item in req.wifi_channels],
+                [scenario.model_dump() for scenario in req.scenarios],
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    else:
+        if tech not in {"LTE", "WCDMA", "GSM"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{tech} 频段与信道配置已就绪，灵敏度测量流程尚未接入",
+            )
+        try:
+            matrix_tasks = build_matrix_tasks(
+                [str(band).upper() for band in req.bands],
+                req.channel_mode,  # type: ignore[arg-type]
+                [scenario.model_dump() for scenario in req.scenarios],
+                technology=tech,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"生成矩阵任务失败: {exc}") from exc
 
     if not matrix_tasks:
         raise HTTPException(status_code=400, detail="矩阵任务为空，请检查频段与信道模式")
@@ -1171,7 +1330,9 @@ async def run_phase3_acceptance(name: str, req: Phase3AcceptanceRequest):
 @router.post("/{name}/steps/{step_id}")
 async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
     tech = str(req.technology or "LTE").strip().upper()
-    if tech == "WCDMA":
+    if tech == "WIFI":
+        step_catalog = WIFI_LAB_STEPS
+    elif tech == "WCDMA":
         step_catalog = WCDMA_LAB_STEPS
     elif tech == "GSM":
         step_catalog = GSM_LAB_STEPS
@@ -1181,7 +1342,7 @@ async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
     if not meta:
         # 兼容：未带 technology 时也可从各制式表解析
         meta = next(
-            (s for s in LAB_STEPS + WCDMA_LAB_STEPS + GSM_LAB_STEPS if s["id"] == step_id),
+            (s for s in LAB_STEPS + WCDMA_LAB_STEPS + GSM_LAB_STEPS + WIFI_LAB_STEPS if s["id"] == step_id),
             None,
         )
     if not meta:
@@ -1199,19 +1360,34 @@ async def run_lab_step(name: str, step_id: str, req: LabStepRequest):
     if step_id == "wait_registration":
         return await _wait_registration(name, req)
 
+    if step_id == "wait_association":
+        return await _wait_association(name, req)
+
+    if step_id == "phone_connect_wifi":
+        return await _run_phone_connect_wifi(name, req)
+
+    if step_id == "ext_loss" and tech == "WIFI":
+        return await _run_wifi_ext_loss(name, req)
+
+    if step_id == "standard" and tech == "WIFI":
+        return await _run_wifi_standard_pep(name, req)
+
+    if step_id == "select_wifi" and tech == "WIFI":
+        return await _run_wifi_select_module(name, req)
+
     if step_id == "answer_call":
         return await _run_answer_call(name, req)
 
-    if step_id in {"bler_prepare", "ber_prepare"}:
+    if step_id in {"bler_prepare", "ber_prepare", "per_prepare"}:
         return await _run_bler_prepare(name, req)
 
     if step_id == "enter_loopback":
         return await _run_enter_loopback(name, req)
 
-    if step_id in {"read_bler", "read_ber"}:
+    if step_id in {"read_bler", "read_ber", "read_per"}:
         return await _run_read_bler(name, req)
 
-    if step_id in {"bler_sweep", "ber_sweep"}:
+    if step_id in {"bler_sweep", "ber_sweep", "per_sweep"}:
         return await _run_bler_sweep(name, req)
 
     if step_id == "band_scan":
@@ -1317,6 +1493,318 @@ async def _wait_registration(name: str, req: LabStepRequest) -> dict:
         "results": results,
         "hint": (
             "CALLSTAT=1 表示小区已起但 UE 未注册；注网后执行 S10→S11→S12 读 TPUT_BLER?"
+        ),
+    }
+
+
+async def _run_wifi_select_module(name: str, req: LabStepRequest) -> dict:
+    """W2：WLAN 模块（legacy/modern 自动选型；蜂窝关闭命令可选）。"""
+    try:
+        inst = await inst_manager.get_or_connect(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"连接失败: {exc}") from exc
+    if not hasattr(inst, "activate_wifi_module_step"):
+        raise HTTPException(status_code=400, detail="当前仪表驱动不支持 WiFi 模块选择")
+
+    outcome = await inst.activate_wifi_module_step()
+    ok = bool(outcome.get("ok"))
+    return {
+        "step_id": "select_wifi",
+        "title": "W2 WLAN 模块",
+        "ok": ok,
+        "results": list(outcome.get("results") or []),
+        "profile": outcome.get("profile"),
+        "firmware": outcome.get("firmware"),
+        "wlan_scpi": outcome.get("wlan_scpi"),
+        "hint": (
+            f"WLAN 路由已配置（{outcome.get('wlan_scpi')} / {outcome.get('firmware')}）"
+            if ok
+            else "W2 失败：请查看 SCPI 日志中的 SYST:ERR"
+        ),
+    }
+
+
+async def _run_wifi_ext_loss(name: str, req: LabStepRequest) -> dict:
+    """W3：按手册顺序下发线损，并回读验证（兼容旧固件无 :ANTenna<n> 语法）。"""
+    try:
+        inst = await inst_manager.get_or_connect(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"连接失败: {exc}") from exc
+
+    setup = _build_lab_step_setup(name, req)
+    if not hasattr(inst, "apply_wifi_ext_loss"):
+        raise HTTPException(status_code=400, detail="当前仪表驱动不支持 WiFi 线损配置")
+
+    outcome = await inst.apply_wifi_ext_loss(
+        ext_loss_ul_db=float(setup.ext_loss_ul_db or 0),
+        ext_loss_dl_db=float(setup.ext_loss_dl_db or 0),
+    )
+    results = list(outcome.get("results") or [])
+    ok = bool(outcome.get("ok"))
+    hint = str(outcome.get("hint") or "")
+    if ok:
+        hint = hint or (
+            f"线损已写入：DL={setup.ext_loss_dl_db} dB，UL={setup.ext_loss_ul_db} dB；"
+            "继续 W4 设置标准 + RX Expected PEP"
+        )
+    else:
+        hint = hint or "线损未生效：请查看 SCPI 日志中的 SYST:ERR 与回读值"
+
+    return {
+        "step_id": "ext_loss",
+        "title": "W3 线损",
+        "ok": ok,
+        "setup": asdict(setup),
+        "results": results,
+        "hint": hint,
+        "ext_loss_profile": outcome.get("profile"),
+        "firmware": outcome.get("firmware"),
+        "wlan_scpi": outcome.get("wlan_scpi"),
+    }
+
+
+async def _run_wifi_standard_pep(name: str, req: LabStepRequest) -> dict:
+    """W4：802.11 标准 + Expected PEP（手册要求 PEP 在选标准之后）。"""
+    try:
+        inst = await inst_manager.get_or_connect(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"连接失败: {exc}") from exc
+
+    setup = _build_lab_step_setup(name, req)
+    standard = str(getattr(req, "wifi_standard", None) or setup.band or WIFI_DEFAULT_STANDARD).strip()
+    if not hasattr(inst, "apply_wifi_standard_and_pep"):
+        raise HTTPException(status_code=400, detail="当前仪表驱动不支持 WiFi 标准/PEP 配置")
+
+    outcome = await inst.apply_wifi_standard_and_pep(
+        standard,
+        expected_pep_dbm=float((inst._profile or {}).get("expected_pep_dbm", 30)),
+    )
+    results = list(outcome.get("results") or [])
+    ok = bool(outcome.get("ok"))
+    pep = outcome.get("expected_pep_dbm")
+    hint = str(outcome.get("hint") or "")
+    if ok:
+        hint = hint or f"标准 {standard} + RX Expected PEP {pep} dBm 已写入"
+    else:
+        hint = hint or "标准或 Expected PEP 未生效，请查看 SCPI 日志"
+
+    return {
+        "step_id": "standard",
+        "title": "W4 标准 + RX PEP",
+        "ok": ok,
+        "setup": asdict(setup),
+        "wifi_standard": standard,
+        "expected_pep_dbm": pep,
+        "results": results,
+        "hint": hint,
+        "firmware": outcome.get("firmware"),
+        "wlan_scpi": outcome.get("wlan_scpi"),
+    }
+
+
+def _wifi_ap_settings(req: LabStepRequest, inst) -> dict[str, str]:
+    profile = getattr(inst, "_profile", {}) or {}
+    return {
+        "ssid": str(getattr(req, "wifi_ap_ssid", None) or profile.get("wifi_ap_ssid") or WIFI_DEFAULT_AP_SSID).strip(),
+        "security": str(getattr(req, "wifi_ap_security", None) or profile.get("wifi_ap_security") or "open").strip().lower(),
+        "password": str(getattr(req, "wifi_ap_password", None) or profile.get("wifi_ap_password") or ""),
+    }
+
+
+async def _run_phone_connect_wifi(name: str, req: LabStepRequest) -> dict:
+    """W9：ADB 连接 CMW500 SoftAP（默认 CMW-AP）。"""
+    import asyncio
+
+    serial = str(req.phone_serial or "").strip()
+    if not serial:
+        raise HTTPException(status_code=400, detail="W9 需要 phone_serial（ADB 设备）")
+
+    try:
+        inst = await inst_manager.get_or_connect(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"连接失败: {exc}") from exc
+
+    ap = _wifi_ap_settings(req, inst)
+    results: list[dict] = []
+
+    if hasattr(inst, "set_wifi_ap_ssid"):
+        try:
+            ssid_ok, ssid_detail = await inst.set_wifi_ap_ssid(ap["ssid"])
+            ssid_entry = {
+                "command": f'CONFigure:WLAN:SIGN:CONNection:SSID "{ap["ssid"]}"',
+                "response": ssid_detail or "(write ok)" if ssid_ok else (ssid_detail or "(failed)"),
+                "ok": ssid_ok,
+            }
+            # W7 已起 SoftAP 后 SSID 可能不可改；失败不影响后续 ADB 连网
+            if not ssid_ok:
+                ssid_entry["optional"] = True
+                ssid_entry["ok"] = True
+                ssid_entry["response"] = (
+                    f"{ssid_detail or 'failed'} (optional: AP 可能已是 {ap['ssid']})"
+                )
+            results.append(ssid_entry)
+        except Exception as exc:
+            results.append(
+                {
+                    "command": f'SSID "{ap["ssid"]}"',
+                    "response": f"{exc} (optional)",
+                    "ok": True,
+                    "optional": True,
+                }
+            )
+
+    phone = PhoneController(serial)
+    try:
+        connect_out = await phone.connect_wifi_network(
+            ap["ssid"],
+            security=ap["security"],
+            password=ap["password"],
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"手机连 WiFi 失败: {exc}") from exc
+
+    for action in connect_out.get("actions") or []:
+        results.append({"command": f"ADB {action}", "response": "(sent)", "ok": True})
+
+    wait_s = max(float(getattr(req, "poll_interval_s", 1.0) or 1.0), 1.0)
+    wait_out = await phone.wait_wifi_connected_to(
+        ap["ssid"],
+        timeout_s=min(max(req.wait_registration_s, 5.0), 15.0),
+        poll_s=wait_s,
+    )
+    phone_ok = bool(wait_out.get("ok"))
+    phone_info = dict(wait_out.get("info") or {})
+    attempts = wait_out.get("attempts") or []
+    if attempts:
+        last = attempts[-1]
+        results.append(
+            {
+                "command": "ADB dumpsys wifi (poll)",
+                "response": (
+                    f"ssid={last.get('ssid')}, state={last.get('supplicant_state')}, "
+                    f"ip={last.get('ip_address') or '-'}, attempts={len(attempts)}"
+                ),
+                "ok": phone_ok,
+            }
+        )
+
+    adb_ok = bool(connect_out.get("adb_ok", True))
+    hint = (
+        f"手机已连接 {ap['ssid']}，请执行 W10 做仪表+手机双侧完成检测"
+        if phone_ok
+        else f"已下发连网命令，若未立即连上请点 W10 等待（SSID={ap['ssid']}）"
+    )
+
+    return {
+        "step_id": "phone_connect_wifi",
+        "title": "W9 手机连 CMW-AP",
+        "ok": adb_ok or phone_ok,
+        "phone_wifi_connected": phone_ok,
+        "wifi_ap_ssid": ap["ssid"],
+        "phone_wifi": phone_info,
+        "results": results,
+        "hint": hint,
+    }
+
+
+async def _wait_association(name: str, req: LabStepRequest) -> dict:
+    try:
+        inst = await inst_manager.get_or_connect(name)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"连接失败: {exc}") from exc
+
+    import asyncio
+    import time
+
+    queries = []
+    if hasattr(inst, "_render_commands"):
+        queries = inst._render_commands("connection_state_query")
+    if not queries:
+        queries = ["FETCh:WLAN:SIGN:STATe?"]
+
+    ap = _wifi_ap_settings(req, inst)
+    serial = str(req.phone_serial or "").strip()
+    phone: PhoneController | None = PhoneController(serial) if serial else None
+
+    deadline = time.monotonic() + max(req.wait_registration_s, 10.0)
+    interval = max(req.poll_interval_s, 0.5)
+    results: list[dict] = []
+    inst_associated = False
+    phone_connected = False if phone else None
+    last_state: str | None = None
+    last_phone_info: dict = {}
+
+    while time.monotonic() < deadline:
+        for query in queries:
+            batch = await _execute_commands(inst, [query], req.timeout_s, query_only=True)
+            for item in batch:
+                response = (item.get("response") or "").strip()
+                last_state = response.upper() if response else None
+                item["parsed_state"] = last_state
+                if hasattr(inst, "_is_associated_state"):
+                    item["registered"] = inst._is_associated_state(response)
+                    if item["registered"]:
+                        inst_associated = True
+            results.extend(batch)
+
+        if phone is not None:
+            try:
+                phone_connected, last_phone_info = await phone.is_wifi_connected_to(ap["ssid"])
+                results.append(
+                    {
+                        "command": f"ADB wifi link → {ap['ssid']}",
+                        "response": (
+                            f"ssid={last_phone_info.get('ssid')}, "
+                            f"state={last_phone_info.get('supplicant_state')}, "
+                            f"ip={last_phone_info.get('ip_address') or '-'}"
+                        ),
+                        "ok": phone_connected,
+                        "phone_wifi_connected": phone_connected,
+                    }
+                )
+            except Exception as exc:
+                results.append(
+                    {
+                        "command": f"ADB wifi link → {ap['ssid']}",
+                        "response": str(exc),
+                        "ok": False,
+                    }
+                )
+                phone_connected = False
+
+        if phone is not None:
+            if inst_associated and phone_connected:
+                break
+        elif inst_associated:
+            break
+        await asyncio.sleep(interval)
+
+    ok = inst_associated and (phone_connected if phone is not None else True)
+
+    return {
+        "step_id": "wait_association",
+        "title": "W10 连接完成检测",
+        "ok": ok,
+        "registered": inst_associated,
+        "phone_wifi_connected": phone_connected,
+        "instrument_associated": inst_associated,
+        "parsed_state": last_state,
+        "wifi_ap_ssid": ap["ssid"],
+        "phone_wifi": last_phone_info or None,
+        "results": results,
+        "hint": (
+            f"连接完成：手机 {ap['ssid']} + 仪表 ASS；可执行 W11→W12 读 PER"
+            if ok
+            else (
+                "超时：仪表="
+                + ("ASS" if inst_associated else "未关联")
+                + (
+                    f"，手机={'已连' if phone_connected else '未连'} {ap['ssid']}"
+                    if phone
+                    else ""
+                )
+                + "；请先 W7 SoftAP → W9 手机连网"
+            )
         ),
     }
 
@@ -1707,9 +2195,10 @@ async def _run_bler_prepare(name: str, req: LabStepRequest) -> dict:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     mode = str(req.test_loop_mode or "MODE1").strip().upper()
     lbtype = str((getattr(inst, "_profile", {}) or {}).get("default_lbtype", "FAST"))
-    cmds = inst._render_profile_commands(
-        inst._profile.get("bler_prepare") or [],
+    cmds = inst._render_commands(
+        "bler_prepare",
         measurements_per_step=req.measurements_per_step,
+        packet_count=int(req.measurements_per_step),
         test_loop_mode=mode,
         ber_limit_pct=ber_limit_pct,
         lbtype=lbtype,
@@ -2015,6 +2504,7 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
     tech = str(req.technology or "LTE").strip().upper()
     is_wcdma = tech == "WCDMA"
     is_gsm = tech == "GSM"
+    is_wifi = tech == "WIFI"
     target = float(req.target_bler)
     if is_gsm and target <= 0:
         target = float((getattr(inst, "_profile", {}) or {}).get("default_target_ber", 0.024))
@@ -2071,6 +2561,9 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
     elif is_wcdma:
         title = "W15 BER 扫功率 / 灵敏度"
         metric = "BER"
+    elif is_wifi:
+        title = "W12 PER 扫功率 / 灵敏度"
+        metric = "PER"
     else:
         title = "S13 BLER 扫功率 / 灵敏度"
         metric = "BLER"
@@ -2128,6 +2621,24 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
         )
     if trace:
         results.extend(trace)
+    if (is_wifi or not trace) and result.sweep_data:
+        for pt in result.sweep_data:
+            ber = float(pt.get("bler") or 0)
+            passed = ber < float(result.target_bler)
+            label = "PER" if is_wifi else "BER"
+            cmd_label = "BOPower" if is_wifi else "OLVL"
+            results.append(
+                {
+                    "command": f"{cmd_label} {pt.get('power_dbm')} dBm",
+                    "response": (
+                        f"{label}={ber:.6f} ({ber * 100:.4g}%) "
+                        f"target={result.target_bler} pass={passed} "
+                        f"raw={pt.get('raw')}"
+                    ),
+                    "ok": True,
+                    "passed": passed,
+                }
+            )
     elif result.sweep_data:
         for pt in result.sweep_data:
             ber = float(pt.get("bler") or 0)
@@ -2159,7 +2670,7 @@ async def _run_bler_sweep(name: str, req: LabStepRequest) -> dict:
                     "passed": passed,
                 }
             )
-    step_tag = "G14" if is_gsm else ("W15" if is_wcdma else "S13")
+    step_tag = "G14" if is_gsm else ("W15" if is_wcdma else ("W13" if is_wifi else "S13"))
     results.append(
         {
             "command": f"# {step_tag} summary",
@@ -2428,6 +2939,23 @@ async def _wait_for_initial_cell_connection(
 ) -> tuple[bool, dict[str, Any]]:
     """场景开始前完成驻网与 Start Call，不应用任何手机场景。"""
     setup = runner._build_setup(cfg)
+    if str(cfg.technology or "").upper() == "WIFI":
+        if hasattr(inst, "apply_full_setup"):
+            await inst.apply_full_setup(setup, reset=True)
+        associated = False
+        if hasattr(inst, "wait_for_connection"):
+            associated = await inst.wait_for_connection(timeout=float(timeout_s))
+        state = {
+            "phone_registered": False,
+            "instrument_registered": associated,
+            "technology": "WIFI",
+            "band": cfg.band,
+            "dl_channel": cfg.dl_channel,
+            "ul_channel": cfg.ul_channel,
+            "association": associated,
+        }
+        return associated, state
+
     if hasattr(inst, "apply_full_setup"):
         await inst.apply_full_setup(setup, reset=True)
     elif hasattr(inst, "set_cell_power"):
@@ -2709,6 +3237,23 @@ async def _ensure_matrix_channel_connected(
     test_run_id: str | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     """矩阵换信道：先恢复 OLVL 并软重配，再按 CALLSTATIC 决定是否 Start Call / 重驻网。"""
+    if str(cfg.technology or "").upper() == "WIFI":
+        setup = runner._build_setup(cfg)
+        await _soft_reconfigure_cell(inst, setup)
+        await asyncio.sleep(0.5)
+        associated = False
+        if hasattr(inst, "wait_for_connection"):
+            associated = await inst.wait_for_connection(timeout=min(float(timeout_s), float(cfg.wait_registration_s)))
+        state = {
+            "band": cfg.band,
+            "dl_channel": cfg.dl_channel,
+            "ul_channel": cfg.ul_channel,
+            "technology": "WIFI",
+            "association": associated,
+            "action": "wifi_soft_reconfig",
+        }
+        return associated, state
+
     if first_channel:
         return await _wait_for_initial_cell_connection(
             inst, runner, cfg, timeout_s=timeout_s, test_run_id=test_run_id
@@ -3366,6 +3911,19 @@ async def _run_band_scan(name: str, req: LabStepRequest) -> dict:
 
 def _build_lab_step_setup(name: str, req: LabStepRequest):
     tech = str(req.technology or "LTE").strip().upper()
+    if tech == "WIFI":
+        standard = str(req.wifi_standard or req.band or WIFI_DEFAULT_STANDARD).strip()
+        channel = int(req.wifi_channel or req.dl_channel or WIFI_DEFAULT_CHANNEL)
+        tc: dict[str, Any] = {
+            "technology": "WIFI",
+            "output_level_dbm": req.instrument.output_level_dbm,
+            "ext_loss": req.instrument.ext_loss,
+            "dl_channel": channel,
+            "ul_channel": channel,
+            "bandwidth_mhz": 20.0,
+        }
+        return build_wifi_instrument_setup(name, standard, channel, tc)
+
     band = req.band
     dl = req.dl_channel
     ul = req.ul_channel
@@ -3445,13 +4003,17 @@ def _render_step_commands(inst, meta: dict, setup, req: LabStepRequest | None = 
         "gsm_syscmb": gsm_syscmb,
         "ul_channel": setup.ul_channel,
         "dl_channel": setup.dl_channel,
+        "channel": int(getattr(req, "wifi_channel", None) or setup.dl_channel or WIFI_DEFAULT_CHANNEL),
+        "wifi_standard": str(getattr(req, "wifi_standard", None) or setup.band or WIFI_DEFAULT_STANDARD),
         "bandwidth_label": f"{int(setup.bandwidth_mhz or 5)}MHZ",
         "power_dbm": float(setup.output_level_dbm or -55.0),
         "sim_model": setup.sim_model or "",
         "ext_loss_ul_db": setup.ext_loss_ul_db or 0,
         "ext_loss_dl_db": setup.ext_loss_dl_db or 0,
+        "expected_pep_dbm": float(profile.get("expected_pep_dbm", 30)),
         "test_loop_mode": str((req.test_loop_mode if req else None) or "MODE1").upper(),
         "measurements_per_step": int(req.measurements_per_step) if req else 10000,
+        "packet_count": int(req.measurements_per_step) if req else 1000,
         "ber_limit_pct": (
             round(float(req.target_bler) * 100.0, 4) if req is not None else 0.1
         ),
@@ -3475,6 +4037,15 @@ def _render_step_commands(inst, meta: dict, setup, req: LabStepRequest | None = 
     key = meta.get("profile_key")
     if not key:
         return []
+
+    if key == "set_standard" and tech == "WIFI":
+        std = kwargs["wifi_standard"]
+        if hasattr(inst, "render_wifi_standard_commands"):
+            return inst.render_wifi_standard_commands(std)
+        return inst._render_commands(inst._wifi_standard_key(std)) if hasattr(inst, "_wifi_standard_key") else []
+
+    if key == "set_channel" and tech == "WIFI":
+        return inst._render_commands("set_channel", channel=kwargs["channel"])
 
     if key == "set_sim_model" and not setup.sim_model:
         return []

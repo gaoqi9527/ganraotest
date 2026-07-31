@@ -20,7 +20,7 @@ class SearchConfig:
     coarse_step: float = 2.0
     fine_step: float = 0.2
     binary_threshold_db: float = 0.2
-    debounce_repeat_count: int = 3
+    debounce_repeat_count: int = 1
     max_fine_steps: int = 5
     gray_low: float = 0.04
     gray_high: float = 0.06
@@ -180,11 +180,16 @@ class SearchEngine:
                     ),
                 )
 
-            # 首个 FAIL：防抖确认（GSM 可为 1 次）
-            confirmed_fail = await debounced(float(fail_point["power_dbm"]))
-            confirmed_fail = {**confirmed_fail, "stage": "first_fail_confirm"}
-            sweep_data.append(confirmed_fail)
-            self._record_point(on_point_recorded, confirmed_fail)
+            # 首个 FAIL：debounce>1 时才同功率复测；=1 时沿用粗扫结果
+            if int(cfg.debounce_repeat_count or 1) <= 1:
+                confirmed_fail = {**fail_point, "stage": "first_fail_confirm"}
+                if sweep_data:
+                    sweep_data[-1] = confirmed_fail
+            else:
+                confirmed_fail = await debounced(float(fail_point["power_dbm"]))
+                confirmed_fail = {**confirmed_fail, "stage": "first_fail_confirm"}
+                sweep_data.append(confirmed_fail)
+                self._record_point(on_point_recorded, confirmed_fail)
             last_bler = confirmed_fail["bler"]
             if progress_callback:
                 progress_callback(
@@ -345,7 +350,10 @@ class SearchEngine:
         while right_pass - left_fail > cfg.binary_threshold_db:
             mid = round((right_pass + left_fail) / 2.0, 1)
             mid_once = await measure_fn(mid)
-            if cfg.gray_low <= mid_once["bler"] <= cfg.gray_high:
+            if (
+                int(cfg.debounce_repeat_count or 1) > 1
+                and cfg.gray_low <= mid_once["bler"] <= cfg.gray_high
+            ):
                 mid_point = await debounced_fn(mid)
             else:
                 mid_point = {
@@ -389,7 +397,9 @@ class SearchEngine:
 
     @staticmethod
     def _needs_fine_debounce(bler: float, cfg: SearchConfig) -> bool:
-        """精扫：仅 FAIL 或灰区才触发防抖。"""
+        """精扫：debounce>1 且 FAIL/灰区才复测。"""
+        if int(cfg.debounce_repeat_count or 1) <= 1:
+            return False
         if bler >= cfg.target_bler:
             return True
         return cfg.gray_low <= bler <= cfg.gray_high

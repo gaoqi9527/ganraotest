@@ -332,6 +332,109 @@ class PhoneController:
         result = await self._adb("shell", "dumpsys", "battery")
         return "AC powered: true" in result or "USB powered: true" in result
 
+    async def enable_wifi(self) -> None:
+        await self._adb_ok("shell", "svc", "wifi", "enable")
+        await asyncio.sleep(1.0)
+
+    async def connect_wifi_network(
+        self,
+        ssid: str,
+        *,
+        security: str = "open",
+        password: str = "",
+    ) -> dict:
+        """ADB 连接指定 WiFi（Android 10+ cmd wifi connect-network）。"""
+        target = str(ssid or "").strip()
+        if not target:
+            raise ValueError("SSID 不能为空")
+        sec = str(security or "open").strip().lower()
+        await self.enable_wifi()
+
+        actions: list[str] = []
+        if sec in {"open", "owe", "nopass"}:
+            ok = await self._adb_ok("shell", "cmd", "wifi", "connect-network", target, "open")
+            actions.append(f"cmd wifi connect-network {target} open")
+        elif sec in {"wpa2", "wpa", "psk", "wpa2_psk"}:
+            if not str(password or "").strip():
+                raise ValueError("WPA2 网络需要 wifi_ap_password")
+            ok = await self._adb_ok(
+                "shell",
+                "cmd",
+                "wifi",
+                "connect-network",
+                target,
+                "wpa2",
+                str(password),
+            )
+            actions.append(f"cmd wifi connect-network {target} wpa2 ****")
+        else:
+            raise ValueError(f"不支持的 WiFi 加密类型: {security}")
+
+        await asyncio.sleep(2.0)
+        return {"adb_ok": ok, "actions": actions, "ssid": target, "security": sec}
+
+    async def get_wifi_link_status(self) -> dict:
+        """读取当前 WiFi 连接摘要（dumpsys wifi + wlan0 IP）。"""
+        text = await self._adb("shell", "dumpsys", "wifi")
+        ssid: str | None = None
+        supplicant: str | None = None
+        for line in text.splitlines():
+            stripped = line.strip()
+            if "Supplicant state:" in stripped:
+                supplicant = stripped.split(":", 1)[1].strip()
+            if "SSID:" in stripped and "BSSID" not in stripped:
+                match = re.search(r'SSID:\s*"([^"]*)"', stripped)
+                if not match:
+                    match = re.search(r"SSID:\s*([^,\s]+)", stripped)
+                if match:
+                    ssid = match.group(1).strip('"')
+
+        ip_addr: str | None = None
+        if await self._adb_ok("shell", "ip", "-o", "addr", "show", "wlan0"):
+            try:
+                ip_out = await self._adb("shell", "ip", "-o", "addr", "show", "wlan0")
+                ip_match = re.search(r"inet (\S+)", ip_out)
+                if ip_match:
+                    ip_addr = ip_match.group(1).split("/")[0]
+            except RuntimeError:
+                pass
+
+        return {
+            "ssid": ssid,
+            "supplicant_state": supplicant,
+            "ip_address": ip_addr,
+        }
+
+    async def is_wifi_connected_to(self, ssid: str) -> tuple[bool, dict]:
+        info = await self.get_wifi_link_status()
+        target = str(ssid or "").strip()
+        current = str(info.get("ssid") or "").strip().strip('"')
+        state = str(info.get("supplicant_state") or "").upper()
+        has_ip = bool(info.get("ip_address"))
+        connected = current == target and ("COMPLETED" in state or has_ip)
+        info["target_ssid"] = target
+        info["connected"] = connected
+        return connected, info
+
+    async def wait_wifi_connected_to(
+        self,
+        ssid: str,
+        *,
+        timeout_s: float = 30.0,
+        poll_s: float = 1.0,
+    ) -> dict:
+        deadline = time.monotonic() + max(5.0, float(timeout_s))
+        poll_s = max(0.4, float(poll_s))
+        attempts: list[dict] = []
+        while time.monotonic() < deadline:
+            ok, info = await self.is_wifi_connected_to(ssid)
+            attempts.append(dict(info))
+            if ok:
+                return {"ok": True, "info": info, "attempts": attempts[-5:]}
+            await asyncio.sleep(poll_s)
+        last = attempts[-1] if attempts else {}
+        return {"ok": False, "info": last, "attempts": attempts[-5:]}
+
     async def is_network_registered(self) -> bool:
         """查询手机侧是否已驻网（与仪表 CALLSTAT 交叉验证）。"""
         try:

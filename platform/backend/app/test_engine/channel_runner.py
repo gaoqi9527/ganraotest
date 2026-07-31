@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from app.instruments.drivers.callbox.base import SensitivityResult
-from app.instruments.setup import InstrumentSetup, build_instrument_setup
+from app.instruments.setup import InstrumentSetup, build_instrument_setup, build_wifi_instrument_setup
 from app.models import SessionLocal
 from app.phone.controller import PhoneController, PhoneState
 from app.services.lab_run_control import lab_run_control
@@ -45,6 +45,9 @@ class ChannelRunConfig:
     debounce_repeat_count: int = 3
     wait_registration_s: float = 60.0
     attach_retries: int = 2
+    wifi_ap_ssid: str = "CMW-AP"
+    wifi_ap_security: str = "open"
+    wifi_ap_password: str = ""
     # 持久化 / Task
     persist: bool = True
     scenario: str = "idle"
@@ -188,6 +191,9 @@ class SingleChannelRunner:
             tc["bandwidth_mhz"] = float(cfg.bandwidth_mhz)
         elif tech == "WCDMA":
             tc["bandwidth_mhz"] = 5.0
+        if tech == "WIFI":
+            ch = int(cfg.dl_channel or cfg.ul_channel or 36)
+            return build_wifi_instrument_setup(cfg.instrument_id, cfg.band, ch, tc)
         if tech == "WCDMA":
             # 对齐分步 W6：BER_LIMIT 单位 %（target_ber 0.001 → 0.1）
             tc["ber_limit_pct"] = round(float(cfg.target_bler) * 100.0, 4)
@@ -931,9 +937,88 @@ class SingleChannelRunner:
 
             tech = self._tech(cfg)
             is_gsm = tech == "GSM"
+            is_wifi = tech == "WIFI"
 
             if cfg.phone_serial:
                 phone = PhoneController(serial=cfg.phone_serial)
+
+            if is_wifi:
+                phone_reg = None
+                if phone is not None:
+                    await lab_run_control.checkpoint(cfg.test_run_id)
+                    phone_reg = await self._apply_phone_scenario(phone, cfg, steps, persist)
+                await lab_run_control.checkpoint(cfg.test_run_id)
+                if cfg.reuse_registered_cell and hasattr(inst, "set_band"):
+                    await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
+                    await self._restore_cell_power_safe(inst, cfg)
+                else:
+                    await inst.apply_full_setup(setup, reset=True)
+                ap_ssid = str(cfg.wifi_ap_ssid or getattr(inst, "_profile", {}).get("wifi_ap_ssid") or "CMW-AP")
+                ap_sec = str(cfg.wifi_ap_security or getattr(inst, "_profile", {}).get("wifi_ap_security") or "open")
+                ap_pwd = str(cfg.wifi_ap_password or getattr(inst, "_profile", {}).get("wifi_ap_password") or "")
+                phone_wifi_ok = None
+                if phone is not None:
+                    await lab_run_control.checkpoint(cfg.test_run_id)
+                    try:
+                        await phone.connect_wifi_network(ap_ssid, security=ap_sec, password=ap_pwd)
+                        phone_wait = await phone.wait_wifi_connected_to(
+                            ap_ssid,
+                            timeout_s=float(cfg.wait_registration_s),
+                        )
+                        phone_wifi_ok = bool(phone_wait.get("ok"))
+                        self._log_step(
+                            steps,
+                            "phone_wifi_connect",
+                            phone_wifi_ok,
+                            ssid=ap_ssid,
+                            **(phone_wait.get("info") or {}),
+                        )
+                    except Exception as exc:
+                        self._log_step(steps, "phone_wifi_connect", False, error=str(exc))
+                        phone_wifi_ok = False
+                inst_reg = await inst.wait_for_connection(timeout=float(cfg.wait_registration_s))
+                if phone is not None and phone_wifi_ok is False:
+                    inst_reg = False
+                elif phone is not None and phone_wifi_ok:
+                    pass
+                self._log_step(
+                    steps,
+                    "wifi_association",
+                    inst_reg,
+                    band=setup.band,
+                    channel=setup.dl_channel,
+                )
+                if not inst_reg:
+                    raise RuntimeError("WiFi 关联超时：请确认 DUT 已连接 CMW500 SoftAP")
+                await self._prepare_bler_measurement(inst, cfg, steps)
+                sens = await self._measure_sensitivity(inst, cfg, steps, phone, persist)
+                payload = {
+                    "sensitivity": round(float(sens.sensitivity_dbm), 2),
+                    "bler": round(float(sens.achieved_bler), 4),
+                    "points": len(sens.sweep_data),
+                }
+                self._log_step(steps, "search", True, **payload)
+                if persist:
+                    result_id = persist.complete(sens, setup, finalize_run=finalize_run)
+                    persist.log_event("system", "channel_task_done", payload=payload)
+                await self._teardown(inst, cfg, steps)
+                return ChannelRunResult(
+                    ok=True,
+                    sensitivity=payload["sensitivity"],
+                    bler=payload["bler"],
+                    band=setup.band,
+                    dl_channel=int(setup.dl_channel),
+                    ul_channel=int(setup.ul_channel),
+                    steps=steps,
+                    sweep_data=sens.sweep_data,
+                    measurement_time_s=time.monotonic() - t0,
+                    sensitivity_rsrp_report=sens.sensitivity_rsrp_report,
+                    phone_registered=phone_reg if cfg.phone_serial else None,
+                    instrument_registered=inst_reg,
+                    test_run_id=persist.test_run_id if persist else None,
+                    task_record_id=persist.task_record_id if persist else None,
+                    result_id=result_id if persist else None,
+                )
 
             # LTE/WCDMA：保持原顺序——先切场景，再驻网/起呼/准备/探底。
             # GSM：先起呼（Idle 已 LOOPBACK+BER 准备）→ G13 读 BER → 再切场景 → G14 探底。
@@ -1091,4 +1176,7 @@ def request_to_channel_config(name: str, req) -> ChannelRunConfig:
         wait_registration_s=float(req.wait_registration_s),
         technology=tech,
         test_loop_mode=str(getattr(req, "test_loop_mode", None) or "MODE1").strip().upper(),
+        wifi_ap_ssid=str(getattr(req, "wifi_ap_ssid", None) or "CMW-AP"),
+        wifi_ap_security=str(getattr(req, "wifi_ap_security", None) or "open"),
+        wifi_ap_password=str(getattr(req, "wifi_ap_password", None) or ""),
     )

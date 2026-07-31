@@ -1,7 +1,7 @@
-import { Routes, Route } from 'react-router-dom';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import AppLayout from './components/layout/AppLayout';
-import Dashboard from './pages/Dashboard';
 import TestConfig from './pages/TestConfig';
+import TestConfigCmw500 from './pages/TestConfigCmw500';
 import LiveMonitor from './pages/LiveMonitor';
 import ResultsViewer from './pages/ResultsViewer';
 import Compare from './pages/Compare';
@@ -13,8 +13,9 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/" element={<Navigate to="/config" replace />} />
         <Route path="/config" element={<TestConfig />} />
+        <Route path="/config-cmw500" element={<TestConfigCmw500 />} />
         <Route path="/monitor/:runId" element={<LiveMonitor />} />
         <Route path="/results/:runId" element={<ResultsViewer />} />
         <Route path="/compare" element={<Compare />} />

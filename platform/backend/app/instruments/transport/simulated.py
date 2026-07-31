@@ -31,6 +31,17 @@ class SimulatedTransport:
     async def query(self, command: str) -> str:
         if "*IDN?" in command:
             return "Rohde&Schwarz,CMW500,1200.0000k00/000000,4.80"
+        if "PER:STATe?" in command:
+            return "RDY"
+        if "PSWitched:STATe?" in command:
+            return "ASS"
+        if "STATe:ALL?" in command:
+            return "ON,ADJ"
+        if "WLAN" in command and "PER?" in command:
+            per = round(random.uniform(1.0, 15.0), 3)
+            return f"0,{per},1000"
+        if "PER" in command:
+            return str(round(random.uniform(1.0, 15.0), 3))
         if "BLER" in command or "BER" in command:
             return str(round(random.uniform(0.01, 0.15), 6))
         if "POWer" in command and "?" in command:

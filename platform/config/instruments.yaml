@@ -366,6 +366,65 @@ instruments:
       port: 5025
       timeout: 5.0
 
+  # --- CMW500 cellular（供「测试配置 CMW500」页；与 mt8821_* 互不影响）---
+  # scpi_profile 待手册核对后按 docs/cmw500_scpi_mapping_and_plan.md 补全
+  cmw500_lte:
+    name: "CMW500 (LTE)"
+    instrument_type: cmw500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.100"
+      port: 5025
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    scpi_profile:
+      sensitivity_mode: bler
+      connection_state_query:
+        - "FETCh:LTE:SIGN:STATe?"
+      callstat_registered_codes: []
+      connected_tokens: ["ATT", "CONN"]
+      set_cell_power:
+        - "CONFigure:LTE:SIGN:DL:POWer {power_dbm:.1f}"
+      set_band:
+        - "CONFigure:LTE:SIGN:CHANnel:DL {dl_channel}"
+        - "CONFigure:LTE:SIGN:CHANnel:UL {ul_channel}"
+
+  cmw500_wcdma:
+    name: "CMW500 (WCDMA)"
+    instrument_type: cmw500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.100"
+      port: 5025
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    scpi_profile:
+      sensitivity_mode: ber
+      connection_state_query:
+        - "FETCh:WCDMa:SIGN:STATe?"
+      callstat_registered_codes: []
+      connected_tokens: ["ATT", "CONN"]
+
+  cmw500_gsm:
+    name: "CMW500 (GSM)"
+    instrument_type: cmw500
+    transport:
+      type: tcpip_raw
+      host: "192.168.1.100"
+      port: 5025
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    scpi_profile:
+      sensitivity_mode: ber
+      default_target_ber: 0.024
+      connection_state_query:
+        - "FETCh:GSM:SIGN:STATe?"
+      callstat_registered_codes: []
+      connected_tokens: ["ATT", "CONN"]
+
   cmw500_wifi:
     name: "CMW500 (WiFi)"
     instrument_type: cmw500
@@ -373,7 +432,105 @@ instruments:
       type: tcpip_raw
       host: "192.168.1.100"
       port: 5025
-      timeout: 5.0
+      timeout: 10.0
+      read_timeout_s: 10.0
+      write_terminator: "\n"
+    # WLAN SIGN — 两套 SCPI 成对配置，驱动按 *IDN? 固件版本整组选用，禁止混用：
+    #   modern (≥3.7.60): select_wifi / set_ext_loss / set_expected_pep / *_verify
+    #   legacy (<3.7.60): *_legacy 同名键（ROUTe/EATTenuation/EPEPower 语法不同）
+    scpi_profile:
+      sensitivity_mode: per
+      default_target_ber: 0.1
+      preset:
+        - "*RST"
+      deselect_cellular:
+        - "SOURce:LTE:SIGN:STATe OFF"
+        - "SOURce:WCDMa:SIGN:STATe OFF"
+        - "SOURce:GSM:SIGN:STATe OFF"
+      deselect_cellular_optional: true
+      select_wifi:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl:FLEXible SUA012,RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:CONNection:OMODe AP"
+        - "CONFigure:WLAN:SIGN:RFSettings:OCWidth BW20"
+      # 固件 < 3.7.60（实测 3.5.137）：ROUTe 无 FLEXible；OMOde AP 常报 access permission
+      select_wifi_legacy:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:RFSettings:OCWidth BW20"
+      set_ext_loss:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl:FLEXible SUA012,RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:OUTPut {ext_loss_dl_db:.1f}"
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:INPut {ext_loss_ul_db:.1f}"
+        - "CONFigure:WLAN:SIGN:CONNection:OMODe AP"
+        - "CONFigure:WLAN:SIGN:RFSettings:OCWidth BW20"
+      set_ext_loss_legacy:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:OUTPut {ext_loss_dl_db:.1f}"
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:INPut {ext_loss_ul_db:.1f}"
+      ext_loss_verify:
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:OUTPut?"
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:INPut?"
+      ext_loss_verify_legacy:
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:OUTPut?"
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:INPut?"
+      set_expected_pep:
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EPEPower {expected_pep_dbm:.0f}"
+      set_expected_pep_legacy:
+        - "CONFigure:WLAN:SIGN:RFSettings:EPEPower {expected_pep_dbm:.0f}"
+      expected_pep_verify:
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EPEPower?"
+      expected_pep_verify_legacy:
+        - "CONFigure:WLAN:SIGN:RFSettings:EPEPower?"
+      expected_pep_dbm: 30
+      wifi_ap_ssid: "CMW-AP"
+      wifi_ap_security: open
+      wifi_ap_password: ""
+      set_ap_ssid:
+        - 'CONFigure:WLAN:SIGN:CONNection:SSID "{wifi_ap_ssid}"'
+      bler_prepare_legacy:
+        - "CONFigure:WLAN:SIGN:PER:PACKets {packet_count}"
+      set_standard_11a:
+        - "CONFigure:WLAN:SIGN:CONNection:STANdard ASTD"
+        # 最高阶：64-QAM 3/4 · 54 Mbps（NHT Q6M34）
+        - "CONFigure:WLAN:SIGN:CONNection:DFDef ENABle,NHT,BW20,Q6M34"
+        - "CONFigure:WLAN:SIGN:PER:FDEF NHT,BW20,Q6M34"
+      set_standard_11b:
+        - "CONFigure:WLAN:SIGN:CONNection:STANdard BSTD"
+        # 最高阶：CCK · 11 Mbps（NHT C11Mbits）
+        - "CONFigure:WLAN:SIGN:CONNection:DFDef ENABle,NHT,BW20,C11Mbits"
+        - "CONFigure:WLAN:SIGN:PER:FDEF NHT,BW20,C11Mbits"
+      set_standard_11g:
+        - "CONFigure:WLAN:SIGN:CONNection:STANdard GSTD"
+        # 最高阶：64-QAM 3/4 · 54 Mbps（NHT Q6M34）
+        - "CONFigure:WLAN:SIGN:CONNection:DFDef ENABle,NHT,BW20,Q6M34"
+        - "CONFigure:WLAN:SIGN:PER:FDEF NHT,BW20,Q6M34"
+      set_channel:
+        - "CONFigure:WLAN:SIGN:RFSettings:CHANnel {channel}"
+      set_cell_power:
+        - "CONFigure:WLAN:SIGN:RFSettings:BOPower {power_dbm:.1f}"
+      set_cell_power_sweep:
+        - "CONFigure:WLAN:SIGN:RFSettings:BOPower {power_dbm:.1f}"
+      activate_cell:
+        - "SOURce:WLAN:SIGN:STATe ON"
+      stop_cell:
+        - "SOURce:WLAN:SIGN:STATe OFF"
+      connection_state_query:
+        - "FETCh:WLAN:SIGN:PSWitched:STATe?"
+      connected_tokens: ["ASS"]
+      bler_prepare:
+        - "CONFigure:WLAN:SIGN:CONNection:SYNC ON"
+        - "CONFigure:WLAN:SIGN:PER:PACKets {packet_count}"
+      bler_measure:
+        - "STOP:WLAN:SIGN:PER"
+        - "INITiate:WLAN:SIGN:PER"
+      bler_query:
+        - "FETCh:WLAN:SIGN:PER?"
+      per_state_query:
+        - "FETCh:WLAN:SIGN:PER:STATe?"
+      per_ready_tokens: ["RDY", "OFF"]
+      olvl_floor_dbm: -110.0
+      sensitivity_settle_s: 0.5
+      per_query_timeout_s: 15.0
+      supported_standards: ["802.11a", "802.11b", "802.11g"]
 
   cmw500_sim:
     name: "CMW500 (Simulated)"
@@ -382,3 +539,79 @@ instruments:
       type: simulated
       host: "127.0.0.1"
       port: 5025
+    scpi_profile:
+      sensitivity_mode: per
+      default_target_ber: 0.1
+      preset:
+        - "*RST"
+      select_wifi:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl:FLEXible SUA012,RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:CONNection:OMODe AP"
+        - "CONFigure:WLAN:SIGN:RFSettings:OCWidth BW20"
+      set_ext_loss:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl:FLEXible SUA012,RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:OUTPut {ext_loss_dl_db:.1f}"
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:INPut {ext_loss_ul_db:.1f}"
+        - "CONFigure:WLAN:SIGN:CONNection:OMODe AP"
+        - "CONFigure:WLAN:SIGN:RFSettings:OCWidth BW20"
+      set_ext_loss_legacy:
+        - "ROUTe:WLAN:SIGN:SCENario:SCELl:FLEXible SUA012,RF1C,RX1,RF1C,TX1"
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:OUTPut {ext_loss_dl_db:.1f}"
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:INPut {ext_loss_ul_db:.1f}"
+        - "CONFigure:WLAN:SIGN:CONNection:OMODe AP"
+        - "CONFigure:WLAN:SIGN:RFSettings:OCWidth BW20"
+      ext_loss_verify:
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:OUTPut?"
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EATTenuation:INPut?"
+      ext_loss_verify_legacy:
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:OUTPut?"
+        - "CONFigure:WLAN:SIGN:RFSettings:EATTenuation:INPut?"
+      set_expected_pep:
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EPEPower {expected_pep_dbm:.0f}"
+      set_expected_pep_legacy:
+        - "CONFigure:WLAN:SIGN:RFSettings:EPEPower {expected_pep_dbm:.0f}"
+      expected_pep_verify:
+        - "CONFigure:WLAN:SIGN:RFSettings:ANTenna1:EPEPower?"
+      expected_pep_verify_legacy:
+        - "CONFigure:WLAN:SIGN:RFSettings:EPEPower?"
+      expected_pep_dbm: 30
+      set_standard_11a:
+        - "CONFigure:WLAN:SIGN:CONNection:STANdard ASTD"
+        # 最高阶：64-QAM 3/4 · 54 Mbps（NHT Q6M34）
+        - "CONFigure:WLAN:SIGN:CONNection:DFDef ENABle,NHT,BW20,Q6M34"
+        - "CONFigure:WLAN:SIGN:PER:FDEF NHT,BW20,Q6M34"
+      set_standard_11b:
+        - "CONFigure:WLAN:SIGN:CONNection:STANdard BSTD"
+        # 最高阶：CCK · 11 Mbps（NHT C11Mbits）
+        - "CONFigure:WLAN:SIGN:CONNection:DFDef ENABle,NHT,BW20,C11Mbits"
+        - "CONFigure:WLAN:SIGN:PER:FDEF NHT,BW20,C11Mbits"
+      set_standard_11g:
+        - "CONFigure:WLAN:SIGN:CONNection:STANdard GSTD"
+        # 最高阶：64-QAM 3/4 · 54 Mbps（NHT Q6M34）
+        - "CONFigure:WLAN:SIGN:CONNection:DFDef ENABle,NHT,BW20,Q6M34"
+        - "CONFigure:WLAN:SIGN:PER:FDEF NHT,BW20,Q6M34"
+      set_channel:
+        - "CONFigure:WLAN:SIGN:RFSettings:CHANnel {channel}"
+      set_cell_power:
+        - "CONFigure:WLAN:SIGN:RFSettings:BOPower {power_dbm:.1f}"
+      set_cell_power_sweep:
+        - "CONFigure:WLAN:SIGN:RFSettings:BOPower {power_dbm:.1f}"
+      activate_cell:
+        - "SOURce:WLAN:SIGN:STATe ON"
+      stop_cell:
+        - "SOURce:WLAN:SIGN:STATe OFF"
+      connection_state_query:
+        - "FETCh:WLAN:SIGN:PSWitched:STATe?"
+      connected_tokens: ["ASS"]
+      bler_prepare:
+        - "CONFigure:WLAN:SIGN:CONNection:SYNC ON"
+        - "CONFigure:WLAN:SIGN:PER:PACKets {packet_count}"
+      bler_measure:
+        - "STOP:WLAN:SIGN:PER"
+        - "INITiate:WLAN:SIGN:PER"
+      bler_query:
+        - "FETCh:WLAN:SIGN:PER?"
+      per_state_query:
+        - "FETCh:WLAN:SIGN:PER:STATe?"
+      per_ready_tokens: ["RDY", "OFF"]
+      olvl_floor_dbm: -110.0

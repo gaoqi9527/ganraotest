@@ -10,15 +10,16 @@ import {
   DotChartOutlined,
 } from '@ant-design/icons';
 
-const { Sider, Content } = Layout;
+const { Sider, Content, Footer } = Layout;
 
 const menuItems = [
-  { key: '/', icon: <DashboardOutlined />, label: '仪表盘' },
+  { key: '/', icon: <DashboardOutlined />, label: '仪表盘', disabled: true },
   { key: '/config', icon: <SettingOutlined />, label: '测试配置' },
-  { key: '/lab', icon: <ExperimentOutlined />, label: '实验室调试' },
-  { key: '/lab/status', icon: <RadarChartOutlined />, label: '仪表状态' },
-  { key: '/lab/sensitivity', icon: <DotChartOutlined />, label: '灵敏度判读' },
-  { key: '/compare', icon: <SwapOutlined />, label: '结果对比' },
+  { key: '/config-cmw500', icon: <SettingOutlined />, label: '测试配置 CMW500' },
+  { key: '/lab', icon: <ExperimentOutlined />, label: '实验室调试', disabled: true },
+  { key: '/lab/status', icon: <RadarChartOutlined />, label: '仪表状态', disabled: true },
+  { key: '/lab/sensitivity', icon: <DotChartOutlined />, label: '灵敏度判读', disabled: true },
+  { key: '/compare', icon: <SwapOutlined />, label: '结果对比', disabled: true },
 ];
 
 export default function AppLayout() {
@@ -31,7 +32,12 @@ export default function AppLayout() {
   return (
     <Layout style={{ minHeight: '100vh' }}>
       {!isFullPage && (
-        <Sider collapsible collapsed={collapsed} onCollapse={setCollapsed} theme="dark">
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          theme="dark"
+        >
           <div style={{
             height: 48, margin: 16,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -46,6 +52,7 @@ export default function AppLayout() {
             selectedKeys={[location.pathname]}
             items={menuItems}
             onClick={({ key }) => navigate(key)}
+            style={{ borderRight: 0 }}
           />
         </Sider>
       )}
@@ -53,6 +60,19 @@ export default function AppLayout() {
         <Content style={{ margin: 16, minHeight: 280 }}>
           <Outlet />
         </Content>
+        {!isFullPage && (
+          <Footer
+            style={{
+              padding: '12px 16px',
+              textAlign: 'center',
+              color: 'rgba(0,0,0,0.45)',
+              fontSize: 12,
+              background: 'transparent',
+            }}
+          >
+            Design & Interpretation：Gavin（EMC）
+          </Footer>
+        )}
       </Layout>
     </Layout>
   );

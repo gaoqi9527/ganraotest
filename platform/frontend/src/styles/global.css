@@ -29,6 +29,10 @@ body {
   display: none;
 }
 
+.cmw500-config-page .instrument-debug-panel {
+  display: block;
+}
+
 .lab-workbench-page .ant-card-body {
   padding: 10px;
 }
