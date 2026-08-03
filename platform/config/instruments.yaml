@@ -441,6 +441,11 @@ instruments:
     scpi_profile:
       sensitivity_mode: per
       default_target_ber: 0.1
+      spike_probe_enabled: true
+      spike_pass_max: 0.05
+      spike_fail_min: 0.35
+      spike_jump_min: 0.30
+      spike_same_power_retries: 2
       preset:
         - "*RST"
       deselect_cellular:

@@ -407,6 +407,14 @@ class CMW500(BaseCallBox):
         tokens = [str(t).upper() for t in (self._profile.get("connected_tokens") or [])]
         return any(token in state for token in tokens)
 
+    def _parse_per_reliability(self, text: str | None) -> float:
+        if not text:
+            return 0.0
+        parts = [p.strip() for p in str(text).replace(";", ",").split(",") if p.strip()]
+        if not parts:
+            return 0.0
+        return self._parse_first_float(parts[0], default=0.0)
+
     def _parse_per_value(self, text: str | None) -> float:
         if text is None:
             return 1.0
@@ -658,7 +666,7 @@ class CMW500(BaseCallBox):
             await asyncio.sleep(0.2)
         logger.warning("CMW500 PER 等待 RDY 超时 (%.1fs)", timeout_s)
 
-    async def read_bler(self, measurements_per_step: int = 200) -> tuple[float, str | None]:
+    async def read_bler(self, measurements_per_step: int = 100) -> tuple[float, str | None]:
         await self._ensure_per_session(measurements_per_step)
         measure_cmds = self._render_commands(
             "bler_measure",
@@ -679,6 +687,24 @@ class CMW500(BaseCallBox):
         logger.info("CMW500 PER -> %r (per=%.4f)", text, per)
         return per, text
 
+    async def _annotate_wifi_link_state(self, point: dict) -> dict:
+        """PER 测点后复核 WiFi 关联；断链则标 link_lost 供 SearchEngine 触发 Recovery。"""
+        if not self.is_wifi_profile():
+            return point
+        parsed, raw = await self.query_association_state()
+        associated = self._is_associated_state(raw)
+        annotated = {
+            **point,
+            "registered": associated,
+            "parsed_state": parsed,
+        }
+        if not associated:
+            annotated["link_lost"] = True
+            annotated["link_abort_reason"] = (
+                f"WiFi 关联丢失 STAT={parsed or raw or 'unknown'}"
+            )
+        return annotated
+
     async def _measure_point(
         self,
         power_dbm: float,
@@ -688,13 +714,27 @@ class CMW500(BaseCallBox):
         await self.set_cell_power(float(power_dbm), for_sweep=True)
         if settle_s > 0:
             await asyncio.sleep(settle_s)
-        per, raw = await self.read_bler(measurements_per_step)
-        return {
+        per, raw = None, None
+        reliability = 0.0
+        for attempt in range(2):
+            per, raw = await self.read_bler(measurements_per_step)
+            reliability = self._parse_per_reliability(raw)
+            if reliability in {0.0, 0} or attempt == 1:
+                break
+            logger.warning(
+                "CMW500 PER reliability=%s at %.1f dBm, retry",
+                reliability,
+                power_dbm,
+            )
+            await asyncio.sleep(0.3)
+        point = {
             "power_dbm": round(float(power_dbm), 2),
             "bler": per,
             "subframes": measurements_per_step,
             "raw": raw,
+            "per_reliability": reliability,
         }
+        return await self._annotate_wifi_link_state(point)
 
     async def measure_sensitivity(
         self,
@@ -767,6 +807,12 @@ class CMW500(BaseCallBox):
                 max_fine_steps=max_fine_steps,
                 gray_low=gray_low,
                 gray_high=gray_high,
+                first_fail_retest=True,
+                spike_probe_enabled=bool(self._profile.get("spike_probe_enabled", True)),
+                spike_pass_max=float(self._profile.get("spike_pass_max", 0.05)),
+                spike_fail_min=float(self._profile.get("spike_fail_min", 0.35)),
+                spike_jump_min=float(self._profile.get("spike_jump_min", 0.30)),
+                spike_same_power_retries=int(self._profile.get("spike_same_power_retries", 2)),
             ),
             progress_callback=progress_callback,
             on_point_recorded=on_point_recorded,

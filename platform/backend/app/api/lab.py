@@ -23,7 +23,8 @@ from app.services.band_index import (
     normalize_technology,
     workbook_for,
 )
-from app.services.wifi_matrix import build_wifi_matrix_tasks
+from app.services.wifi_matrix import build_wifi_matrix_tasks, normalize_wifi_standard
+from app.services.lab_run_control import lab_run_control
 from app.services.lab_resume import (
     finalize_lab_run,
     finalize_tasks_on_user_stop,
@@ -46,6 +47,10 @@ from app.test_engine.channel_runner import (
     ChannelRunConfig,
     SingleChannelRunner,
     request_to_channel_config,
+)
+from app.test_engine.wifi_association import (
+    is_wifi_initial_association_error,
+    is_wifi_link_lost_error,
 )
 from app.test_engine.registration_wait import wait_for_cell_registration
 from app.phone.controller import PhoneController
@@ -371,7 +376,7 @@ GSM_LAB_STEPS = [
 WIFI_DEFAULT_STANDARD = "802.11a"
 WIFI_DEFAULT_CHANNEL = 36
 WIFI_DEFAULT_AP_SSID = "CMW-AP"
-WIFI_DEFAULT_PACKET_COUNT = 200
+WIFI_DEFAULT_PACKET_COUNT = 100
 WIFI_DEFAULT_DEBOUNCE = 1
 
 WIFI_LAB_STEPS = [
@@ -514,9 +519,6 @@ class LabStepRequest(BaseModel):
             self.measurements_per_step = (
                 WIFI_DEFAULT_PACKET_COUNT if tech == "WIFI" else 100
             )
-        elif tech == "WIFI" and int(self.measurements_per_step) == 100:
-            # CMW500 页历史默认 100（LTE 遗留），WiFi 统一按 200
-            self.measurements_per_step = WIFI_DEFAULT_PACKET_COUNT
         if self.debounce_repeat_count is None:
             self.debounce_repeat_count = (
                 WIFI_DEFAULT_DEBOUNCE if tech == "WIFI" else 3
@@ -591,6 +593,8 @@ class MatrixChannelBatchRequest(BaseModel):
     recovery_profile: str = "default"
     iterations: int = 1
     test_loop_mode: str = "MODE1"  # WCDMA only; LTE ignored
+    # 某场景灵敏度探底失败时，在同一场景上复测的最大次数（含首次）。
+    matrix_scenario_retries: int = 10
 
     @model_validator(mode="after")
     def _validate_matrix(self):
@@ -599,8 +603,8 @@ class MatrixChannelBatchRequest(BaseModel):
             raise ValueError(f"不支持的制式: {self.technology}")
         self.technology = tech
         mode = str(self.channel_mode or "").strip().lower()
-        if mode not in {"scan", "top3"}:
-            raise ValueError("channel_mode 必须为 scan 或 top3")
+        if mode not in {"scan", "top3", "custom"}:
+            raise ValueError("channel_mode 必须为 scan 或 custom")
         if tech == "WCDMA" and mode != "top3":
             raise ValueError("WCDMA 仅支持 3 信道测试")
         self.channel_mode = mode
@@ -618,8 +622,6 @@ class MatrixChannelBatchRequest(BaseModel):
             self.measurements_per_step = (
                 WIFI_DEFAULT_PACKET_COUNT if tech == "WIFI" else 100
             )
-        elif tech == "WIFI" and int(self.measurements_per_step) == 100:
-            self.measurements_per_step = WIFI_DEFAULT_PACKET_COUNT
         if self.debounce_repeat_count is None:
             self.debounce_repeat_count = (
                 WIFI_DEFAULT_DEBOUNCE if tech == "WIFI" else 3
@@ -629,6 +631,7 @@ class MatrixChannelBatchRequest(BaseModel):
         references = [scenario for scenario in self.scenarios if scenario.reference]
         if len(references) != 1 or references[0].name != "screen_off":
             raise ValueError("矩阵测试必须且只能包含 screen_off 作为基准态")
+        self.matrix_scenario_retries = max(1, int(self.matrix_scenario_retries))
         return self
 
 
@@ -3206,6 +3209,85 @@ async def _run_scenario_channel_batch_bg(
         )
 
 
+async def _prepare_wifi_standard_change(inst) -> None:
+    """换 WiFi 标准前释放 PER/SoftAP，避免 legacy CMW500 在 WLAN active 时改标准失败。"""
+    if hasattr(inst, "_bler_session_ready"):
+        inst._bler_session_ready = False
+    if hasattr(inst, "stop_cell"):
+        try:
+            await inst.stop_cell()
+        except Exception:
+            pass
+    await asyncio.sleep(0.5)
+
+
+async def _ensure_matrix_wifi_channel(
+    inst,
+    runner: SingleChannelRunner,
+    cfg: ChannelRunConfig,
+    *,
+    first_channel: bool,
+    standard_changed: bool,
+    timeout_s: float,
+    force_full_setup: bool = False,
+) -> tuple[bool, dict[str, Any], ChannelRunConfig]:
+    """WiFi 矩阵换信道：换标准→重配+强制手机重连；同标准→只改信道+OLVL 回初值并检测关联。"""
+    setup = runner._build_setup(cfg)
+    assoc_timeout = max(float(timeout_s), float(cfg.wait_registration_s))
+    state: dict[str, Any] = {
+        "band": cfg.band,
+        "dl_channel": cfg.dl_channel,
+        "ul_channel": cfg.ul_channel,
+        "technology": "WIFI",
+        "standard_changed": standard_changed,
+        "association_timeout_s": assoc_timeout,
+    }
+
+    if first_channel or force_full_setup:
+        state["action"] = "wifi_first_channel" if first_channel else "wifi_recovery_full_setup"
+        return True, state, replace(
+            cfg,
+            reuse_registered_cell=False,
+            wifi_skip_phone_connect=False,
+            wifi_force_phone_reconnect=force_full_setup,
+            wifi_channel_prepared=False,
+            wifi_association_timeout_s=assoc_timeout,
+        )
+
+    initial_olvl = float(cfg.output_level_dbm)
+    if standard_changed:
+        await _prepare_wifi_standard_change(inst)
+        state["action"] = "wifi_standard_changed"
+        state["output_level_dbm"] = initial_olvl
+        return True, state, replace(
+            cfg,
+            reuse_registered_cell=False,
+            wifi_skip_phone_connect=False,
+            wifi_force_phone_reconnect=True,
+            wifi_channel_prepared=False,
+            wifi_association_timeout_s=assoc_timeout,
+        )
+
+    if hasattr(inst, "set_wifi_channel"):
+        await inst.set_wifi_channel(int(setup.dl_channel))
+    elif hasattr(inst, "set_band"):
+        await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
+    if hasattr(inst, "set_cell_power"):
+        await inst.set_cell_power(initial_olvl)
+    await asyncio.sleep(0.5)
+    state["action"] = "wifi_same_standard_channel"
+    state["output_level_dbm"] = initial_olvl
+    # 换信道后仪表 ASS 可能仍为旧连接残留；必须走 W9 强制手机重连 + W10 双侧检测。
+    return True, state, replace(
+        cfg,
+        reuse_registered_cell=True,
+        wifi_skip_phone_connect=False,
+        wifi_force_phone_reconnect=True,
+        wifi_channel_prepared=True,
+        wifi_association_timeout_s=assoc_timeout,
+    )
+
+
 async def _soft_reconfigure_cell(inst, setup) -> None:
     """信道/频段切换：对齐分步 W5–W6（Band/Chan + OLVL/ILVL/BER_LIMIT），不做 PRESET。
 
@@ -3406,6 +3488,15 @@ async def _ensure_matrix_channel_connected(
     return False, last_state
 
 
+def _matrix_task_obtained_sensitivity(result: Any) -> bool:
+    """矩阵单场景是否已成功得到灵敏度值。"""
+    return bool(
+        result
+        and getattr(result, "ok", False)
+        and getattr(result, "sensitivity", None) is not None
+    )
+
+
 async def _run_matrix_channel_batch_bg(
     name: str,
     req: MatrixChannelBatchRequest,
@@ -3421,7 +3512,11 @@ async def _run_matrix_channel_batch_bg(
         await _disable_phone_temperature_warning(phone_serial, test_run_id)
         await inst_manager.disconnect(name)
         await asyncio.sleep(0.5)
-        inst = await inst_manager.connect(name)
+        transport_override = _transport_override_from_request(
+            req.instrument.transport_host,
+            req.instrument.transport_port,
+        )
+        inst = await inst_manager.connect(name, transport_override=transport_override)
         db = SessionLocal()
         try:
             log_run_event(
@@ -3435,10 +3530,15 @@ async def _run_matrix_channel_batch_bg(
             db.close()
 
         current_key: tuple[str, int, int] | None = None
+        current_wifi_standard: str | None = None
         # 仅供同一 Band + DL/UL 信道的后续场景复用；切换信道不得沿用，
         # 否则会把一个频点的灵敏度误用于另一个频点。
         previous_final_point_by_channel: dict[tuple[str, int, int], float] = {}
         force_reconnect = True
+        wifi_force_full_setup = False
+        wifi_channels_blocked: set[tuple[str, int, int]] = set()
+        wifi_channel_sweep_ok: set[tuple[str, int, int]] = set()
+        tech = str(req.technology or "LTE").strip().upper()
         for task in matrix_tasks:
             await lab_run_control.checkpoint(test_run_id)
             channel_key = (
@@ -3446,6 +3546,37 @@ async def _run_matrix_channel_batch_bg(
                 int(task["dl_channel"]),
                 int(task["ul_channel"]),
             )
+            if tech == "WIFI" and channel_key in wifi_channels_blocked:
+                db = SessionLocal()
+                try:
+                    log_run_event(
+                        db,
+                        test_run_id,
+                        "system",
+                        "matrix_wifi_channel_skipped",
+                        level="warning",
+                        payload={
+                            "band": task["band"],
+                            "dl_channel": task["dl_channel"],
+                            "ul_channel": task["ul_channel"],
+                            "scenario": task["scenario"],
+                            "reason": "本信道 WiFi 关联未建立，跳过剩余场景",
+                        },
+                    )
+                finally:
+                    db.close()
+                results.append(
+                    {
+                        "band": task["band"],
+                        "dl_channel": task["dl_channel"],
+                        "ul_channel": task["ul_channel"],
+                        "scenario": task["scenario"],
+                        "ok": False,
+                        "skipped": True,
+                        "error": "本信道 WiFi 关联未建立，跳过剩余场景",
+                    }
+                )
+                continue
             configured_start_dbm = float(req.sweep_start_dbm)
             previous_final_point = previous_final_point_by_channel.get(channel_key)
             scenario_start_dbm = (
@@ -3516,41 +3647,228 @@ async def _run_matrix_channel_batch_bg(
                 finally:
                     db.close()
 
-            if force_reconnect or current_key != channel_key:
-                connected, connection_state = await _ensure_matrix_channel_connected(
-                    inst,
-                    runner,
-                    cfg,
-                    first_channel=current_key is None and force_reconnect,
-                    timeout_s=(
-                        INITIAL_HANDSHAKE_TIMEOUT_S
-                        if current_key is None
-                        else CHANNEL_SWITCH_TIMEOUT_S
-                    ),
-                    test_run_id=test_run_id,
+            max_scenario_retries = max(1, int(req.matrix_scenario_retries))
+            result = None
+            task_succeeded = False
+            scenario_attempt = 0
+            setup_error: str | None = None
+
+            for scenario_attempt in range(1, max_scenario_retries + 1):
+                await lab_run_control.checkpoint(test_run_id)
+                if scenario_attempt > 1:
+                    db = SessionLocal()
+                    try:
+                        log_run_event(
+                            db,
+                            test_run_id,
+                            "system",
+                            "matrix_scenario_retry",
+                            level="warning",
+                            payload={
+                                "band": task["band"],
+                                "dl_channel": task["dl_channel"],
+                                "ul_channel": task["ul_channel"],
+                                "scenario": task["scenario"],
+                                "attempt": scenario_attempt,
+                                "max_attempts": max_scenario_retries,
+                                "previous_error": getattr(result, "error", None) or setup_error,
+                            },
+                        )
+                    finally:
+                        db.close()
+                    force_reconnect = True
+                    if tech == "WIFI":
+                        wifi_force_full_setup = True
+                        cfg = replace(
+                            cfg,
+                            reuse_registered_cell=False,
+                            wifi_channel_prepared=False,
+                            wifi_skip_phone_connect=False,
+                            wifi_force_phone_reconnect=True,
+                        )
+                    await asyncio.sleep(2.0)
+
+                need_channel_setup = (
+                    force_reconnect
+                    or current_key != channel_key
+                    or scenario_attempt > 1
                 )
+                setup_error = None
+                standard_changed = False
+
+                if need_channel_setup:
+                    connected = True
+                    connection_state: dict[str, Any] = {}
+                    if tech == "WIFI":
+                        standard_changed = (
+                            current_wifi_standard is not None
+                            and normalize_wifi_standard(str(task["band"]))
+                            != normalize_wifi_standard(current_wifi_standard)
+                        )
+                        try:
+                            connected, connection_state, cfg = await _ensure_matrix_wifi_channel(
+                                inst,
+                                runner,
+                                cfg,
+                                first_channel=current_key is None,
+                                standard_changed=standard_changed,
+                                timeout_s=(
+                                    INITIAL_HANDSHAKE_TIMEOUT_S
+                                    if current_key is None or wifi_force_full_setup or standard_changed
+                                    else CHANNEL_SWITCH_TIMEOUT_S
+                                ),
+                                force_full_setup=wifi_force_full_setup or standard_changed,
+                            )
+                        except Exception as exc:
+                            setup_error = str(exc)
+                            db = SessionLocal()
+                            try:
+                                log_run_event(
+                                    db,
+                                    test_run_id,
+                                    "system",
+                                    "matrix_channel_setup_failed",
+                                    level="error",
+                                    payload={
+                                        "band": task["band"],
+                                        "dl_channel": task["dl_channel"],
+                                        "ul_channel": task["ul_channel"],
+                                        "scenario": task["scenario"],
+                                        "error": setup_error,
+                                        "standard_changed": standard_changed,
+                                        "attempt": scenario_attempt,
+                                        "max_attempts": max_scenario_retries,
+                                    },
+                                )
+                            finally:
+                                db.close()
+                            force_reconnect = True
+                            wifi_force_full_setup = True
+                            if scenario_attempt < max_scenario_retries:
+                                continue
+                            break
+                        wifi_force_full_setup = False
+                    else:
+                        connected, connection_state = await _ensure_matrix_channel_connected(
+                            inst,
+                            runner,
+                            cfg,
+                            first_channel=current_key is None and force_reconnect,
+                            timeout_s=(
+                                INITIAL_HANDSHAKE_TIMEOUT_S
+                                if current_key is None
+                                else CHANNEL_SWITCH_TIMEOUT_S
+                            ),
+                            test_run_id=test_run_id,
+                        )
+                    db = SessionLocal()
+                    try:
+                        log_run_event(
+                            db,
+                            test_run_id,
+                            "system",
+                            "matrix_channel_ready" if connected else "matrix_channel_connect_failed",
+                            level="info" if connected else "warning",
+                            payload={
+                                **connection_state,
+                                "attempt": scenario_attempt,
+                                "max_attempts": max_scenario_retries,
+                            },
+                        )
+                    finally:
+                        db.close()
+                    if tech != "WIFI" and not connected:
+                        setup_error = (
+                            "换信道后未能建立业务连接："
+                            f"{task['band']} DL{task['dl_channel']} "
+                            f"UL{task['ul_channel']} state={connection_state}"
+                        )
+                        force_reconnect = True
+                        if scenario_attempt < max_scenario_retries:
+                            continue
+                        break
+                    current_key = channel_key
+                    current_wifi_standard = normalize_wifi_standard(str(task["band"]))
+                    force_reconnect = False
+                elif tech == "WIFI":
+                    cfg = replace(
+                        cfg,
+                        reuse_registered_cell=True,
+                        wifi_channel_prepared=True,
+                        wifi_skip_phone_connect=True,
+                    )
+
+                result = await runner.run(inst, cfg)
+                if _matrix_task_obtained_sensitivity(result):
+                    task_succeeded = True
+                    break
+
                 db = SessionLocal()
                 try:
                     log_run_event(
                         db,
                         test_run_id,
                         "system",
-                        "matrix_channel_ready" if connected else "matrix_channel_connect_failed",
-                        level="info" if connected else "error",
-                        payload=connection_state,
+                        "matrix_scenario_attempt_failed",
+                        level="warning",
+                        payload={
+                            "band": task["band"],
+                            "dl_channel": task["dl_channel"],
+                            "ul_channel": task["ul_channel"],
+                            "scenario": task["scenario"],
+                            "attempt": scenario_attempt,
+                            "max_attempts": max_scenario_retries,
+                            "error": result.error,
+                            "will_retry": scenario_attempt < max_scenario_retries,
+                        },
                     )
                 finally:
                     db.close()
-                if not connected:
-                    raise RuntimeError(
-                        "换信道后未能建立业务连接："
-                        f"{task['band']} DL{task['dl_channel']} UL{task['ul_channel']} "
-                        f"state={connection_state}"
-                    )
-                current_key = channel_key
-                force_reconnect = False
 
-            result = await runner.run(inst, cfg)
+                if tech == "WIFI":
+                    force_reconnect = True
+                    wifi_force_full_setup = True
+                else:
+                    force_reconnect = True
+
+                if scenario_attempt >= max_scenario_retries:
+                    break
+
+            if setup_error and not task_succeeded:
+                results.append(
+                    {
+                        "band": task["band"],
+                        "dl_channel": task["dl_channel"],
+                        "ul_channel": task["ul_channel"],
+                        "scenario": task["scenario"],
+                        "ok": False,
+                        "error": setup_error,
+                        "attempt": scenario_attempt,
+                        "max_attempts": max_scenario_retries,
+                        "retried": scenario_attempt > 1,
+                    }
+                )
+                if standard_changed or is_wifi_initial_association_error(setup_error):
+                    wifi_channels_blocked.add(channel_key)
+                force_reconnect = True
+                wifi_force_full_setup = True
+                db = SessionLocal()
+                try:
+                    log_run_event(
+                        db,
+                        test_run_id,
+                        "system",
+                        "matrix_task_failed",
+                        level="warning",
+                        payload={**results[-1], "skipped": True, "retries_exhausted": True},
+                    )
+                finally:
+                    db.close()
+                continue
+
+            if result is None:
+                continue
+
             results.append(
                 {
                     "band": task["band"],
@@ -3562,11 +3880,27 @@ async def _run_matrix_channel_batch_bg(
                     "sensitivity": result.sensitivity,
                     "bler": result.bler,
                     "error": result.error,
+                    "attempt": scenario_attempt,
+                    "max_attempts": max_scenario_retries,
+                    "retried": scenario_attempt > 1,
                 }
             )
-            if not result.ok:
-                # 单任务失败后强制下一任务重握手，避免 CALLSTATIC=2 连锁失败。
-                force_reconnect = True
+            if not task_succeeded:
+                if tech == "WIFI" and (
+                    is_wifi_initial_association_error(result.error)
+                    or (
+                        is_wifi_link_lost_error(result.error)
+                        and channel_key not in wifi_channel_sweep_ok
+                    )
+                ):
+                    wifi_channels_blocked.add(channel_key)
+                    force_reconnect = True
+                    wifi_force_full_setup = True
+                elif tech == "WIFI" and is_wifi_link_lost_error(result.error):
+                    force_reconnect = True
+                    wifi_force_full_setup = True
+                elif tech != "WIFI":
+                    force_reconnect = True
                 db = SessionLocal()
                 try:
                     log_run_event(
@@ -3575,11 +3909,13 @@ async def _run_matrix_channel_batch_bg(
                         "system",
                         "matrix_task_failed",
                         level="warning",
-                        payload=results[-1],
+                        payload={**results[-1], "skipped": True, "retries_exhausted": True},
                     )
                 finally:
                     db.close()
-            elif result.sweep_data:
+                continue
+            wifi_channel_sweep_ok.add(channel_key)
+            if result.sweep_data:
                 final_point = result.sweep_data[-1].get("power_dbm")
                 if final_point is not None:
                     previous_final_point_by_channel[channel_key] = float(final_point)

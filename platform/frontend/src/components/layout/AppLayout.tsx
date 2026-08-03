@@ -2,24 +2,14 @@ import { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
 import {
-  DashboardOutlined,
   SettingOutlined,
-  SwapOutlined,
-  ExperimentOutlined,
-  RadarChartOutlined,
-  DotChartOutlined,
 } from '@ant-design/icons';
 
 const { Sider, Content, Footer } = Layout;
 
 const menuItems = [
-  { key: '/', icon: <DashboardOutlined />, label: '仪表盘', disabled: true },
-  { key: '/config', icon: <SettingOutlined />, label: '测试配置' },
+  { key: '/config', icon: <SettingOutlined />, label: '测试配置 MT8821C' },
   { key: '/config-cmw500', icon: <SettingOutlined />, label: '测试配置 CMW500' },
-  { key: '/lab', icon: <ExperimentOutlined />, label: '实验室调试', disabled: true },
-  { key: '/lab/status', icon: <RadarChartOutlined />, label: '仪表状态', disabled: true },
-  { key: '/lab/sensitivity', icon: <DotChartOutlined />, label: '灵敏度判读', disabled: true },
-  { key: '/compare', icon: <SwapOutlined />, label: '结果对比', disabled: true },
 ];
 
 export default function AppLayout() {

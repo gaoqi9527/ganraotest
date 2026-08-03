@@ -10,7 +10,12 @@ from typing import Any
 from app.instruments.drivers.callbox.base import SensitivityResult
 from app.instruments.setup import InstrumentSetup, build_instrument_setup, build_wifi_instrument_setup
 from app.models import SessionLocal
-from app.phone.controller import PhoneController, PhoneState
+from app.phone.controller import (
+    CAMERA_READY_MODULE_IDS,
+    PLATFORM_SCREEN_SCENARIO_IDS,
+    PhoneController,
+    PhoneState,
+)
 from app.services.lab_run_control import lab_run_control
 from app.services.task_persistence import (
     ChannelTaskHandle,
@@ -22,6 +27,12 @@ from app.services.task_persistence import (
 from app.test_engine.recovery import RecoveryContext, RecoveryEngine
 from app.test_engine.registration_wait import wait_for_cell_registration
 from app.test_engine.search.engine import LinkLostError
+from app.test_engine.wifi_association import (
+    is_wifi_initial_association_error,
+    is_wifi_link_lost_error,
+    wifi_associate_dut,
+    wifi_wait_association_w10,
+)
 
 
 @dataclass
@@ -73,6 +84,12 @@ class ChannelRunConfig:
     reuse_connected_call: bool = False
     # 同一 Band + Channel 的后续场景可在安全起点保持 OLVL，避免回退到注册功率。
     inter_scenario_olvl_dbm: float | None = None
+    # WiFi 矩阵：换标准强制手机重连；同标准换信道且仍关联则跳过 W9。
+    wifi_skip_phone_connect: bool = False
+    wifi_force_phone_reconnect: bool = False
+    wifi_channel_prepared: bool = False
+    # 首信道 / 恢复：关联等待可长于 wait_registration_s（矩阵首握手 300s）。
+    wifi_association_timeout_s: float | None = None
 
 
 @dataclass
@@ -121,6 +138,15 @@ class SingleChannelRunner:
 
     def _log_step(self, steps: list[dict], name: str, ok: bool, **extra) -> None:
         steps.append({"step": name, "ok": ok, **extra})
+
+    @staticmethod
+    def _step_payload(*parts: dict[str, Any] | None) -> dict[str, Any]:
+        """合并 step 附加字段，后出现的键覆盖先前的同名键。"""
+        merged: dict[str, Any] = {}
+        for part in parts:
+            if part:
+                merged.update(part)
+        return merged
 
     @staticmethod
     def _tech(cfg: ChannelRunConfig) -> str:
@@ -748,10 +774,47 @@ class SingleChannelRunner:
                     level=rec.get("level"),
                     actions=rec.get("actions"),
                 )
-                await self._start_measurement_call(inst, cfg, steps, phone, persist)
-                # GSM prepare 已在 Idle 完成；其它制式仍在接通后准备
-                if self._tech(cfg) != "GSM":
+                if self._tech(cfg) == "WIFI":
+                    setup = self._build_setup(cfg)
+                    assoc_timeout = float(
+                        cfg.wifi_association_timeout_s or cfg.wait_registration_s
+                    )
+                    ap_ssid = str(
+                        cfg.wifi_ap_ssid
+                        or getattr(inst, "_profile", {}).get("wifi_ap_ssid")
+                        or "CMW-AP"
+                    )
+                    ap_sec = str(
+                        cfg.wifi_ap_security
+                        or getattr(inst, "_profile", {}).get("wifi_ap_security")
+                        or "open"
+                    )
+                    ap_pwd = str(
+                        cfg.wifi_ap_password
+                        or getattr(inst, "_profile", {}).get("wifi_ap_password")
+                        or ""
+                    )
+                    assoc_ok, _ = await self._ensure_wifi_association(
+                        inst,
+                        phone,
+                        cfg,
+                        setup,
+                        steps,
+                        ap_ssid=ap_ssid,
+                        ap_sec=ap_sec,
+                        ap_pwd=ap_pwd,
+                        timeout_s=assoc_timeout,
+                        skip_phone_connect=False,
+                        label="search_recovery",
+                    )
+                    if not assoc_ok:
+                        raise RuntimeError("WiFi 关联超时：请确认 DUT 已连接 CMW500 SoftAP")
                     await self._prepare_bler_measurement(inst, cfg, steps)
+                else:
+                    await self._start_measurement_call(inst, cfg, steps, phone, persist)
+                    # GSM prepare 已在 Idle 完成；其它制式仍在接通后准备
+                    if self._tech(cfg) != "GSM":
+                        await self._prepare_bler_measurement(inst, cfg, steps)
 
         raise RuntimeError(str(last_err or "探底失败"))
 
@@ -795,14 +858,7 @@ class SingleChannelRunner:
         except Exception as exc:
             self._log_step(steps, "teardown", False, error=str(exc))
 
-    async def _apply_phone_scenario(
-        self,
-        phone: PhoneController,
-        cfg: ChannelRunConfig,
-        steps: list[dict],
-        persist: ChannelTaskHandle | None = None,
-    ) -> bool | None:
-        """应用手机场景并做亮灭屏校验。返回 phone_registered（失败则抛错）。"""
+    def _build_phone_state(self, cfg: ChannelRunConfig) -> tuple[dict[str, Any], PhoneState]:
         raw_phone_state = cfg.phone_state or {"screen": "off", "camera": "off"}
         valid_phone_fields = {item.name for item in fields(PhoneState)}
         phone_state = PhoneState(
@@ -812,6 +868,74 @@ class SingleChannelRunner:
                 if key in valid_phone_fields
             }
         )
+        return raw_phone_state, phone_state
+
+    async def _verify_phone_scenario_ready(
+        self,
+        phone: PhoneController,
+        cfg: ChannelRunConfig,
+        raw_phone_state: dict[str, Any],
+        phone_state: PhoneState,
+        steps: list[dict],
+    ) -> None:
+        """下探前确认场景已切换到位（屏幕 / APK 模块就绪）。"""
+        expected_screen = raw_phone_state.get("screen")
+        if expected_screen in {"on", "off"} and hasattr(phone, "is_screen_on"):
+            screen_on = await phone.is_screen_on()
+            screen_matches = screen_on == (expected_screen == "on")
+            self._log_step(
+                steps,
+                "phone_scenario_check",
+                True,
+                screen=expected_screen,
+                screen_on=screen_on,
+                matched=screen_matches,
+            )
+            if not screen_matches:
+                raise RuntimeError(f"场景切换校验失败：屏幕未处于 {expected_screen} 状态")
+
+        expected_module = phone._resolve_module(phone_state)
+        if (
+            expected_module
+            and expected_module not in PLATFORM_SCREEN_SCENARIO_IDS
+            and expected_module in CAMERA_READY_MODULE_IDS
+        ):
+            await phone.wait_for_module_ready(expected_module, timeout_s=15.0)
+            self._log_step(
+                steps,
+                "phone_scenario_module_check",
+                True,
+                module=expected_module,
+            )
+        elif expected_module and expected_module not in PLATFORM_SCREEN_SCENARIO_IDS:
+            self._log_step(
+                steps,
+                "phone_scenario_module_check",
+                True,
+                module=expected_module,
+                verified="apply_state",
+            )
+
+        self._log_step(
+            steps,
+            "phone_scenario_pre_sweep",
+            True,
+            scenario=cfg.scenario,
+            phone_state=raw_phone_state,
+            module=expected_module,
+        )
+
+    async def _apply_phone_scenario(
+        self,
+        phone: PhoneController,
+        cfg: ChannelRunConfig,
+        steps: list[dict],
+        persist: ChannelTaskHandle | None = None,
+        *,
+        verify_before_sweep: bool = True,
+    ) -> bool | None:
+        """应用手机场景并做亮灭屏 / 模块校验。返回 phone_registered（失败则抛错）。"""
+        raw_phone_state, phone_state = self._build_phone_state(cfg)
         try:
             await phone.apply_state(
                 phone_state,
@@ -821,20 +945,10 @@ class SingleChannelRunner:
                 and raw_phone_state.get("screen") == "on",
             )
             await asyncio.sleep(max(0.0, float(cfg.stabilisation_delay_s)))
-            expected_screen = raw_phone_state.get("screen")
-            if expected_screen in {"on", "off"} and hasattr(phone, "is_screen_on"):
-                screen_on = await phone.is_screen_on()
-                screen_matches = screen_on == (expected_screen == "on")
-                self._log_step(
-                    steps,
-                    "phone_scenario_check",
-                    True,
-                    screen=expected_screen,
-                    screen_on=screen_on,
-                    matched=screen_matches,
+            if verify_before_sweep:
+                await self._verify_phone_scenario_ready(
+                    phone, cfg, raw_phone_state, phone_state, steps
                 )
-                if not screen_matches:
-                    raise RuntimeError(f"场景切换校验失败：屏幕未处于 {expected_screen} 状态")
             phone_reg = await phone.is_network_registered()
             self._log_step(
                 steps,
@@ -855,6 +969,125 @@ class SingleChannelRunner:
                     payload={"failure_type": "adb_error"},
                 )
             raise RuntimeError(f"手机控制失败: {exc}") from exc
+
+    async def _ensure_wifi_association(
+        self,
+        inst,
+        phone: PhoneController | None,
+        cfg: ChannelRunConfig,
+        setup: InstrumentSetup,
+        steps: list[dict],
+        *,
+        ap_ssid: str,
+        ap_sec: str,
+        ap_pwd: str,
+        timeout_s: float,
+        skip_phone_connect: bool,
+        label: str,
+    ) -> tuple[bool, dict[str, Any]]:
+        """W9+W10 关联；失败时按 attach_retries 重走连网流程。"""
+        retries = max(0, int(cfg.attach_retries))
+        last_state: dict[str, Any] = {}
+        for attempt in range(retries + 1):
+            assoc_ok, assoc_state = await wifi_associate_dut(
+                inst,
+                phone,
+                ap_ssid=ap_ssid,
+                ap_security=ap_sec,
+                ap_password=ap_pwd,
+                timeout_s=timeout_s,
+                poll_interval_s=1.0,
+                skip_phone_connect=skip_phone_connect and attempt == 0,
+            )
+            last_state = assoc_state
+            self._log_step(
+                steps,
+                f"wifi_association_{label}",
+                assoc_ok,
+                attempt=attempt,
+                **self._step_payload(
+                    assoc_state,
+                    {
+                        "band": setup.band,
+                        "channel": setup.dl_channel,
+                        "timeout_s": timeout_s,
+                        "label": label,
+                    },
+                ),
+            )
+            if assoc_ok:
+                return True, assoc_state
+            if attempt < retries:
+                skip_phone_connect = False
+                self._log_step(
+                    steps,
+                    "wifi_association_retry",
+                    True,
+                    attempt=attempt + 1,
+                    reason=f"{label}_reconnect",
+                )
+        return False, last_state
+
+    async def _ensure_wifi_association_after_scenario(
+        self,
+        inst,
+        phone: PhoneController,
+        cfg: ChannelRunConfig,
+        setup: InstrumentSetup,
+        steps: list[dict],
+        *,
+        ap_ssid: str,
+        ap_sec: str,
+        ap_pwd: str,
+        timeout_s: float,
+    ) -> None:
+        """场景切换后复核关联；丢失则重走 W9+W10，而非直接失败。"""
+        post_ok, post_state = await wifi_wait_association_w10(
+            inst,
+            phone,
+            ap_ssid=ap_ssid,
+            timeout_s=min(15.0, timeout_s),
+            poll_interval_s=0.5,
+            skip_phone_connect=False,
+        )
+        if post_ok:
+            self._log_step(
+                steps,
+                "wifi_association_post_scenario",
+                True,
+                **self._step_payload(post_state, {"phase": "verify"}),
+            )
+            return
+
+        self._log_step(
+            steps,
+            "wifi_association_post_scenario",
+            False,
+            **self._step_payload(post_state, {"phase": "verify", "action": "recover"}),
+        )
+        recovered, recover_state = await self._ensure_wifi_association(
+            inst,
+            phone,
+            cfg,
+            setup,
+            steps,
+            ap_ssid=ap_ssid,
+            ap_sec=ap_sec,
+            ap_pwd=ap_pwd,
+            timeout_s=timeout_s,
+            skip_phone_connect=False,
+            label="post_scenario_recover",
+        )
+        if not recovered:
+            raise RuntimeError(
+                "WiFi 关联丢失：场景切换后重连失败，请确认 DUT 仍连接 CMW500 SoftAP"
+            )
+        self._log_step(
+            steps,
+            "wifi_association_post_scenario_recovered",
+            True,
+            **self._step_payload(recover_state, {"phase": "recover"}),
+        )
 
     async def _gsm_read_ber_before_scenario(
         self,
@@ -944,52 +1177,65 @@ class SingleChannelRunner:
 
             if is_wifi:
                 phone_reg = None
-                if phone is not None:
-                    await lab_run_control.checkpoint(cfg.test_run_id)
-                    phone_reg = await self._apply_phone_scenario(phone, cfg, steps, persist)
+                assoc_timeout = float(
+                    cfg.wifi_association_timeout_s or cfg.wait_registration_s
+                )
                 await lab_run_control.checkpoint(cfg.test_run_id)
-                if cfg.reuse_registered_cell and hasattr(inst, "set_band"):
-                    await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
-                    await self._restore_cell_power_safe(inst, cfg)
+                if cfg.wifi_channel_prepared:
+                    if cfg.inter_scenario_olvl_dbm is not None:
+                        await self._restore_cell_power_safe(inst, cfg)
                 else:
                     await inst.apply_full_setup(setup, reset=True)
                 ap_ssid = str(cfg.wifi_ap_ssid or getattr(inst, "_profile", {}).get("wifi_ap_ssid") or "CMW-AP")
                 ap_sec = str(cfg.wifi_ap_security or getattr(inst, "_profile", {}).get("wifi_ap_security") or "open")
                 ap_pwd = str(cfg.wifi_ap_password or getattr(inst, "_profile", {}).get("wifi_ap_password") or "")
-                phone_wifi_ok = None
-                if phone is not None:
-                    await lab_run_control.checkpoint(cfg.test_run_id)
-                    try:
-                        await phone.connect_wifi_network(ap_ssid, security=ap_sec, password=ap_pwd)
-                        phone_wait = await phone.wait_wifi_connected_to(
-                            ap_ssid,
-                            timeout_s=float(cfg.wait_registration_s),
-                        )
-                        phone_wifi_ok = bool(phone_wait.get("ok"))
-                        self._log_step(
-                            steps,
-                            "phone_wifi_connect",
-                            phone_wifi_ok,
-                            ssid=ap_ssid,
-                            **(phone_wait.get("info") or {}),
-                        )
-                    except Exception as exc:
-                        self._log_step(steps, "phone_wifi_connect", False, error=str(exc))
-                        phone_wifi_ok = False
-                inst_reg = await inst.wait_for_connection(timeout=float(cfg.wait_registration_s))
-                if phone is not None and phone_wifi_ok is False:
-                    inst_reg = False
-                elif phone is not None and phone_wifi_ok:
-                    pass
+                await lab_run_control.checkpoint(cfg.test_run_id)
+                assoc_ok, assoc_state = await self._ensure_wifi_association(
+                    inst,
+                    phone,
+                    cfg,
+                    setup,
+                    steps,
+                    ap_ssid=ap_ssid,
+                    ap_sec=ap_sec,
+                    ap_pwd=ap_pwd,
+                    timeout_s=assoc_timeout,
+                    skip_phone_connect=bool(cfg.wifi_skip_phone_connect),
+                    label="initial",
+                )
+                inst_reg = bool(assoc_state.get("instrument_associated"))
+                phone_wifi_ok = assoc_state.get("phone_wifi_connected")
                 self._log_step(
                     steps,
-                    "wifi_association",
-                    inst_reg,
-                    band=setup.band,
-                    channel=setup.dl_channel,
+                    "phone_wifi_connect",
+                    bool(phone_wifi_ok) if phone is not None else True,
+                    **self._step_payload(
+                        assoc_state.get("phone_wifi"),
+                        {
+                            "skipped": bool(cfg.wifi_skip_phone_connect),
+                            "ssid": ap_ssid,
+                            "forced": cfg.wifi_force_phone_reconnect,
+                        },
+                    ),
                 )
-                if not inst_reg:
+                if not assoc_ok:
                     raise RuntimeError("WiFi 关联超时：请确认 DUT 已连接 CMW500 SoftAP")
+                if phone is not None:
+                    await lab_run_control.checkpoint(cfg.test_run_id)
+                    phone_reg = await self._apply_phone_scenario(
+                        phone, cfg, steps, persist, verify_before_sweep=True
+                    )
+                    await self._ensure_wifi_association_after_scenario(
+                        inst,
+                        phone,
+                        cfg,
+                        setup,
+                        steps,
+                        ap_ssid=ap_ssid,
+                        ap_sec=ap_sec,
+                        ap_pwd=ap_pwd,
+                        timeout_s=assoc_timeout,
+                    )
                 await self._prepare_bler_measurement(inst, cfg, steps)
                 sens = await self._measure_sensitivity(inst, cfg, steps, phone, persist)
                 payload = {

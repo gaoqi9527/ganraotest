@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Card, Collapse, Descriptions, Form, Select, Button, message, Space, Tabs, Checkbox, Row, Col, Input, InputNumber, Radio, Tooltip, Table, Tag, Steps } from 'antd';
 import { ApiOutlined, CaretRightOutlined, DisconnectOutlined, DownloadOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons';
 import api from '../api/client';
+import { downloadSensitivityExport } from '../lib/downloadSensitivityExport';
+import ExportPathPicker from '../components/ExportPathPicker';
 
 const ALL_NR_BANDS = ['N1','N2','N3','N5','N7','N8','N12','N20','N25','N26','N28','N66','N38','N40','N41','N77','N78','N79'];
 const APK_SCENARIOS = [
@@ -208,6 +210,7 @@ export default function TestConfig() {
   const [apkInstalling, setApkInstalling] = useState(false);
   const [apkVerifying, setApkVerifying] = useState(false);
   const [tempWarningDisabling, setTempWarningDisabling] = useState(false);
+  const [timeSyncing, setTimeSyncing] = useState(false);
   const [scenarioRunId, setScenarioRunId] = useState<string>();
   const [scenarioRunStatus, setScenarioRunStatus] = useState<string>();
   const [liveLogRows, setLiveLogRows] = useState<LiveLogRow[]>([]);
@@ -225,6 +228,7 @@ export default function TestConfig() {
   const [labPreview, setLabPreview] = useState<any>(null);
   const [labPreviewLoading, setLabPreviewLoading] = useState(false);
   const scenarioPollTimer = useRef<number>();
+  const autoExportedRunRef = useRef<string | null>(null);
   const liveLogContainer = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
   const testRunning = scenarioRunStatus === 'running';
@@ -1002,10 +1006,26 @@ export default function TestConfig() {
             window.clearInterval(scenarioPollTimer.current);
             scenarioPollTimer.current = undefined;
           }
-          if (status === 'completed') {
-            message.success('矩阵批次已完成，可导出完整灵敏度 Excel');
-          } else {
-            message.warning(`批次结束，状态：${status}`);
+          if (autoExportedRunRef.current !== runId) {
+            autoExportedRunRef.current = runId;
+            const exportPath = String(statusRes.data.export_path || '').trim();
+            void downloadSensitivityExport(runId).then((ok) => {
+              if (status === 'completed') {
+                if (ok) {
+                  message.success(
+                    exportPath
+                      ? `矩阵批次已完成，Excel 已自动下载并保存至 ${exportPath}`
+                      : '矩阵批次已完成，Excel 已自动下载',
+                  );
+                } else {
+                  message.success('矩阵批次已完成');
+                }
+              } else if (ok) {
+                message.warning(`批次结束（${status}），Excel 已自动下载`);
+              } else {
+                message.warning(`批次结束，状态：${status}`);
+              }
+            });
           }
         }
       } catch {
@@ -1026,7 +1046,11 @@ export default function TestConfig() {
       message.warning('请先启动矩阵批次');
       return;
     }
-    window.open(`/api/export/run/${scenarioRunId}/sensitivity.xlsx`, '_blank');
+    void downloadSensitivityExport(scenarioRunId).then((ok) => {
+      if (!ok) {
+        message.error('导出失败，请稍后重试');
+      }
+    });
   };
 
   const handlePauseOrContinueTest = async () => {
@@ -1156,6 +1180,29 @@ export default function TestConfig() {
       message.error(e?.response?.data?.detail || '关闭高温告警失败');
     } finally {
       setTempWarningDisabling(false);
+    }
+  };
+
+  const handleSyncPhoneTime = async () => {
+    const values = form.getFieldsValue(true);
+    if (!values.phone_serial) {
+      message.error('请选择被测手机');
+      return;
+    }
+
+    setTimeSyncing(true);
+    try {
+      const response = await api.post('/devices/sync-time', {
+        phone_serial: values.phone_serial,
+      });
+      const { pc_time: pcTime, phone_time_after: phoneTimeAfter, timezone } = response.data;
+      message.success(
+        `手机时间已同步为电脑时间：${pcTime}${timezone ? `（${timezone}）` : ''}${phoneTimeAfter ? `，手机当前：${phoneTimeAfter}` : ''}`,
+      );
+    } catch (e: any) {
+      message.error(e?.response?.data?.detail || '同步手机时间失败');
+    } finally {
+      setTimeSyncing(false);
     }
   };
 
@@ -1558,6 +1605,15 @@ export default function TestConfig() {
                 >
                   关闭高温告警弹窗
                 </Button>
+                <Button
+                  block
+                  size="small"
+                  onClick={handleSyncPhoneTime}
+                  loading={timeSyncing}
+                  disabled={testRunning}
+                >
+                  同步手机时间到电脑
+                </Button>
               </Space>
             </Card>
               </Col>
@@ -1935,6 +1991,8 @@ export default function TestConfig() {
             </Card>
           </Col>
         </Row>
+
+        <ExportPathPicker style={{ marginTop: 16 }} />
 
         <Space wrap style={{ marginTop: 16 }}>
           <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStart} loading={starting} disabled={testRunning}>

@@ -84,6 +84,21 @@ async def disable_temperature_warning(request: DeviceActionRequest):
     }
 
 
+@router.post("/sync-time")
+async def sync_phone_time(request: DeviceActionRequest):
+    """将手机时间与时区同步为当前 PC 本地时间。"""
+    phone = PhoneController(request.phone_serial)
+    try:
+        result = await phone.sync_time_from_pc()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {
+        "status": "ok",
+        "phone_serial": request.phone_serial,
+        **result,
+    }
+
+
 @router.post("/scenario-debug")
 async def debug_apk_scenario(request: ScenarioDebugRequest):
     """Stop the prior scenario and run one exact APK TestModule through ADB."""

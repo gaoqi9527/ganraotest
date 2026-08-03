@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import EventLog, SearchLog, TaskRecord, TestRun, now_utc
+from app.services.export_service import ExportService
 from app.services.task_persistence import load_run_channel_config, log_run_event
 
 
@@ -199,6 +200,19 @@ def get_run_status(db: Session, test_run_id: str) -> dict[str, Any]:
     event_count = (
         db.query(func.count(EventLog.id)).filter_by(test_run_id=test_run_id).scalar() or 0
     )
+    export_event = (
+        db.query(EventLog)
+        .filter_by(test_run_id=test_run_id, category="system", message="sensitivity_export_saved")
+        .order_by(EventLog.id.desc())
+        .first()
+    )
+    export_path: str | None = None
+    if export_event and export_event.payload_json:
+        try:
+            payload = json.loads(export_event.payload_json)
+            export_path = payload.get("path")
+        except json.JSONDecodeError:
+            export_path = None
     return {
         "test_run_id": test_run_id,
         "status": run.status,
@@ -211,6 +225,7 @@ def get_run_status(db: Session, test_run_id: str) -> dict[str, Any]:
         "task_summary": summary,
         "incomplete_count": len(incomplete),
         "event_count": int(event_count),
+        "export_path": export_path,
         "tasks": task_rows,
     }
 
@@ -246,6 +261,25 @@ def list_resumable_runs(db: Session, limit: int = 20) -> list[dict[str, Any]]:
     return out
 
 
+def _auto_save_sensitivity_workbook(db: Session, test_run_id: str) -> str | None:
+    try:
+        saved_path = ExportService().save_sensitivity_workbook(db, test_run_id)
+        if saved_path is None:
+            return None
+        path_text = str(saved_path)
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "sensitivity_export_saved",
+            payload={"path": path_text},
+            force=True,
+        )
+        return path_text
+    except Exception:
+        return None
+
+
 def finalize_lab_run(db: Session, test_run_id: str) -> None:
     run = db.query(TestRun).filter_by(id=test_run_id).first()
     if not run:
@@ -262,3 +296,4 @@ def finalize_lab_run(db: Session, test_run_id: str) -> None:
         run.status = "failed"
     run.completed_at = now_utc()
     db.commit()
+    _auto_save_sensitivity_workbook(db, test_run_id)

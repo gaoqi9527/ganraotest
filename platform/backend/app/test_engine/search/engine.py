@@ -21,9 +21,17 @@ class SearchConfig:
     fine_step: float = 0.2
     binary_threshold_db: float = 0.2
     debounce_repeat_count: int = 1
+    first_fail_retest: bool = True
     max_fine_steps: int = 5
     gray_low: float = 0.04
     gray_high: float = 0.06
+    # 仪表 PER 突刺误测：上一档 PASS 很低、本档 FAIL 极高时，弱场再探一针
+    spike_probe_enabled: bool = True
+    spike_pass_max: float = 0.05
+    spike_fail_min: float = 0.35
+    spike_jump_min: float = 0.30
+    spike_same_power_retries: int = 2
+    max_spike_revokes: int = 5
 
 
 @dataclass
@@ -75,7 +83,7 @@ class SearchEngine:
         )
         if pass_point is None:
             return f"{detail}（无有效 PASS，未达 BER 门限）"
-        pass_ber = float(pass_point.get("bler") or 0.0)
+        pass_ber = SearchEngine._point_bler(pass_point, default=0.0)
         # 收紧：必须已接近目标门限（80%），避免 BER≈0 时掉线把上一 PASS 当成灵敏度。
         near_threshold = float(cfg.target_bler) * 0.8
         if pass_ber < near_threshold:
@@ -98,6 +106,78 @@ class SearchEngine:
         raw = confirmed.get("bler")
         bler = float(raw) if raw is not None else 1.0
         return bool(is_pass(bler))
+
+    @staticmethod
+    def _point_bler(point: dict, *, default: float) -> float:
+        raw = point.get("bler")
+        return float(raw) if raw is not None else float(default)
+
+    @staticmethod
+    def _is_spike_suspect(
+        pass_point: dict | None,
+        confirmed_fail: dict,
+        cfg: SearchConfig,
+    ) -> bool:
+        """上一档 PER 很低、本档 PER 突升：疑似仪表突刺误测（非真实灵敏度拐点）。"""
+        if not cfg.spike_probe_enabled or pass_point is None:
+            return False
+        if confirmed_fail.get("link_lost") or confirmed_fail.get("call_dropped"):
+            return False
+        pass_ber = SearchEngine._point_bler(pass_point, default=1.0)
+        fail_ber = SearchEngine._point_bler(confirmed_fail, default=0.0)
+        if pass_ber > float(cfg.spike_pass_max):
+            return False
+        if fail_ber >= float(cfg.spike_fail_min):
+            return True
+        return (fail_ber - pass_ber) >= float(cfg.spike_jump_min)
+
+    async def _try_spike_revoke(
+        self,
+        measure_fn: MeasureFn,
+        is_pass: Callable[[float], bool],
+        cfg: SearchConfig,
+        *,
+        fail_power: float,
+        on_point_recorded: PointRecordedFn | None,
+        progress_callback,
+    ) -> tuple[bool, dict | None, list[dict]]:
+        """突刺误测恢复：同功率重测 → 弱场探针；任一 PASS 则撤销 FAIL。"""
+        extra: list[dict] = []
+        power = float(fail_power)
+        retries = max(1, int(cfg.spike_same_power_retries or 2))
+
+        for attempt in range(retries):
+            point = await measure_fn(power)
+            point = {
+                **point,
+                "stage": "spike_same_power",
+                "spike_attempt": attempt + 1,
+            }
+            extra.append(point)
+            self._record_point(on_point_recorded, point)
+            if progress_callback:
+                progress_callback(power, point["bler"])
+            if point.get("link_lost"):
+                reason = self._link_abort_reason(point) or "链路失效"
+                raise LinkLostError(f"探底中链路失效: {reason}")
+            if is_pass(point["bler"]):
+                return True, point, extra
+
+        probe_power = round(power - float(cfg.coarse_step), 4)
+        if probe_power >= float(cfg.lower_limit):
+            probe = await measure_fn(probe_power)
+            probe = {**probe, "stage": "spike_probe"}
+            extra.append(probe)
+            self._record_point(on_point_recorded, probe)
+            if progress_callback:
+                progress_callback(probe_power, probe["bler"])
+            if probe.get("link_lost"):
+                reason = self._link_abort_reason(probe) or "链路失效"
+                raise LinkLostError(f"探底中链路失效: {reason}")
+            if is_pass(probe["bler"]):
+                return True, probe, extra
+
+        return False, None, extra
 
     @staticmethod
     def _record_point(on_point_recorded: PointRecordedFn | None, point: dict) -> None:
@@ -134,6 +214,7 @@ class SearchEngine:
         start_power = float(cfg.upper_limit)
         step = max(0.05, float(cfg.coarse_step))
         max_rounds = int((float(cfg.upper_limit) - float(cfg.lower_limit)) / step) + 8
+        spike_revokes = 0
 
         for _round in range(max(1, max_rounds)):
             lin_pass, lin_fail, linear_data = await self._linear_search(
@@ -180,16 +261,57 @@ class SearchEngine:
                     ),
                 )
 
-            # 首个 FAIL：debounce>1 时才同功率复测；=1 时沿用粗扫结果
-            if int(cfg.debounce_repeat_count or 1) <= 1:
-                confirmed_fail = {**fail_point, "stage": "first_fail_confirm"}
-                if sweep_data:
-                    sweep_data[-1] = confirmed_fail
-            else:
-                confirmed_fail = await debounced(float(fail_point["power_dbm"]))
+            # 线性首 FAIL 若 PER 突升：先同功率重测/弱场探针，避免 0%→80% 假 FAIL
+            if (
+                fail_point is not None
+                and pass_point is not None
+                and self._is_spike_suspect(pass_point, fail_point, cfg)
+            ):
+                revoked, revived, spike_extra = await self._try_spike_revoke(
+                    measure_at_power,
+                    is_pass,
+                    cfg,
+                    fail_power=float(fail_point["power_dbm"]),
+                    on_point_recorded=on_point_recorded,
+                    progress_callback=progress_callback,
+                )
+                sweep_data.extend(spike_extra)
+                if spike_extra:
+                    last_bler = spike_extra[-1]["bler"]
+                if revoked and revived is not None:
+                    spike_revokes += 1
+                    if spike_revokes > int(cfg.max_spike_revokes):
+                        raise LinkLostError("突刺误测撤销次数过多，测量无效")
+                    fail_point = {
+                        **fail_point,
+                        "spike_fail_revoked": True,
+                        "spike_revoke_stage": "linear_first_fail",
+                    }
+                    if sweep_data:
+                        sweep_data[-len(spike_extra) - 1] = fail_point
+                    pass_point = revived
+                    start_power = round(
+                        float(revived["power_dbm"]) - float(cfg.coarse_step), 4
+                    )
+                    if start_power < float(cfg.lower_limit):
+                        fail_point = None
+                        break
+                    continue
+
+            # 首个 FAIL：同功率复测 1 次；复测 PASS 继续粗扫，仍 FAIL 再二分/精扫
+            debounce_n = int(cfg.debounce_repeat_count or 1)
+            if cfg.first_fail_retest or debounce_n > 1:
+                if debounce_n > 1:
+                    confirmed_fail = await debounced(float(fail_point["power_dbm"]))
+                else:
+                    confirmed_fail = await measure_at_power(float(fail_point["power_dbm"]))
                 confirmed_fail = {**confirmed_fail, "stage": "first_fail_confirm"}
                 sweep_data.append(confirmed_fail)
                 self._record_point(on_point_recorded, confirmed_fail)
+            else:
+                confirmed_fail = {**fail_point, "stage": "first_fail_confirm"}
+                if sweep_data:
+                    sweep_data[-1] = confirmed_fail
             last_bler = confirmed_fail["bler"]
             if progress_callback:
                 progress_callback(
@@ -223,6 +345,40 @@ class SearchEngine:
                     confirmed_fail = None
                     break
                 continue
+
+            # 确认 FAIL 后仍突刺：同功率重测 + 弱场探针，撤销则继续粗扫
+            if self._is_spike_suspect(pass_point, confirmed_fail, cfg):
+                revoked, revived, spike_extra = await self._try_spike_revoke(
+                    measure_at_power,
+                    is_pass,
+                    cfg,
+                    fail_power=float(confirmed_fail["power_dbm"]),
+                    on_point_recorded=on_point_recorded,
+                    progress_callback=progress_callback,
+                )
+                sweep_data.extend(spike_extra)
+                if spike_extra:
+                    last_bler = spike_extra[-1]["bler"]
+                if revoked and revived is not None:
+                    spike_revokes += 1
+                    if spike_revokes > int(cfg.max_spike_revokes):
+                        raise LinkLostError("突刺误测撤销次数过多，测量无效")
+                    confirm_idx = len(sweep_data) - len(spike_extra) - 1
+                    if confirm_idx >= 0:
+                        sweep_data[confirm_idx] = {
+                            **sweep_data[confirm_idx],
+                            "spike_fail_revoked": True,
+                            "spike_revoke_stage": "first_fail_confirm",
+                        }
+                    pass_point = revived
+                    start_power = round(
+                        float(revived["power_dbm"]) - float(cfg.coarse_step), 4
+                    )
+                    fail_point = None
+                    confirmed_fail = None
+                    if start_power < float(cfg.lower_limit):
+                        break
+                    continue
 
             # 确认仍为 FAIL：进入二分/精扫
             break
@@ -269,6 +425,18 @@ class SearchEngine:
                 from_pass_side=False,
             )
             sweep_data.extend(extra)
+
+        if best_pass is None:
+            fail_ref = confirmed_fail or fail_point
+            if fail_ref and fail_ref.get("link_lost"):
+                reason = self._link_abort_reason(fail_ref) or "链路失效"
+                raise LinkLostError(f"探底中链路失效: {reason}")
+            if pass_point is None and fail_ref:
+                raise LinkLostError(
+                    "首点 FAIL 且无 PASS，无法确定灵敏度"
+                    f"（{fail_ref.get('power_dbm')} dBm "
+                    f"PER={fail_ref.get('bler')}）"
+                )
 
         sensitivity = (
             round(float(best_pass["power_dbm"]), 1) if best_pass else cfg.lower_limit

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 import re
 import time
@@ -44,6 +45,17 @@ CAMERA_READY_MODULE_IDS = frozenset(
     {"front_camera", "rear_camera", "wide_preview", "tele_preview"}
 )
 CAMERA_STATUS_URI = "content://com.emc.testtool.camera-status/status"
+
+
+def _local_timezone_name() -> str:
+    now = datetime.now().astimezone()
+    tzinfo = now.tzinfo
+    if tzinfo is None:
+        return "UTC"
+    key = getattr(tzinfo, "key", None)
+    if isinstance(key, str) and "/" in key:
+        return key
+    return "Asia/Shanghai"
 
 
 @dataclass
@@ -180,6 +192,62 @@ class PhoneController:
             "show_temperature_warning",
             "0",
         )
+
+    async def sync_time_from_pc(self) -> dict[str, str]:
+        """将手机日期/时间/时区同步为当前 PC 本地时间。"""
+        now = datetime.now().astimezone()
+        unix_ms = int(now.timestamp() * 1000)
+        date_cmd = now.strftime("%m%d%H%M%Y.%S")
+        tz_name = _local_timezone_name()
+        pc_time = now.strftime("%Y-%m-%d %H:%M:%S %z")
+
+        try:
+            phone_time_before = (await self._adb("shell", "date")).strip()
+        except RuntimeError:
+            phone_time_before = ""
+
+        await self._adb_ok("shell", "settings", "put", "global", "auto_time", "0")
+        await self._adb_ok("shell", "settings", "put", "global", "auto_time_zone", "0")
+        await self._adb_ok("shell", "cmd", "alarm", "set-timezone", tz_name)
+        await self._adb_ok("shell", "setprop", "persist.sys.timezone", tz_name)
+
+        set_ok = False
+        last_error = ""
+        for args in (
+            ("shell", "cmd", "alarm", "set-time", str(unix_ms)),
+            ("shell", "date", "-s", date_cmd),
+            ("shell", "su", "0", "cmd", "alarm", "set-time", str(unix_ms)),
+            ("shell", "su", "0", "date", "-s", date_cmd),
+        ):
+            try:
+                await self._adb(*args)
+                set_ok = True
+                break
+            except RuntimeError as exc:
+                last_error = str(exc)
+
+        if not set_ok:
+            raise RuntimeError(
+                "无法设置手机时间。请确认 USB 调试已开启；部分机型需 root 或工程版系统。"
+                f" 详情: {last_error}"
+            )
+
+        await self._adb_ok("shell", "am", "broadcast", "-a", "android.intent.action.TIME_SET")
+        await self._adb_ok(
+            "shell", "am", "broadcast", "-a", "android.intent.action.TIMEZONE_CHANGED"
+        )
+
+        try:
+            phone_time_after = (await self._adb("shell", "date")).strip()
+        except RuntimeError:
+            phone_time_after = ""
+
+        return {
+            "pc_time": pc_time,
+            "timezone": tz_name,
+            "phone_time_before": phone_time_before,
+            "phone_time_after": phone_time_after,
+        }
 
     async def screen_off(self) -> None:
         """Force display sleep without toggling the current screen state."""

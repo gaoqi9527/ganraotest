@@ -2,12 +2,15 @@
 
 import csv
 import json
+from datetime import datetime, timezone
 from io import BytesIO, StringIO
+from pathlib import Path
 from sqlalchemy.orm import Session
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from app.models import EventLog, SearchLog, TestRun, TestResult, TaskRecord
+from app.services.app_settings import get_export_dir
 from app.services.task_persistence import search_log_to_points
 
 
@@ -23,6 +26,21 @@ class ExportService:
         left=Side(style="thin"), right=Side(style="thin"),
         top=Side(style="thin"), bottom=Side(style="thin"),
     )
+
+    @staticmethod
+    def _desense_difference_fill(diff: float) -> PatternFill | None:
+        """相对灭屏差值着色：绿 (-2,2)，黄 (-4,-2]∪[2,4)，红 ≤-4 或 ≥4。"""
+        if diff > -2 and diff < 2:
+            return ExportService.PASS_FILL
+        if (-4 < diff <= -2) or (2 <= diff < 4):
+            return ExportService.WARN_FILL
+        if diff <= -4 or diff >= 4:
+            return ExportService.FAIL_FILL
+        return None
+
+    @staticmethod
+    def default_export_dir() -> Path:
+        return get_export_dir()
 
     @staticmethod
     def _final_power_dbm(db: Session, task: TaskRecord) -> float | None:
@@ -105,6 +123,32 @@ class ExportService:
         wb.save(output)
         return output.getvalue()
 
+    def save_sensitivity_workbook(
+        self,
+        db: Session,
+        run_id: str,
+        output_dir: Path | None = None,
+    ) -> Path | None:
+        """将灵敏度 Excel 保存到 data/exports；无可导出结果时返回 None。"""
+        run = db.query(TestRun).filter_by(id=run_id).first()
+        if not run:
+            return None
+        tasks = (
+            db.query(TaskRecord)
+            .filter_by(test_run_id=run_id)
+            .order_by(TaskRecord.id)
+            .all()
+        )
+        if not any(self._final_power_dbm(db, task) is not None for task in tasks):
+            return None
+
+        target_dir = output_dir or self.default_export_dir()
+        target_dir.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        path = target_dir / f"sensitivity_{run_id[:8]}_{ts}.xlsx"
+        path.write_bytes(self.export_sensitivity_workbook(db, run_id))
+        return path
+
     def _write_final_sensitivity_sheet(self, ws, db: Session, tasks: list[TaskRecord]) -> None:
         """Sheet 1：按频点聚合，各场景的最终功率横向排列。"""
         ws.title = "最终灵敏度"
@@ -144,6 +188,17 @@ class ExportService:
                     )
                     values.append(difference)
             ws.append(values)
+            row_idx = ws.max_row
+            for col_idx, header in enumerate(headers, start=1):
+                cell = ws.cell(row=row_idx, column=col_idx)
+                cell.border = self.THIN_BORDER
+                if "相对灭屏差值" not in header:
+                    continue
+                value = cell.value
+                if isinstance(value, (int, float)):
+                    fill = self._desense_difference_fill(float(value))
+                    if fill is not None:
+                        cell.fill = fill
 
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{max(ws.max_row, 1)}"
