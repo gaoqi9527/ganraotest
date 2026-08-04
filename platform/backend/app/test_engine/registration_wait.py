@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 RegistrationLogFn = Callable[[str, dict[str, Any] | None, str], None]
+PostAirplaneHook = Callable[[Any], Awaitable[None]]
 
 DEFAULT_REGISTRATION_TIMEOUT_S = 60.0
 DEFAULT_REGISTRATION_POLL_S = 2.0
@@ -30,8 +32,13 @@ async def wait_for_cell_registration(
     ul_channel: int | None = None,
     log: RegistrationLogFn | None = None,
     test_run_id: str | None = None,
+    post_airplane_hook: PostAirplaneHook | None = None,
 ) -> tuple[bool, dict[str, Any]]:
-    """轮询等待仪表 CALLSTATIC=2；timeout 内第 20s 触发飞行模式开/关（间隔 2s）。"""
+    """轮询等待仪表 CALLSTATIC=2；timeout 内第 20s 触发飞行模式开/关（间隔 2s）。
+
+    飞行模式关闭后会重新起小区（CALLPROC ON + CALLSO）；LTE 初始握手可通过
+    ``post_airplane_hook`` 额外下发 Start Call（CALLSA）以拉 UE attach。
+    """
     from app.services.lab_run_control import lab_run_control
 
     loop = asyncio.get_running_loop()
@@ -91,6 +98,34 @@ async def wait_for_cell_registration(
                     "飞行模式已关闭",
                     {"elapsed_s": round(loop.time() - start, 1), "action": "airplane_off"},
                 )
+                await asyncio.sleep(0.5)
+                try:
+                    if post_airplane_hook is not None:
+                        await post_airplane_hook(inst)
+                        emit(
+                            "飞行模式后仪表侧重配完成",
+                            {
+                                "elapsed_s": round(loop.time() - start, 1),
+                                "action": "post_airplane_hook_done",
+                            },
+                        )
+                    elif hasattr(inst, "start_cell"):
+                        await inst.start_cell()
+                        emit(
+                            "飞行模式后重新起小区",
+                            {
+                                "elapsed_s": round(loop.time() - start, 1),
+                                "action": "post_airplane_start_cell",
+                            },
+                        )
+                        await asyncio.sleep(2.0)
+                except Exception as exc:
+                    emit(
+                        "飞行模式后仪表侧动作失败",
+                        {"error": str(exc), "action": "post_airplane_failed"},
+                        level="warning",
+                    )
+                last_state["airplane_nudge_completed"] = True
             except Exception as exc:
                 emit(
                     "飞行模式切换失败",

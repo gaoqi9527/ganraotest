@@ -4,6 +4,7 @@ import { ApiOutlined, CaretRightOutlined, DisconnectOutlined, DownloadOutlined, 
 import api from '../api/client';
 import { downloadSensitivityExport } from '../lib/downloadSensitivityExport';
 import ExportPathPicker from '../components/ExportPathPicker';
+import { useConfigTestPageLock } from '../hooks/useConfigTestPageLock';
 import {
   WIFI_STANDARDS,
   countSelectedWifiChannels,
@@ -273,6 +274,7 @@ export default function TestConfigCmw500() {
   const liveLogContainer = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
   const testRunning = scenarioRunStatus === 'running';
+  useConfigTestPageLock('/config-cmw500', testRunning, starting, scenarioRunId);
 
   useEffect(() => {
     Promise.all([
@@ -653,6 +655,8 @@ export default function TestConfigCmw500() {
         sweep_start_dbm: values.power_start,
         sweep_stop_dbm: values.power_stop,
         sweep_step_db: values.power_step,
+        inter_scenario_start_offset_db: values.inter_scenario_start_offset_db ?? 10,
+        inter_scenario_start_bump_max: values.inter_scenario_start_bump_max ?? 3,
         measurements_per_step: wifiPacketCount(values),
         debounce_repeat_count: wifiDebounceCount(values),
         wait_registration_s: 60,
@@ -1089,6 +1093,8 @@ export default function TestConfigCmw500() {
         target_bler: 0.05, stab_delay: 3, iterations: 1,
         recovery_profile: 'default',
         power_start: -50, power_stop: -110, power_step: 1,
+        inter_scenario_start_offset_db: 10,
+        inter_scenario_start_bump_max: 3,
         subframes: 200, debounce_repeat_count: 1,
         wcdma_target_ber: 0.001,
         wcdma_ber_sample: 10000,
@@ -1345,6 +1351,24 @@ export default function TestConfigCmw500() {
                 <Col xs={8} sm={6}>
                   <Form.Item name="power_stop" label="终止 (dBm)">
                     <InputNumber min={-130} max={0} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item
+                    name="inter_scenario_start_offset_db"
+                    label="同信道场景回退 (dB)"
+                    tooltip="同一信道测试下一场景时，起始下探功率 = min(仪表输出电平, 上一场景灵敏度 + 本值)；首场景仍用「起始」"
+                  >
+                    <InputNumber min={0} max={30} step={1} style={{ width: '100%' }} />
+                  </Form.Item>
+                </Col>
+                <Col xs={8} sm={6}>
+                  <Form.Item
+                    name="inter_scenario_start_bump_max"
+                    label="失败加码次数"
+                    tooltip="同信道切换场景后，重连重试首点仍失败时，起扫功率每次再加「同信道场景回退」值，最多加码 N 次"
+                  >
+                    <InputNumber min={0} max={10} step={1} style={{ width: '100%' }} />
                   </Form.Item>
                 </Col>
                 <Col xs={8} sm={6}>

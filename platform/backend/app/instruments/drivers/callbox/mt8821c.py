@@ -799,6 +799,56 @@ class MT8821C(BaseCallBox):
                 return int(token)
         return None
 
+    def _build_search_config(
+        self,
+        *,
+        mode: str,
+        target_bler: float,
+        start_power: float,
+        floor_dbm: float,
+        coarse_step: float,
+        debounce_repeat_count: int,
+    ) -> SearchConfig:
+        """从 scpi_profile 组装 SearchConfig；未配置的项保持各制式原有默认行为。"""
+        profile = self._profile
+        fine_step = float(profile.get("sensitivity_fine_step_db", 0.2))
+        max_fine_steps = int(profile.get("sensitivity_max_fine_steps", 5))
+
+        if "search_debounce_repeat_count" in profile:
+            repeat_count = max(1, min(3, int(profile["search_debounce_repeat_count"])))
+        elif mode == "ber":
+            repeat_count = max(1, min(3, int(debounce_repeat_count or 1)))
+        else:
+            repeat_count = max(2, min(3, int(debounce_repeat_count or 3)))
+
+        gray_low = float(profile.get("bler_gray_low", 0.04))
+        gray_high = float(profile.get("bler_gray_high", 0.06))
+
+        if "spike_probe_enabled" in profile:
+            spike_enabled = bool(profile["spike_probe_enabled"])
+        else:
+            spike_enabled = True
+
+        return SearchConfig(
+            target_bler=target_bler,
+            upper_limit=float(start_power),
+            lower_limit=float(floor_dbm),
+            coarse_step=float(coarse_step),
+            fine_step=fine_step,
+            binary_threshold_db=float(profile.get("search_binary_threshold_db", 0.2)),
+            debounce_repeat_count=repeat_count,
+            first_fail_retest=bool(profile.get("search_first_fail_retest", True)),
+            max_fine_steps=max_fine_steps,
+            gray_low=gray_low,
+            gray_high=gray_high,
+            spike_probe_enabled=spike_enabled,
+            spike_pass_max=float(profile.get("spike_pass_max", 0.05)),
+            spike_fail_min=float(profile.get("spike_fail_min", 0.35)),
+            spike_jump_min=float(profile.get("spike_jump_min", 0.30)),
+            spike_same_power_retries=int(profile.get("spike_same_power_retries", 2)),
+            max_spike_revokes=int(profile.get("max_spike_revokes", 5)),
+        )
+
     async def measure_sensitivity(
         self,
         target_bler: float = 0.05,
@@ -863,16 +913,16 @@ class MT8821C(BaseCallBox):
 
         floor_dbm = float(self._profile.get("olvl_floor_dbm", stop_power))
         coarse_step = float(step or 2.0)
-        fine_step = float(self._profile.get("sensitivity_fine_step_db", 0.2))
-        max_fine_steps = int(self._profile.get("sensitivity_max_fine_steps", 5))
-        # WCDMA BER 探底：允许防抖=1（与分步 W15 体感一致）；LTE 仍建议 2~3
-        if mode == "ber":
-            repeat_count = max(1, min(3, int(debounce_repeat_count or 1)))
-        else:
-            repeat_count = max(2, min(3, int(debounce_repeat_count or 3)))
         settle_s = float(self._profile.get("sensitivity_settle_s", 1.0))
-        gray_low = float(self._profile.get("bler_gray_low", 0.04))
-        gray_high = float(self._profile.get("bler_gray_high", 0.06))
+        search_config = self._build_search_config(
+            mode=mode,
+            target_bler=target_bler,
+            start_power=float(start_power),
+            floor_dbm=floor_dbm,
+            coarse_step=coarse_step,
+            debounce_repeat_count=debounce_repeat_count,
+        )
+        repeat_count = search_config.debounce_repeat_count
 
         async def measure_at(power: float) -> dict:
             if before_step:
@@ -900,17 +950,7 @@ class MT8821C(BaseCallBox):
             pass_condition=lambda b: b < target_bler,
             upper_limit=float(start_power),
             lower_limit=floor_dbm,
-            config=SearchConfig(
-                target_bler=target_bler,
-                upper_limit=float(start_power),
-                lower_limit=floor_dbm,
-                coarse_step=coarse_step,
-                fine_step=fine_step,
-                debounce_repeat_count=repeat_count,
-                max_fine_steps=max_fine_steps,
-                gray_low=gray_low,
-                gray_high=gray_high,
-            ),
+            config=search_config,
             progress_callback=progress_callback,
             on_point_recorded=on_point_recorded,
         )

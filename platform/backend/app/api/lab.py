@@ -595,6 +595,10 @@ class MatrixChannelBatchRequest(BaseModel):
     test_loop_mode: str = "MODE1"  # WCDMA only; LTE ignored
     # 某场景灵敏度探底失败时，在同一场景上复测的最大次数（含首次）。
     matrix_scenario_retries: int = 10
+    # 同信道切换场景时，下一场景起始下探功率 = min(输出电平, 上一场景灵敏度 + 本偏移)。
+    inter_scenario_start_offset_db: float = 10.0
+    # 重连后首点仍失败时，起扫功率每次再 + 偏移；0 表示不加码。
+    inter_scenario_start_bump_max: int = 3
 
     @model_validator(mode="after")
     def _validate_matrix(self):
@@ -632,6 +636,7 @@ class MatrixChannelBatchRequest(BaseModel):
         if len(references) != 1 or references[0].name != "screen_off":
             raise ValueError("矩阵测试必须且只能包含 screen_off 作为基准态")
         self.matrix_scenario_retries = max(1, int(self.matrix_scenario_retries))
+        self.inter_scenario_start_bump_max = max(0, int(self.inter_scenario_start_bump_max))
         return self
 
 
@@ -2932,6 +2937,16 @@ async def _finalize_lab_batch_run(
         db.close()
 
 
+async def _post_airplane_lte_nudge(inst) -> None:
+    """LTE 初始握手：飞行模式关闭后重新起小区并 Start Call（CALLSA）。"""
+    if hasattr(inst, "start_cell"):
+        await inst.start_cell()
+        await asyncio.sleep(2.0)
+    if hasattr(inst, "start_call"):
+        await inst.start_call()
+        await asyncio.sleep(1.0)
+
+
 async def _wait_for_initial_cell_connection(
     inst,
     runner: SingleChannelRunner,
@@ -3007,6 +3022,11 @@ async def _wait_for_initial_cell_connection(
             ul_channel=cfg.ul_channel,
             log=registration_log if test_run_id else None,
             test_run_id=test_run_id,
+            post_airplane_hook=(
+                _post_airplane_lte_nudge
+                if str(cfg.technology or "").upper() == "LTE"
+                else None
+            ),
         )
         callstatic = reg_state.get("callstatic")
         phone_registered = reg_state.get("phone_registered", False)
@@ -3018,6 +3038,22 @@ async def _wait_for_initial_cell_connection(
             "technology": cfg.technology,
         }
         if phone_registered and instrument_registered:
+            callstatic = reg_state.get("callstatic")
+            if runner._is_connected_callstat(inst, cfg, callstatic):
+                last_state.update(
+                    {
+                        "callstatic": callstatic,
+                        "start_call": True,
+                        "connected": True,
+                        "action": "already_connected_after_registration",
+                    }
+                )
+                if test_run_id:
+                    registration_log(
+                        f"飞行模式后 Start Call 已接通 CALLSTATIC={callstatic}",
+                        last_state,
+                    )
+                return True, last_state
             preflight_steps: list[dict[str, Any]] = []
             try:
                 await runner._start_measurement_call(inst, cfg, preflight_steps, phone)
@@ -3579,12 +3615,13 @@ async def _run_matrix_channel_batch_bg(
                 continue
             configured_start_dbm = float(req.sweep_start_dbm)
             previous_final_point = previous_final_point_by_channel.get(channel_key)
+            offset_db = float(req.inter_scenario_start_offset_db)
             scenario_start_dbm = (
                 configured_start_dbm
                 if previous_final_point is None
                 else min(
                     float(req.instrument.output_level_dbm),
-                    float(previous_final_point) + 10.0,
+                    float(previous_final_point) + offset_db,
                 )
             )
             cfg = ChannelRunConfig(
@@ -3601,6 +3638,14 @@ async def _run_matrix_channel_batch_bg(
                 sweep_start_dbm=scenario_start_dbm,
                 inter_scenario_olvl_dbm=(
                     scenario_start_dbm if previous_final_point is not None else None
+                ),
+                inter_scenario_start_offset_db=(
+                    offset_db if previous_final_point is not None else None
+                ),
+                inter_scenario_start_bump_max=(
+                    int(req.inter_scenario_start_bump_max)
+                    if previous_final_point is not None
+                    else 0
                 ),
                 sweep_stop_dbm=float(req.sweep_stop_dbm or -120.0),
                 sweep_step_db=float(req.sweep_step_db),
@@ -3641,7 +3686,7 @@ async def _run_matrix_channel_batch_bg(
                             "scenario": task["scenario"],
                             "previous_final_point_dbm": previous_final_point,
                             "start_power_dbm": scenario_start_dbm,
-                            "offset_db": 10.0,
+                            "offset_db": offset_db,
                         },
                     )
                 finally:
@@ -3788,7 +3833,8 @@ async def _run_matrix_channel_batch_bg(
                             continue
                         break
                     current_key = channel_key
-                    current_wifi_standard = normalize_wifi_standard(str(task["band"]))
+                    if tech == "WIFI":
+                        current_wifi_standard = normalize_wifi_standard(str(task["band"]))
                     force_reconnect = False
                 elif tech == "WIFI":
                     cfg = replace(

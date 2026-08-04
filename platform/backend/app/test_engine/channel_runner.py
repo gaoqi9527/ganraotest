@@ -84,6 +84,9 @@ class ChannelRunConfig:
     reuse_connected_call: bool = False
     # 同一 Band + Channel 的后续场景可在安全起点保持 OLVL，避免回退到注册功率。
     inter_scenario_olvl_dbm: float | None = None
+    # 同信道后续场景：首点失败重试时的起扫功率加码步长（dB）与最大加码次数。
+    inter_scenario_start_offset_db: float | None = None
+    inter_scenario_start_bump_max: int = 0
     # WiFi 矩阵：换标准强制手机重连；同标准换信道且仍关联则跳过 W9。
     wifi_skip_phone_connect: bool = False
     wifi_force_phone_reconnect: bool = False
@@ -698,8 +701,52 @@ class SingleChannelRunner:
 
         retries = max(0, int(cfg.link_lost_retries))
         last_err: BaseException | None = None
+        base_start_dbm = float(cfg.sweep_start_dbm)
+        run_cfg = cfg
 
         for attempt in range(retries + 1):
+            offset_db = float(cfg.inter_scenario_start_offset_db or 0)
+            bump_max = max(0, int(cfg.inter_scenario_start_bump_max or 0))
+            if (
+                attempt >= 2
+                and offset_db > 0
+                and bump_max > 0
+                and cfg.inter_scenario_olvl_dbm is not None
+            ):
+                bump_steps = min(attempt - 1, bump_max)
+                bumped_start = min(
+                    float(cfg.output_level_dbm),
+                    base_start_dbm + bump_steps * offset_db,
+                )
+                if bumped_start > run_cfg.sweep_start_dbm:
+                    run_cfg = replace(
+                        cfg,
+                        sweep_start_dbm=bumped_start,
+                        inter_scenario_olvl_dbm=bumped_start,
+                    )
+                    self._log_step(
+                        steps,
+                        "search_start_power_bumped",
+                        True,
+                        attempt=attempt + 1,
+                        base_start_dbm=base_start_dbm,
+                        start_power_dbm=bumped_start,
+                        bump_steps=bump_steps,
+                        offset_db=offset_db,
+                    )
+                    if persist:
+                        persist.log_event(
+                            "system",
+                            "search_start_power_bumped",
+                            payload={
+                                "attempt": attempt + 1,
+                                "base_start_dbm": base_start_dbm,
+                                "start_power_dbm": bumped_start,
+                                "bump_steps": bump_steps,
+                                "offset_db": offset_db,
+                            },
+                        )
+
             on_point = persist.record_point if persist else None
 
             async def before_step() -> None:
@@ -707,12 +754,12 @@ class SingleChannelRunner:
 
             try:
                 return await inst.measure_sensitivity(
-                    target_bler=cfg.target_bler,
-                    start_power=cfg.sweep_start_dbm,
-                    stop_power=cfg.sweep_stop_dbm,
-                    step=cfg.sweep_step_db,
-                    measurements_per_step=cfg.measurements_per_step,
-                    debounce_repeat_count=cfg.debounce_repeat_count,
+                    target_bler=run_cfg.target_bler,
+                    start_power=run_cfg.sweep_start_dbm,
+                    stop_power=run_cfg.sweep_stop_dbm,
+                    step=run_cfg.sweep_step_db,
+                    measurements_per_step=run_cfg.measurements_per_step,
+                    debounce_repeat_count=run_cfg.debounce_repeat_count,
                     on_point_recorded=on_point,
                     before_step=before_step if cfg.test_run_id else None,
                 )
@@ -758,11 +805,11 @@ class SingleChannelRunner:
                         ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
                     )
                 elif hasattr(inst, "set_cell_power"):
-                    await self._restore_cell_power_safe(inst, cfg)
+                    await self._restore_cell_power_safe(inst, run_cfg)
                 rec = await self._run_recovery(
                     phone,
                     inst,
-                    cfg,
+                    run_cfg,
                     failure_type="call_drop",
                     attempt=attempt,
                     persist=persist,
@@ -775,29 +822,29 @@ class SingleChannelRunner:
                     actions=rec.get("actions"),
                 )
                 if self._tech(cfg) == "WIFI":
-                    setup = self._build_setup(cfg)
+                    setup = self._build_setup(run_cfg)
                     assoc_timeout = float(
-                        cfg.wifi_association_timeout_s or cfg.wait_registration_s
+                        run_cfg.wifi_association_timeout_s or run_cfg.wait_registration_s
                     )
                     ap_ssid = str(
-                        cfg.wifi_ap_ssid
+                        run_cfg.wifi_ap_ssid
                         or getattr(inst, "_profile", {}).get("wifi_ap_ssid")
                         or "CMW-AP"
                     )
                     ap_sec = str(
-                        cfg.wifi_ap_security
+                        run_cfg.wifi_ap_security
                         or getattr(inst, "_profile", {}).get("wifi_ap_security")
                         or "open"
                     )
                     ap_pwd = str(
-                        cfg.wifi_ap_password
+                        run_cfg.wifi_ap_password
                         or getattr(inst, "_profile", {}).get("wifi_ap_password")
                         or ""
                     )
                     assoc_ok, _ = await self._ensure_wifi_association(
                         inst,
                         phone,
-                        cfg,
+                        run_cfg,
                         setup,
                         steps,
                         ap_ssid=ap_ssid,
@@ -809,7 +856,27 @@ class SingleChannelRunner:
                     )
                     if not assoc_ok:
                         raise RuntimeError("WiFi 关联超时：请确认 DUT 已连接 CMW500 SoftAP")
-                    await self._prepare_bler_measurement(inst, cfg, steps)
+                    if phone is not None:
+                        await lab_run_control.checkpoint(cfg.test_run_id)
+                        await self._apply_phone_scenario(
+                            phone,
+                            run_cfg,
+                            steps,
+                            persist,
+                            verify_before_sweep=True,
+                        )
+                        await self._ensure_wifi_association_after_scenario(
+                            inst,
+                            phone,
+                            run_cfg,
+                            setup,
+                            steps,
+                            ap_ssid=ap_ssid,
+                            ap_sec=ap_sec,
+                            ap_pwd=ap_pwd,
+                            timeout_s=assoc_timeout,
+                        )
+                    await self._prepare_bler_measurement(inst, run_cfg, steps)
                 else:
                     await self._start_measurement_call(inst, cfg, steps, phone, persist)
                     # GSM prepare 已在 Idle 完成；其它制式仍在接通后准备

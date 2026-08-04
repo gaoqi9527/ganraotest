@@ -8,10 +8,12 @@ import Compare from './pages/Compare';
 import LabWorkbench from './pages/LabWorkbench';
 import LabInstrumentStatus from './pages/LabInstrumentStatus';
 import SensitivityWorkbench from './pages/SensitivityWorkbench';
+import { ConfigTestLockProvider } from './context/ConfigTestLockContext';
 
 export default function App() {
   return (
-    <Routes>
+    <ConfigTestLockProvider>
+      <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<Navigate to="/config" replace />} />
         <Route path="/config" element={<TestConfig />} />
@@ -24,5 +26,6 @@ export default function App() {
         <Route path="/lab/sensitivity" element={<SensitivityWorkbench />} />
       </Route>
     </Routes>
+    </ConfigTestLockProvider>
   );
 }

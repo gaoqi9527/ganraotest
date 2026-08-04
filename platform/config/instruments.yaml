@@ -60,6 +60,13 @@ instruments:
       sensitivity_settle_s: 2.0
       sensitivity_fine_step_db: 0.2
       sensitivity_max_fine_steps: 5
+      # LTE SearchEngine 探底（仅 mt8821_lte；WCDMA/GSM/WiFi 各自 profile，不配即用驱动默认）
+      spike_probe_enabled: false
+      bler_gray_low: 0.04
+      bler_gray_high: 0.06
+      search_first_fail_retest: true
+      search_binary_threshold_db: 0.2
+      search_debounce_repeat_count: 3
       connection_check_timeout_s: 3.0
       bler_prepare:
         - "TESTPRM RX_SENS"

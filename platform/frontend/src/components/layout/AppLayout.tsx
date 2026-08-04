@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Layout, Menu } from 'antd';
+import { Layout, Menu, message } from 'antd';
 import {
   SettingOutlined,
 } from '@ant-design/icons';
+import { isConfigTestPath, useConfigTestLock } from '../../context/ConfigTestLockContext';
 
 const { Sider, Content, Footer } = Layout;
 
-const menuItems = [
+const baseMenuItems = [
   { key: '/config', icon: <SettingOutlined />, label: '测试配置 MT8821C' },
   { key: '/config-cmw500', icon: <SettingOutlined />, label: '测试配置 CMW500' },
 ];
@@ -16,8 +17,31 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const { lock } = useConfigTestLock();
 
   const isFullPage = location.pathname.startsWith('/monitor') || location.pathname.startsWith('/results');
+
+  const menuItems = useMemo(
+    () => baseMenuItems.map((item) => ({
+      ...item,
+      disabled: lock.active
+        && isConfigTestPath(item.key)
+        && item.key !== lock.source,
+    })),
+    [lock.active, lock.source],
+  );
+
+  const handleMenuClick = ({ key }: { key: string }) => {
+    if (
+      lock.active
+      && isConfigTestPath(key)
+      && key !== lock.source
+    ) {
+      message.warning('测试进行中，请勿切换测试配置页面');
+      return;
+    }
+    navigate(key);
+  };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
@@ -41,7 +65,7 @@ export default function AppLayout() {
             mode="inline"
             selectedKeys={[location.pathname]}
             items={menuItems}
-            onClick={({ key }) => navigate(key)}
+            onClick={handleMenuClick}
             style={{ borderRight: 0 }}
           />
         </Sider>
