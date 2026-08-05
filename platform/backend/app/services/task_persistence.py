@@ -20,6 +20,7 @@ from app.models import (
     TestPlan,
     TestResult,
     TestRun,
+    iso_utc,
     now_utc,
 )
 
@@ -458,7 +459,7 @@ def search_log_to_points(db: Session, task_record_id: int) -> list[dict[str, Any
             "link_lost": r.link_lost,
             "link_abort_reason": r.link_abort_reason,
             "fine_debounced": r.fine_debounced,
-            "measured_at": r.measured_at.isoformat() if r.measured_at else None,
+            "measured_at": iso_utc(r.measured_at),
         }
         if r.samples_json:
             try:

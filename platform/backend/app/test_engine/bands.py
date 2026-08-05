@@ -27,11 +27,14 @@ LTE_BANDS = [
     BandConfig("B12",  729.0,  699.0,  5095, 23130,  10.0, "FDD", "LTE"),
     BandConfig("B13",  746.0,  777.0,  5230, 23280,  10.0, "FDD", "LTE"),
     BandConfig("B17",  734.0,  704.0,  5750, 23800,  10.0, "FDD", "LTE"),
+    BandConfig("B18",  867.5,  822.5,  5925, 24075,   5.0, "FDD", "LTE"),
+    BandConfig("B19",  882.5,  837.5,  6075, 24225,   5.0, "FDD", "LTE"),
     BandConfig("B20",  791.0,  832.0,  6300, 24300,  20.0, "FDD", "LTE"),
     BandConfig("B25", 1930.0, 1850.0,  8365, 26365,  20.0, "FDD", "LTE"),
     BandConfig("B26",  859.0,  814.0,  8865, 26865,  15.0, "FDD", "LTE"),
     BandConfig("B28",  758.0,  703.0,  9435, 27585,  20.0, "FDD", "LTE"),
     BandConfig("B66", 2110.0, 1710.0, 66886, 132622, 20.0, "FDD", "LTE"),
+    BandConfig("B71",  634.4,  680.4,  68760, 133296,  5.0, "FDD", "LTE"),
 ]
 
 # LTE Bands (TDD)
@@ -39,6 +42,8 @@ LTE_TDD_BANDS = [
     BandConfig("B38", 2595.0, 2595.0, 38000, 38000, 20.0, "TDD", "LTE"),
     BandConfig("B40", 2350.0, 2350.0, 39150, 39150, 20.0, "TDD", "LTE"),
     BandConfig("B41", 2535.0, 2535.0, 40340, 40340, 20.0, "TDD", "LTE"),
+    BandConfig("B42", 3500.0, 3500.0, 42590, 42590, 10.0, "TDD", "LTE"),
+    BandConfig("B48", 3625.0, 3625.0, 55990, 55990, 10.0, "TDD", "LTE"),
 ]
 
 # NR Bands (FDD)

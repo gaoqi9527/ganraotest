@@ -26,13 +26,21 @@ from app.services.task_persistence import (
 )
 from app.test_engine.recovery import RecoveryContext, RecoveryEngine
 from app.test_engine.registration_wait import wait_for_cell_registration
-from app.test_engine.search.engine import LinkLostError
+from app.test_engine.search.engine import FirstPointFailError, LinkLostError
 from app.test_engine.wifi_association import (
     is_wifi_initial_association_error,
     is_wifi_link_lost_error,
     wifi_associate_dut,
     wifi_wait_association_w10,
 )
+
+# GSM：2=Paging, 3=Radio Link Establishing, 6=Termination（待接听）
+GSM_PAGING_CALLSTAT = frozenset({2, 3, 6})
+
+
+def default_link_lost_retries(technology: str | None) -> int:
+    """掉链后额外探底次数：LTE 默认 1（共 2 轮、1 次 Recovery），其它制式 3。"""
+    return 1 if str(technology or "LTE").upper() == "LTE" else 3
 
 
 @dataclass
@@ -73,7 +81,7 @@ class ChannelRunConfig:
     resume_task_id: int | None = None  # 续测：复用已有 TaskRecord
     clear_points_on_resume: bool = False
     recovery_profile: str = "default"
-    link_lost_retries: int = 3
+    link_lost_retries: int = 1  # LTE 默认；WCDMA/GSM/WiFi 创建时显式设为 3
     # 场景化单信道批次：将 TestConfig 的 phone_state 原样带入执行与续测。
     phone_state: dict[str, Any] = field(default_factory=dict)
     scenario_phone_states: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -185,25 +193,36 @@ class SingleChannelRunner:
         except (TypeError, ValueError):
             return False
 
-    async def _restore_cell_power_safe(self, inst, cfg: ChannelRunConfig) -> None:
-        """恢复场景起点或注册功率；GSM 通话中只写 OLVL。"""
+    async def _restore_cell_power_safe(
+        self,
+        inst,
+        cfg: ChannelRunConfig,
+        *,
+        registration: bool = False,
+    ) -> None:
+        """恢复 OLVL。registration=True 时强制回到注网功率（重连/重驻网）。"""
         if not hasattr(inst, "set_cell_power"):
             return
-        power_dbm = (
-            float(cfg.inter_scenario_olvl_dbm)
-            if cfg.inter_scenario_olvl_dbm is not None
-            else float(cfg.output_level_dbm)
-        )
+        if registration:
+            power_dbm = float(cfg.output_level_dbm)
+        else:
+            power_dbm = (
+                float(cfg.inter_scenario_olvl_dbm)
+                if cfg.inter_scenario_olvl_dbm is not None
+                else float(cfg.output_level_dbm)
+            )
         if self._tech(cfg) == "GSM":
-            await inst.set_cell_power(power_dbm, for_sweep=True)
+            await inst.set_cell_power(power_dbm, for_sweep=not registration)
             return
-        if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
+        if hasattr(inst, "apply_registration_power") and (
+            registration or self._tech(cfg) == "WCDMA"
+        ):
             await inst.apply_registration_power(
                 power_dbm,
                 ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
             )
             return
-        await inst.set_cell_power(power_dbm)
+        await inst.set_cell_power(power_dbm, for_sweep=not registration)
 
     def _build_setup(self, cfg: ChannelRunConfig) -> InstrumentSetup:
         tech = self._tech(cfg)
@@ -274,8 +293,8 @@ class SingleChannelRunner:
         for attempt in range(retries + 1):
             reuse_registration = cfg.reuse_registered_cell and attempt == 0
             if reuse_registration and hasattr(inst, "set_cell_power"):
-                # 上一个场景的下探可能已降到门限；先回退 OLVL（WCDMA 含 ILVL/BER_LIMIT）再切换场景。
-                await self._restore_cell_power_safe(inst, cfg)
+                # 上一场景探底可能已把 OLVL 拉很低；重驻网必须回到注网功率。
+                await self._restore_cell_power_safe(inst, cfg, registration=True)
                 self._log_step(
                     steps,
                     "restore_registration_power",
@@ -341,11 +360,99 @@ class SingleChannelRunner:
                     ftype = "attach_fail_instrument"
                 else:
                     ftype = "attach_fail_phone"
+                await self._restore_cell_power_safe(inst, cfg, registration=True)
                 rec = await self._run_recovery(phone, inst, cfg, failure_type=ftype, attempt=attempt, persist=persist)
                 self._log_step(steps, "attach_recovery", True, level=rec.get("level"), actions=rec.get("actions"))
             await asyncio.sleep(2.0)
         self._log_step(steps, "attach", False, error=last_err)
         raise RuntimeError(last_err)
+
+    async def _gsm_pending_incoming(
+        self,
+        inst,
+        phone: PhoneController | None,
+        cfg: ChannelRunConfig,
+    ) -> tuple[bool, int | None, str | None]:
+        """GSM：仪表已在 Paging/Establishing/Termination 时视为已有来电，可直接接听。
+
+        不能仅凭手机 ringing/active 判定——换信道前 end_call 后手机态可能残留，
+        若此时跳过 CALLSA，小区不会再次寻呼手机。
+        """
+        callstat: int | None = None
+        if hasattr(inst, "query_callstat"):
+            callstat, _ = await inst.query_callstat()
+        phone_state: str | None = None
+        if phone is not None:
+            try:
+                phone_state = await phone.get_voice_call_state()
+            except Exception:
+                phone_state = "unknown"
+        if self._is_connected_callstat(inst, cfg, callstat):
+            return False, callstat, phone_state
+        if callstat is not None and callstat in GSM_PAGING_CALLSTAT:
+            return True, callstat, phone_state
+        return False, callstat, phone_state
+
+    async def _try_gsm_answer_pending_call(
+        self,
+        inst,
+        cfg: ChannelRunConfig,
+        phone: PhoneController | None,
+        steps: list[dict],
+        *,
+        callstat_hint: int | None = None,
+        timeout_s: float = 45.0,
+    ) -> tuple[bool, int | None, list[str]]:
+        """GSM：不重发 CALLSA / 不重走驻网，直接接听已有来电至 Communication。"""
+        connected_codes = self._connected_codes(inst, cfg)
+        static = callstat_hint
+        if static is None and hasattr(inst, "query_callstat"):
+            static, _ = await inst.query_callstat()
+        if self._is_connected_callstat(inst, cfg, static):
+            self._log_step(
+                steps,
+                "gsm_answer_pending",
+                True,
+                callstatic=static,
+                action="already_connected",
+                technology="GSM",
+            )
+            if hasattr(inst, "start_bler_continuous"):
+                try:
+                    await inst.start_bler_continuous()
+                    self._log_step(steps, "ber_cont_post_call", True, technology="GSM")
+                except Exception:
+                    pass
+            return True, static, []
+
+        static, answer_actions = await self._answer_gsm_to_communication(
+            inst,
+            phone,
+            connected_codes,
+            timeout_s=timeout_s,
+        )
+        connected = self._is_connected_callstat(inst, cfg, static)
+        self._log_step(
+            steps,
+            "gsm_answer_pending",
+            connected,
+            callstatic=static,
+            answer_actions=answer_actions or None,
+            technology="GSM",
+        )
+        if connected and hasattr(inst, "start_bler_continuous"):
+            try:
+                await inst.start_bler_continuous()
+                self._log_step(steps, "ber_cont_post_call", True, technology="GSM")
+            except Exception as exc:
+                self._log_step(
+                    steps,
+                    "ber_cont_post_call",
+                    False,
+                    error=str(exc),
+                    technology="GSM",
+                )
+        return connected, static, answer_actions
 
     async def _answer_gsm_to_communication(
         self,
@@ -356,7 +463,7 @@ class SingleChannelRunner:
         timeout_s: float = 45.0,
     ) -> tuple[int | None, list[str]]:
         """GSM：CALLSA 后并行 ADB 接听，等到 CALLSTAT=Communication(7)。复用 G11 策略。"""
-        paging_codes = {2, 3, 6}
+        paging_codes = GSM_PAGING_CALLSTAT
         answer_actions: list[str] = []
         answer_round = 0
         saw_paging = False
@@ -431,6 +538,7 @@ class SingleChannelRunner:
         persist: ChannelTaskHandle | None = None,
         *,
         prepare_bler: bool = False,
+        allow_gsm_answer_existing: bool = False,
     ) -> None:
         retries = max(0, int(cfg.attach_retries))
         last_err = "Start Call 失败"
@@ -466,8 +574,20 @@ class SingleChannelRunner:
                     ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
                 )
                 self._log_step(steps, "ber_prepare_idle", True, technology=tech)
+            gsm_pending = False
+            if tech == "GSM" and phone is not None and allow_gsm_answer_existing:
+                gsm_pending, _, _ = await self._gsm_pending_incoming(inst, phone, cfg)
             if hasattr(inst, "start_call"):
-                await inst.start_call()
+                if gsm_pending:
+                    self._log_step(
+                        steps,
+                        "start_call",
+                        True,
+                        action="skipped_existing_incoming",
+                        technology=tech,
+                    )
+                else:
+                    await inst.start_call()
 
             static = None
             answer_actions: list[str] = []
@@ -517,6 +637,7 @@ class SingleChannelRunner:
             target_name = "Communication" if tech == "GSM" else ("Loop Mode" if tech == "WCDMA" else "Connected")
             last_err = f"Start Call 未进入 {target_name}，CALLSTAT={static}"
             if attempt < retries:
+                await self._restore_cell_power_safe(inst, cfg, registration=True)
                 rec = await self._run_recovery(
                     phone,
                     inst,
@@ -576,7 +697,7 @@ class SingleChannelRunner:
     ) -> None:
         """场景复用业务连接：若上一场景探底/切场景后掉到 Idle，自动回 OLVL 并重进 Connected。"""
         if hasattr(inst, "set_cell_power"):
-            await self._restore_cell_power_safe(inst, cfg)
+            await self._restore_cell_power_safe(inst, cfg, registration=True)
             self._log_step(
                 steps,
                 "restore_registration_power",
@@ -602,7 +723,9 @@ class SingleChannelRunner:
                 callstatic=static,
                 action="start_call_only",
             )
-            await self._start_measurement_call(inst, cfg, steps, phone, persist)
+            await self._start_measurement_call(
+                inst, cfg, steps, phone, persist, allow_gsm_answer_existing=True
+            )
             return
 
         # 0/1/None/其它：软重配当前信道后重驻网再 Start Call（不做 PRESET）。
@@ -617,13 +740,29 @@ class SingleChannelRunner:
             await inst.set_band(setup.band, int(setup.dl_channel), int(setup.ul_channel))
         if hasattr(inst, "set_bandwidth") and setup.bandwidth_mhz:
             await inst.set_bandwidth(float(setup.bandwidth_mhz))
-        if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
-            await inst.apply_registration_power(
-                float(cfg.output_level_dbm),
-                ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
+        if hasattr(inst, "set_cell_power"):
+            await self._restore_cell_power_safe(inst, cfg, registration=True)
+        if self._tech(cfg) == "GSM" and phone is not None:
+            has_pending, pending_callstat, _ = await self._gsm_pending_incoming(
+                inst, phone, cfg
             )
-        elif hasattr(inst, "set_cell_power"):
-            await self._restore_cell_power_safe(inst, cfg)
+            if has_pending:
+                connected, answered_stat, _ = await self._try_gsm_answer_pending_call(
+                    inst,
+                    cfg,
+                    phone,
+                    steps,
+                    callstat_hint=pending_callstat or static,
+                )
+                if connected:
+                    self._log_step(
+                        steps,
+                        "reuse_connected_call",
+                        True,
+                        callstatic=answered_stat,
+                        action="gsm_answer_pending",
+                    )
+                    return
         if hasattr(inst, "start_cell"):
             await inst.start_cell()
             await asyncio.sleep(2.0)
@@ -662,12 +801,15 @@ class SingleChannelRunner:
                 )
                 return
             if attached and self._is_registered_idle(inst, cfg, static):
-                await self._start_measurement_call(inst, cfg, steps, phone, persist)
+                await self._start_measurement_call(
+                    inst, cfg, steps, phone, persist, allow_gsm_answer_existing=True
+                )
                 return
             if not attached and phone is not None:
                 await phone.recover_network_registration()
             last_err = f"复用连接重驻网失败 CALLSTATIC={static}（尝试 {attempt + 1}/{retries + 1}）"
             if attempt < retries:
+                await self._restore_cell_power_safe(inst, cfg, registration=True)
                 await self._run_recovery(
                     phone,
                     inst,
@@ -695,57 +837,61 @@ class SingleChannelRunner:
         phone: PhoneController | None,
         persist: ChannelTaskHandle | None,
     ) -> SensitivityResult:
-        """探底；掉链时走 Recovery 并整轮重测（默认最多 4 轮）。"""
+        """探底；掉链时走 Recovery 并整轮重测（LTE 默认 2 轮，其它制式 4 轮）。"""
         if not hasattr(inst, "measure_sensitivity"):
             raise RuntimeError("仪表不支持 measure_sensitivity")
 
         retries = max(0, int(cfg.link_lost_retries))
         last_err: BaseException | None = None
         base_start_dbm = float(cfg.sweep_start_dbm)
-        run_cfg = cfg
+        offset_db = float(cfg.inter_scenario_start_offset_db or 0)
+        bump_cfg_max = max(0, int(cfg.inter_scenario_start_bump_max or 0))
+        can_bump = (
+            offset_db > 0
+            and bump_cfg_max > 0
+            and cfg.inter_scenario_olvl_dbm is not None
+        )
+        bump_max = max(3, bump_cfg_max) if can_bump else 0
+        bump_count = 0
+        attempt = 0
 
-        for attempt in range(retries + 1):
-            offset_db = float(cfg.inter_scenario_start_offset_db or 0)
-            bump_max = max(0, int(cfg.inter_scenario_start_bump_max or 0))
-            if (
-                attempt >= 2
-                and offset_db > 0
-                and bump_max > 0
-                and cfg.inter_scenario_olvl_dbm is not None
-            ):
-                bump_steps = min(attempt - 1, bump_max)
+        while attempt <= retries:
+            bumped_start = base_start_dbm
+            if can_bump and bump_count > 0:
                 bumped_start = min(
                     float(cfg.output_level_dbm),
-                    base_start_dbm + bump_steps * offset_db,
+                    base_start_dbm + bump_count * offset_db,
                 )
-                if bumped_start > run_cfg.sweep_start_dbm:
-                    run_cfg = replace(
-                        cfg,
-                        sweep_start_dbm=bumped_start,
-                        inter_scenario_olvl_dbm=bumped_start,
-                    )
-                    self._log_step(
-                        steps,
+            run_cfg = (
+                replace(
+                    cfg,
+                    sweep_start_dbm=bumped_start,
+                    inter_scenario_olvl_dbm=bumped_start,
+                )
+                if bumped_start > base_start_dbm
+                else cfg
+            )
+            if can_bump and bump_count > 0 and bumped_start > base_start_dbm:
+                self._log_step(
+                    steps,
+                    "search_start_power_bumped",
+                    True,
+                    bump_count=bump_count,
+                    base_start_dbm=base_start_dbm,
+                    start_power_dbm=bumped_start,
+                    offset_db=offset_db,
+                )
+                if persist:
+                    persist.log_event(
+                        "system",
                         "search_start_power_bumped",
-                        True,
-                        attempt=attempt + 1,
-                        base_start_dbm=base_start_dbm,
-                        start_power_dbm=bumped_start,
-                        bump_steps=bump_steps,
-                        offset_db=offset_db,
+                        payload={
+                            "bump_count": bump_count,
+                            "base_start_dbm": base_start_dbm,
+                            "start_power_dbm": bumped_start,
+                            "offset_db": offset_db,
+                        },
                     )
-                    if persist:
-                        persist.log_event(
-                            "system",
-                            "search_start_power_bumped",
-                            payload={
-                                "attempt": attempt + 1,
-                                "base_start_dbm": base_start_dbm,
-                                "start_power_dbm": bumped_start,
-                                "bump_steps": bump_steps,
-                                "offset_db": offset_db,
-                            },
-                        )
 
             on_point = persist.record_point if persist else None
 
@@ -762,9 +908,59 @@ class SingleChannelRunner:
                     debounce_repeat_count=run_cfg.debounce_repeat_count,
                     on_point_recorded=on_point,
                     before_step=before_step if cfg.test_run_id else None,
+                    skip_fine_on_first_fail_no_pass=can_bump,
                 )
             except asyncio.CancelledError:
                 raise
+            except FirstPointFailError as exc:
+                last_err = exc
+                self._log_step(
+                    steps,
+                    "search_first_point_fail",
+                    False,
+                    bump_count=bump_count,
+                    error=str(exc),
+                )
+                if persist:
+                    persist.log_event(
+                        "system",
+                        "search_first_point_fail",
+                        level="warning",
+                        payload={
+                            "bump_count": bump_count,
+                            "fail_power_dbm": (exc.fail_point or {}).get("power_dbm"),
+                            "fail_bler": (exc.fail_point or {}).get("bler"),
+                        },
+                    )
+                if can_bump and bump_count < bump_max:
+                    bump_count += 1
+                    if persist:
+                        persist.clear_search_points()
+                        persist.log_event(
+                            "system",
+                            "search_first_point_fail_bump",
+                            payload={
+                                "bump_count": bump_count,
+                                "offset_db": offset_db,
+                                "next_start_dbm": min(
+                                    float(cfg.output_level_dbm),
+                                    base_start_dbm + bump_count * offset_db,
+                                ),
+                            },
+                        )
+                    if hasattr(inst, "set_cell_power"):
+                        next_start = min(
+                            float(cfg.output_level_dbm),
+                            base_start_dbm + bump_count * offset_db,
+                        )
+                        bump_cfg = replace(
+                            cfg,
+                            sweep_start_dbm=next_start,
+                            inter_scenario_olvl_dbm=next_start,
+                        )
+                        await self._restore_cell_power_safe(inst, bump_cfg)
+                    continue
+                raise RuntimeError(str(exc)) from exc
             except Exception as exc:
                 if not self._is_link_lost_error(exc):
                     if persist and "超时" in str(exc):
@@ -792,6 +988,7 @@ class SingleChannelRunner:
                     )
                 if attempt >= retries:
                     raise
+                attempt += 1
                 if persist:
                     persist.clear_search_points()
                     persist.log_event(
@@ -799,19 +996,14 @@ class SingleChannelRunner:
                         "search_retry_after_link_lost",
                         payload={"attempt": attempt + 1, "max_attempts": retries + 1},
                     )
-                if hasattr(inst, "apply_registration_power") and self._tech(cfg) == "WCDMA":
-                    await inst.apply_registration_power(
-                        float(cfg.output_level_dbm),
-                        ber_limit_pct=round(float(cfg.target_bler) * 100.0, 4),
-                    )
-                elif hasattr(inst, "set_cell_power"):
-                    await self._restore_cell_power_safe(inst, run_cfg)
+                if hasattr(inst, "set_cell_power"):
+                    await self._restore_cell_power_safe(inst, cfg, registration=True)
                 rec = await self._run_recovery(
                     phone,
                     inst,
-                    run_cfg,
+                    cfg,
                     failure_type="call_drop",
-                    attempt=attempt,
+                    attempt=attempt - 1,
                     persist=persist,
                 )
                 self._log_step(
@@ -1371,7 +1563,12 @@ class SingleChannelRunner:
                         static, _ = await inst.query_callstat()
                     if not self._is_connected_callstat(inst, cfg, static):
                         await self._start_measurement_call(
-                            inst, cfg, steps, phone, persist
+                            inst,
+                            cfg,
+                            steps,
+                            phone,
+                            persist,
+                            allow_gsm_answer_existing=True,
                         )
                 await self._gsm_read_ber_before_scenario(inst, cfg, steps, persist)
                 if phone is not None:
@@ -1492,4 +1689,5 @@ def request_to_channel_config(name: str, req) -> ChannelRunConfig:
         wifi_ap_ssid=str(getattr(req, "wifi_ap_ssid", None) or "CMW-AP"),
         wifi_ap_security=str(getattr(req, "wifi_ap_security", None) or "open"),
         wifi_ap_password=str(getattr(req, "wifi_ap_password", None) or ""),
+        link_lost_retries=default_link_lost_retries(tech),
     )

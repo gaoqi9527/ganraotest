@@ -76,6 +76,15 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def iso_utc(dt: datetime | None) -> str | None:
+    """序列化 UTC 时间（SQLite 读出 naive 时按 UTC 处理）。"""
+    if not dt:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.isoformat(timespec="seconds")
+
+
 class Project(Base):
     __tablename__ = "projects"
 

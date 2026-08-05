@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models import EventLog, SearchLog, TaskRecord, TestRun, now_utc
+from app.models import EventLog, SearchLog, TaskRecord, TestRun, iso_utc, now_utc
 from app.services.export_service import ExportService
 from app.services.task_persistence import load_run_channel_config, log_run_event
 
@@ -141,7 +141,7 @@ def list_events(
                 "level": row.level,
                 "message": row.message,
                 "payload": payload,
-                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "created_at": iso_utc(row.created_at),
             }
         )
     return out

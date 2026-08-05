@@ -17,6 +17,7 @@ import {
 import { ReloadOutlined, ExperimentOutlined, DownloadOutlined } from '@ant-design/icons';
 import ReactECharts from 'echarts-for-react';
 import api from '../api/client';
+import { formatPlatformLocalTime } from '../lib/formatPlatformTime';
 
 const { Text, Title } = Typography;
 
@@ -375,7 +376,7 @@ export default function SensitivityWorkbench() {
       title: '时间',
       dataIndex: 'created_at',
       width: 170,
-      render: (t: string) => (t ? t.replace('T', ' ').slice(0, 19) : '-'),
+      render: (t: string) => formatPlatformLocalTime(t),
     },
     {
       title: '类型',
@@ -618,7 +619,7 @@ export default function SensitivityWorkbench() {
                   <Descriptions.Item label="类型">{kindTag(detail?.kind)}</Descriptions.Item>
                   <Descriptions.Item label="频段">{detail?.band}</Descriptions.Item>
                   <Descriptions.Item label="仪表">{detail?.instrument_id}</Descriptions.Item>
-                  <Descriptions.Item label="时间">{detail?.created_at}</Descriptions.Item>
+                  <Descriptions.Item label="时间">{formatPlatformLocalTime(detail?.created_at)}</Descriptions.Item>
                   {detail?.test_run_id && (
                     <Descriptions.Item label="TestRun">
                       <Text copyable={{ text: detail.test_run_id }}>{detail.test_run_id.slice(0, 8)}…</Text>

@@ -808,6 +808,7 @@ class MT8821C(BaseCallBox):
         floor_dbm: float,
         coarse_step: float,
         debounce_repeat_count: int,
+        skip_fine_on_first_fail_no_pass: bool = False,
     ) -> SearchConfig:
         """从 scpi_profile 组装 SearchConfig；未配置的项保持各制式原有默认行为。"""
         profile = self._profile
@@ -847,6 +848,7 @@ class MT8821C(BaseCallBox):
             spike_jump_min=float(profile.get("spike_jump_min", 0.30)),
             spike_same_power_retries=int(profile.get("spike_same_power_retries", 2)),
             max_spike_revokes=int(profile.get("max_spike_revokes", 5)),
+            skip_fine_on_first_fail_no_pass=skip_fine_on_first_fail_no_pass,
         )
 
     async def measure_sensitivity(
@@ -860,6 +862,7 @@ class MT8821C(BaseCallBox):
         progress_callback=None,
         on_point_recorded=None,
         before_step=None,
+        skip_fine_on_first_fail_no_pass: bool = False,
     ) -> SensitivityResult:
         mode = str(self._profile.get("sensitivity_mode", "bler")).lower()
         if mode == "throughput":
@@ -921,6 +924,7 @@ class MT8821C(BaseCallBox):
             floor_dbm=floor_dbm,
             coarse_step=coarse_step,
             debounce_repeat_count=debounce_repeat_count,
+            skip_fine_on_first_fail_no_pass=skip_fine_on_first_fail_no_pass,
         )
         repeat_count = search_config.debounce_repeat_count
 

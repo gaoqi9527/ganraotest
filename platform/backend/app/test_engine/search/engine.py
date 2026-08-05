@@ -32,6 +32,8 @@ class SearchConfig:
     spike_jump_min: float = 0.30
     spike_same_power_retries: int = 2
     max_spike_revokes: int = 5
+    # 首点 FAIL 且无 PASS：确认一次后仍 FAIL 则跳过精扫，交由上层加码起扫功率。
+    skip_fine_on_first_fail_no_pass: bool = False
 
 
 @dataclass
@@ -51,6 +53,14 @@ class SearchResult:
 
 class LinkLostError(RuntimeError):
     """探底过程中 UE 掉链或发射功率过低，测量无效。"""
+
+
+class FirstPointFailError(RuntimeError):
+    """首点 FAIL 且无 PASS：确认复测后仍 FAIL，需上层调整起扫功率。"""
+
+    def __init__(self, message: str, *, fail_point: dict | None = None):
+        super().__init__(message)
+        self.fail_point = fail_point or {}
 
 
 class SearchEngine:
@@ -413,6 +423,14 @@ class SearchEngine:
             )
             sweep_data.extend(extra)
         else:
+            fail_ref = confirmed_fail or fail_point
+            if cfg.skip_fine_on_first_fail_no_pass and fail_ref:
+                raise FirstPointFailError(
+                    "首点 FAIL 且无 PASS，无法确定灵敏度"
+                    f"（{fail_ref.get('power_dbm')} dBm "
+                    f"PER={fail_ref.get('bler')}）",
+                    fail_point=fail_ref,
+                )
             best_pass, extra, last_bler = await self._fine_search(
                 measure_at_power,
                 debounced,
@@ -432,11 +450,14 @@ class SearchEngine:
                 reason = self._link_abort_reason(fail_ref) or "链路失效"
                 raise LinkLostError(f"探底中链路失效: {reason}")
             if pass_point is None and fail_ref:
-                raise LinkLostError(
+                msg = (
                     "首点 FAIL 且无 PASS，无法确定灵敏度"
                     f"（{fail_ref.get('power_dbm')} dBm "
                     f"PER={fail_ref.get('bler')}）"
                 )
+                if cfg.skip_fine_on_first_fail_no_pass:
+                    raise FirstPointFailError(msg, fail_point=fail_ref)
+                raise LinkLostError(msg)
 
         sensitivity = (
             round(float(best_pass["power_dbm"]), 1) if best_pass else cfg.lower_limit

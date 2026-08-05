@@ -46,6 +46,7 @@ from app.services.task_persistence import (
 from app.test_engine.channel_runner import (
     ChannelRunConfig,
     SingleChannelRunner,
+    default_link_lost_retries,
     request_to_channel_config,
 )
 from app.test_engine.wifi_association import (
@@ -636,7 +637,10 @@ class MatrixChannelBatchRequest(BaseModel):
         if len(references) != 1 or references[0].name != "screen_off":
             raise ValueError("矩阵测试必须且只能包含 screen_off 作为基准态")
         self.matrix_scenario_retries = max(1, int(self.matrix_scenario_retries))
-        self.inter_scenario_start_bump_max = max(0, int(self.inter_scenario_start_bump_max))
+        bump_max = max(0, int(self.inter_scenario_start_bump_max))
+        if bump_max > 0 and float(self.inter_scenario_start_offset_db or 0) > 0:
+            bump_max = max(3, bump_max)
+        self.inter_scenario_start_bump_max = bump_max
         return self
 
 
@@ -1250,6 +1254,7 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
             debounce_repeat_count=int(req.debounce_repeat_count),
             wait_registration_s=float(req.wait_registration_s),
             recovery_profile=req.recovery_profile,
+            link_lost_retries=default_link_lost_retries(tech),
             stabilisation_delay_s=max(0.0, float(req.stabilisation_delay_s)),
             technology=tech,
             test_loop_mode=str(req.test_loop_mode or "MODE1"),
@@ -3423,6 +3428,43 @@ async def _ensure_matrix_channel_connected(
         "technology": cfg.technology,
     }
 
+    # GSM 换 band/channel：仅当仪表已在 Paging(2/3/6) 时直接接听；否则走 Start Call(CALLSA)
+    if runner._tech(cfg) == "GSM" and phone is not None:
+        has_pending, pending_callstat, phone_state = await runner._gsm_pending_incoming(
+            inst, phone, cfg
+        )
+        if has_pending:
+            steps: list[dict[str, Any]] = []
+            connected, answered_stat, answer_actions = await runner._try_gsm_answer_pending_call(
+                inst,
+                cfg,
+                phone,
+                steps,
+                callstat_hint=pending_callstat or static,
+            )
+            state.update(
+                {
+                    "action": "gsm_answer_pending_incoming",
+                    "callstatic": answered_stat,
+                    "callstat": answered_stat,
+                    "connected": connected,
+                    "phone_state": phone_state,
+                    "answer_actions": answer_actions,
+                    "steps": steps,
+                }
+            )
+            if test_run_id:
+                if connected:
+                    registration_log("GSM 换信道：检测到来电，已直接接听", state)
+                else:
+                    registration_log(
+                        "GSM 换信道：来电接听未成功，继续重驻网",
+                        state,
+                        level="warning",
+                    )
+            if connected:
+                return True, state
+
     if runner._is_connected_callstat(inst, cfg, static):
         state["action"] = "keep_connected"
         return True, state
@@ -3531,6 +3573,23 @@ def _matrix_task_obtained_sensitivity(result: Any) -> bool:
         and getattr(result, "ok", False)
         and getattr(result, "sensitivity", None) is not None
     )
+
+
+def _is_first_point_fail_error(error: str | None) -> bool:
+    return bool(error and "首点 FAIL" in error)
+
+
+def _matrix_search_bump_count(steps: list[dict] | None) -> int:
+    """单次探底 attempt 内已执行的首点加码次数（search_start_power_bumped）。"""
+    mx = 0
+    for step in steps or []:
+        if step.get("step") in {
+            "search_start_power_bumped",
+            "search_first_point_fail",
+            "search_first_point_fail_bump",
+        }:
+            mx = max(mx, int(step.get("bump_count") or 0))
+    return mx
 
 
 async def _run_matrix_channel_batch_bg(
@@ -3653,6 +3712,9 @@ async def _run_matrix_channel_batch_bg(
                 debounce_repeat_count=int(req.debounce_repeat_count),
                 wait_registration_s=float(req.wait_registration_s),
                 recovery_profile=req.recovery_profile,
+                link_lost_retries=default_link_lost_retries(
+                    str(req.technology or task.get("technology") or "LTE")
+                ),
                 stabilisation_delay_s=max(0.0, float(req.stabilisation_delay_s)),
                 scenario=str(task["scenario"]),
                 is_reference=bool(task.get("is_reference")),
@@ -3697,9 +3759,47 @@ async def _run_matrix_channel_batch_bg(
             task_succeeded = False
             scenario_attempt = 0
             setup_error: str | None = None
+            base_scenario_start_dbm = scenario_start_dbm
+            inter_scenario_bump_extra = 0
 
             for scenario_attempt in range(1, max_scenario_retries + 1):
                 await lab_run_control.checkpoint(test_run_id)
+                if (
+                    previous_final_point is not None
+                    and inter_scenario_bump_extra > 0
+                    and offset_db > 0
+                ):
+                    bumped_scenario_start = min(
+                        float(req.instrument.output_level_dbm),
+                        base_scenario_start_dbm
+                        + inter_scenario_bump_extra * offset_db,
+                    )
+                    cfg = replace(
+                        cfg,
+                        sweep_start_dbm=bumped_scenario_start,
+                        inter_scenario_olvl_dbm=bumped_scenario_start,
+                    )
+                    db = SessionLocal()
+                    try:
+                        log_run_event(
+                            db,
+                            test_run_id,
+                            "system",
+                            "matrix_scenario_start_power_bumped",
+                            payload={
+                                "band": task["band"],
+                                "dl_channel": task["dl_channel"],
+                                "ul_channel": task["ul_channel"],
+                                "scenario": task["scenario"],
+                                "attempt": scenario_attempt,
+                                "base_start_dbm": base_scenario_start_dbm,
+                                "start_power_dbm": bumped_scenario_start,
+                                "bump_extra": inter_scenario_bump_extra,
+                                "offset_db": offset_db,
+                            },
+                        )
+                    finally:
+                        db.close()
                 if scenario_attempt > 1:
                     db = SessionLocal()
                     try:
@@ -3870,6 +3970,12 @@ async def _run_matrix_channel_batch_bg(
                     )
                 finally:
                     db.close()
+
+                if _is_first_point_fail_error(getattr(result, "error", None)):
+                    bumps_used = _matrix_search_bump_count(
+                        getattr(result, "steps", None) or []
+                    )
+                    inter_scenario_bump_extra += max(1, bumps_used + 1)
 
                 if tech == "WIFI":
                     force_reconnect = True

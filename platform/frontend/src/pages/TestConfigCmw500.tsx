@@ -3,6 +3,8 @@ import { Card, Collapse, Descriptions, Form, Select, Button, message, Space, Che
 import { ApiOutlined, CaretRightOutlined, DisconnectOutlined, DownloadOutlined, PauseCircleOutlined, PlayCircleOutlined, ReloadOutlined, SaveOutlined, StopOutlined } from '@ant-design/icons';
 import api from '../api/client';
 import { downloadSensitivityExport } from '../lib/downloadSensitivityExport';
+import { formatPlatformLocalTime } from '../lib/formatPlatformTime';
+import { differenceBaselineScenario, differenceColumnTitle } from '../lib/scenarioDifference';
 import ExportPathPicker from '../components/ExportPathPicker';
 import { useConfigTestPageLock } from '../hooks/useConfigTestPageLock';
 import {
@@ -827,15 +829,13 @@ export default function TestConfigCmw500() {
         });
         const summaryRows = Array.from(summaryByChannel.values());
         summaryRows.forEach((summary) => {
-          const screenOffPower = summary.screen_off;
           scenarios.forEach((scenario) => {
+            const baseline = differenceBaselineScenario(scenario);
+            if (!baseline) return;
             const power = summary[scenario];
-            if (
-              scenario !== 'screen_off'
-              && typeof power === 'number'
-              && typeof screenOffPower === 'number'
-            ) {
-              summary[`${scenario}_difference`] = Number((power - screenOffPower).toFixed(2));
+            const baselinePower = summary[baseline];
+            if (typeof power === 'number' && typeof baselinePower === 'number') {
+              summary[`${scenario}_difference`] = Number((power - baselinePower).toFixed(2));
             }
           });
         });
@@ -1588,13 +1588,13 @@ export default function TestConfigCmw500() {
                     width: 140,
                     render: (value?: number) => value === undefined ? '-' : value.toFixed(2),
                   };
-                  if (scenario === 'screen_off') {
+                  if (differenceBaselineScenario(scenario) === null) {
                     return [scenarioColumn];
                   }
                   return [
                     scenarioColumn,
                     {
-                      title: `${scenario} 相对灭屏差值(dB)`,
+                      title: differenceColumnTitle(scenario),
                       dataIndex: `${scenario}_difference`,
                       width: 180,
                       render: (value?: number) => value === undefined ? '-' : value.toFixed(2),
@@ -1628,7 +1628,7 @@ export default function TestConfigCmw500() {
                     title: '系统时间',
                     dataIndex: 'systemTime',
                     width: 190,
-                    render: (value: string) => value ? value.replace('T', ' ').replace(/\.\d+/, '') : '-',
+                    render: (value: string) => formatPlatformLocalTime(value),
                   },
                   {
                     title: '类型',

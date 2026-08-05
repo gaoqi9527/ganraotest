@@ -13,6 +13,29 @@ from app.models import EventLog, SearchLog, TestRun, TestResult, TaskRecord
 from app.services.app_settings import get_export_dir
 from app.services.task_persistence import search_log_to_points
 
+# 以下场景在 Excel / 汇总表中相对亮屏(screen_on)计算差值，其余相对灭屏(screen_off)。
+SCREEN_ON_DIFFERENCE_SCENARIOS = frozenset({
+    "cpu_stress",
+    "front_camera",
+    "rear_camera",
+    "wide_preview",
+    "tele_preview",
+})
+
+
+def difference_baseline_scenario(scenario: str) -> str | None:
+    if scenario == "screen_off":
+        return None
+    if scenario in SCREEN_ON_DIFFERENCE_SCENARIOS:
+        return "screen_on"
+    return "screen_off"
+
+
+def difference_column_label(scenario: str) -> str:
+    if scenario in SCREEN_ON_DIFFERENCE_SCENARIOS:
+        return f"{scenario} 相对亮屏差值(dB)"
+    return f"{scenario} 相对灭屏差值(dB)"
+
 
 class ExportService:
     """Generate formatted Excel workbooks from test results."""
@@ -29,7 +52,7 @@ class ExportService:
 
     @staticmethod
     def _desense_difference_fill(diff: float) -> PatternFill | None:
-        """相对灭屏差值着色：绿 (-2,2)，黄 (-4,-2]∪[2,4)，红 ≤-4 或 ≥4。"""
+        """场景相对基准差值着色：绿 (-2,2)，黄 (-4,-2]∪[2,4)，红 ≤-4 或 ≥4。"""
         if diff > -2 and diff < 2:
             return ExportService.PASS_FILL
         if (-4 < diff <= -2) or (2 <= diff < 4):
@@ -170,20 +193,21 @@ class ExportService:
         headers = ["band", "dl_channel"]
         for scenario in scenarios:
             headers.append(scenario)
-            if scenario != "screen_off":
-                headers.append(f"{scenario} 相对灭屏差值(dB)")
+            if difference_baseline_scenario(scenario) is not None:
+                headers.append(difference_column_label(scenario))
         self._write_header_row(ws, headers)
 
         for (band, dl_channel), powers in rows_by_channel.items():
             values: list[str | int | float] = [band, dl_channel]
-            screen_off_power = powers.get("screen_off")
             for scenario in scenarios:
                 power = powers.get(scenario)
                 values.append("" if power is None else power)
-                if scenario != "screen_off":
+                baseline_key = difference_baseline_scenario(scenario)
+                if baseline_key is not None:
+                    baseline_power = powers.get(baseline_key)
                     difference = (
-                        round(power - screen_off_power, 2)
-                        if power is not None and screen_off_power is not None
+                        round(power - baseline_power, 2)
+                        if power is not None and baseline_power is not None
                         else ""
                     )
                     values.append(difference)
@@ -192,7 +216,7 @@ class ExportService:
             for col_idx, header in enumerate(headers, start=1):
                 cell = ws.cell(row=row_idx, column=col_idx)
                 cell.border = self.THIN_BORDER
-                if "相对灭屏差值" not in header:
+                if "差值(dB)" not in header:
                     continue
                 value = cell.value
                 if isinstance(value, (int, float)):
@@ -306,7 +330,13 @@ class ExportService:
 
     @staticmethod
     def _format_time(value) -> str:
-        return value.isoformat(timespec="seconds") if value else ""
+        if not value:
+            return ""
+        from datetime import timezone
+
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
     @staticmethod
     def _set_column_widths(ws, widths: list[int]) -> None:

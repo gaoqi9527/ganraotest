@@ -3,6 +3,7 @@ import { Card, Row, Col, Table, Button, Tag, message } from 'antd';
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import api from '../api/client';
+import { formatPlatformLocalTime } from '../lib/formatPlatformTime';
 
 const statusMap: Record<string, { color: string; label: string }> = {
   completed: { color: 'green', label: '已完成' },
@@ -46,7 +47,7 @@ export default function Dashboard() {
   useEffect(() => { fetchData(); }, []);
 
   const columns = [
-    { title: '时间', dataIndex: 'created_at', key: 'time', render: (v: string) => v ? new Date(v).toLocaleString('zh-CN') : '-' },
+    { title: '时间', dataIndex: 'created_at', key: 'time', render: (v: string) => formatPlatformLocalTime(v) },
     { title: '手机', dataIndex: 'phone_serial', key: 'phone' },
     { title: '综测仪', dataIndex: 'callbox_name', key: 'callbox' },
     { title: '状态', dataIndex: 'status', key: 'status', render: (s: string) => {
