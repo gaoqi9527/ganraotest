@@ -26,7 +26,7 @@ def repo_root() -> Path:
 
 
 def user_data_dir() -> Path:
-    """Writable app data (SQLite DB, lab session JSON)."""
+    """Writable app config (app_settings.json only in normal use)."""
     override = os.environ.get("DESENSE_USER_DATA_DIR")
     if override:
         return Path(override)
@@ -59,8 +59,19 @@ def bandlist_dir() -> Path:
 
 
 def lab_sessions_dir() -> Path:
-    path = user_data_dir() / "lab_sessions"
+    from app.services.app_settings import runtime_files_dir
+
+    path = runtime_files_dir() / "lab_sessions"
     path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def database_path() -> Path:
+    from app.services.app_settings import database_file_path, migrate_legacy_database
+
+    path = database_file_path()
+    migrate_legacy_database(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
@@ -68,12 +79,8 @@ def database_url() -> str:
     override = os.environ.get("DESENSE_DATABASE_URL")
     if override:
         return override
-    if is_frozen():
-        db_dir = user_data_dir()
-        db_dir.mkdir(parents=True, exist_ok=True)
-        db_path = db_dir / "desense_test.db"
-        return f"sqlite:///{db_path.as_posix()}"
-    return "sqlite:///./desense_test.db"
+    db_path = database_path()
+    return f"sqlite:///{db_path.as_posix()}"
 
 
 def emc_apk_path() -> Path:

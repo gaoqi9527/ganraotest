@@ -1,4 +1,4 @@
-# -*- mode: python ; coding: utf-8 -*-
+﻿# -*- mode: python ; coding: utf-8 -*-
 """PyInstaller spec for Desense Platform desktop app."""
 
 from pathlib import Path
@@ -62,17 +62,29 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name="DesensePlatform6",
+    name="DS_Platform_V3",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=False,
+    console=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
 )
+
+
+
+
+
+
+
+
+
+
+
+

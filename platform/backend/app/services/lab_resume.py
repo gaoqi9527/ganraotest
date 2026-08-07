@@ -116,16 +116,26 @@ def list_events(
     test_run_id: str | None = None,
     task_record_id: int | None = None,
     limit: int = 200,
+    since_id: int = 0,
 ) -> list[dict[str, Any]]:
     """查询 event_log（recovery / system / instrument）。"""
-    q = db.query(EventLog).order_by(EventLog.id.desc())
-    if test_run_id:
-        q = q.filter(EventLog.test_run_id == test_run_id)
-    if task_record_id is not None:
-        q = q.filter(EventLog.task_record_id == task_record_id)
-    rows = q.limit(max(1, min(limit, 1000))).all()
+    if since_id > 0:
+        q = db.query(EventLog).filter(EventLog.id > int(since_id)).order_by(EventLog.id.asc())
+        if test_run_id:
+            q = q.filter(EventLog.test_run_id == test_run_id)
+        if task_record_id is not None:
+            q = q.filter(EventLog.task_record_id == task_record_id)
+        rows = q.limit(max(1, min(limit, 1000))).all()
+    else:
+        q = db.query(EventLog).order_by(EventLog.id.desc())
+        if test_run_id:
+            q = q.filter(EventLog.test_run_id == test_run_id)
+        if task_record_id is not None:
+            q = q.filter(EventLog.task_record_id == task_record_id)
+        rows = q.limit(max(1, min(limit, 1000))).all()
+        rows = list(reversed(rows))
     out: list[dict[str, Any]] = []
-    for row in reversed(rows):
+    for row in rows:
         payload = None
         if row.payload_json:
             try:

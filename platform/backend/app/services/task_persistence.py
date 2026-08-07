@@ -437,14 +437,17 @@ def start_channel_task(
     return handle
 
 
-def search_log_to_points(db: Session, task_record_id: int) -> list[dict[str, Any]]:
-    """从 search_log 重建 sweep 点列表。"""
-    rows = (
-        db.query(SearchLog)
-        .filter_by(task_record_id=task_record_id)
-        .order_by(SearchLog.seq)
-        .all()
-    )
+def search_log_to_points(
+    db: Session,
+    task_record_id: int,
+    *,
+    since_seq: int = 0,
+) -> list[dict[str, Any]]:
+    """从 search_log 重建 sweep 点列表；since_seq>0 时仅返回新增点（长跑轮询省内存）。"""
+    query = db.query(SearchLog).filter_by(task_record_id=task_record_id)
+    if since_seq > 0:
+        query = query.filter(SearchLog.seq > int(since_seq))
+    rows = query.order_by(SearchLog.seq).all()
     out: list[dict[str, Any]] = []
     for r in rows:
         pt: dict[str, Any] = {

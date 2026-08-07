@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,7 @@ from app.runtime_paths import frontend_dist_dir
 from app.models import create_tables
 from app.models import SessionLocal
 from app.services.lab_resume import reset_all_stale_running_tasks
+from app.services.periodic_export import run_periodic_export_loop
 from app.api import api_router
 
 # Import driver modules to trigger @register decorators
@@ -32,7 +34,16 @@ async def lifespan(app: FastAPI):
             )
     finally:
         db.close()
-    yield
+    export_stop_event = asyncio.Event()
+    export_task = asyncio.create_task(
+        run_periodic_export_loop(export_stop_event),
+        name="desense-periodic-excel-export",
+    )
+    try:
+        yield
+    finally:
+        export_stop_event.set()
+        await export_task
 
 
 app = FastAPI(

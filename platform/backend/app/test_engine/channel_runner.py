@@ -95,6 +95,10 @@ class ChannelRunConfig:
     # 同信道后续场景：首点失败重试时的起扫功率加码步长（dB）与最大加码次数。
     inter_scenario_start_offset_db: float | None = None
     inter_scenario_start_bump_max: int = 0
+    # 矩阵长跑降温（持久化到 channel_config，供续测/日志引用）。
+    cooldown_enabled: bool = False
+    cooldown_every_channels: int = 10
+    cooldown_rest_minutes: float = 5.0
     # WiFi 矩阵：换标准强制手机重连；同标准换信道且仍关联则跳过 W9。
     wifi_skip_phone_connect: bool = False
     wifi_force_phone_reconnect: bool = False

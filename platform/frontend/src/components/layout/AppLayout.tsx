@@ -5,12 +5,15 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import { isConfigTestPath, useConfigTestLock } from '../../context/ConfigTestLockContext';
+import { hideCmw500Config } from '../../lib/featureFlags';
 
 const { Sider, Content, Footer } = Layout;
 
 const baseMenuItems = [
   { key: '/config', icon: <SettingOutlined />, label: '测试配置 MT8821C' },
-  { key: '/config-cmw500', icon: <SettingOutlined />, label: '测试配置 CMW500' },
+  ...(hideCmw500Config
+    ? []
+    : [{ key: '/config-cmw500', icon: <SettingOutlined />, label: '测试配置 CMW500' }]),
 ];
 
 export default function AppLayout() {

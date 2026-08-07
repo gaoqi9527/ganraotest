@@ -16,7 +16,7 @@ from app.instruments.setup import build_instrument_setup, build_wifi_instrument_
 from app.config import load_yaml_config
 from app.test_engine.band_checklist import get_checklist_scan_range
 from app.lab_sessions import get_session, list_sessions, save_session, update_session
-from app.models import SessionLocal, TestRun, now_utc, get_db
+from app.models import SessionLocal, TaskRecord, TestRun, now_utc, get_db
 from app.services.band_index import (
     build_matrix_tasks,
     load_band_index,
@@ -25,6 +25,13 @@ from app.services.band_index import (
 )
 from app.services.wifi_matrix import build_wifi_matrix_tasks, normalize_wifi_standard
 from app.services.lab_run_control import lab_run_control
+from app.services.active_run_store import (
+    clear_active_run,
+    format_run_progress_line,
+    read_active_run,
+    set_active_run,
+)
+from app.services.shutdown_flush import collect_flush_run_ids, flush_active_runs_to_excel
 from app.services.lab_resume import (
     finalize_lab_run,
     finalize_tasks_on_user_stop,
@@ -600,6 +607,10 @@ class MatrixChannelBatchRequest(BaseModel):
     inter_scenario_start_offset_db: float = 10.0
     # 重连后首点仍失败时，起扫功率每次再 + 偏移；0 表示不加码。
     inter_scenario_start_bump_max: int = 3
+    # 长跑降温：每完成 N 个信道的全部场景后，进入下一信道前灭屏休息若干分钟。
+    cooldown_enabled: bool = False
+    cooldown_every_channels: int = 10
+    cooldown_rest_minutes: float = 5.0
 
     @model_validator(mode="after")
     def _validate_matrix(self):
@@ -641,6 +652,9 @@ class MatrixChannelBatchRequest(BaseModel):
         if bump_max > 0 and float(self.inter_scenario_start_offset_db or 0) > 0:
             bump_max = max(3, bump_max)
         self.inter_scenario_start_bump_max = bump_max
+        if self.cooldown_enabled:
+            self.cooldown_every_channels = max(1, int(self.cooldown_every_channels))
+            self.cooldown_rest_minutes = max(1.0, float(self.cooldown_rest_minutes))
         return self
 
 
@@ -700,10 +714,19 @@ def get_band_index_api(technology: str = "LTE"):
 
 
 @router.get("/tasks/{task_id}/search-log")
-def get_task_search_log(task_id: int, db: Session = Depends(get_db)):
+def get_task_search_log(
+    task_id: int,
+    since_seq: int = 0,
+    db: Session = Depends(get_db),
+):
     """查询单个 Task 已落库的探底点（边测边存，可轮询）。"""
-    points = search_log_to_points(db, task_id)
-    return {"task_record_id": task_id, "count": len(points), "points": points}
+    points = search_log_to_points(db, task_id, since_seq=max(0, int(since_seq)))
+    return {
+        "task_record_id": task_id,
+        "count": len(points),
+        "since_seq": max(0, int(since_seq)),
+        "points": points,
+    }
 
 
 @router.get("/tasks/{task_id}/events")
@@ -714,10 +737,25 @@ def get_task_events(task_id: int, limit: int = 200, db: Session = Depends(get_db
 
 
 @router.get("/runs/{test_run_id}/events")
-def get_run_events(test_run_id: str, limit: int = 200, db: Session = Depends(get_db)):
+def get_run_events(
+    test_run_id: str,
+    limit: int = 200,
+    since_id: int = 0,
+    db: Session = Depends(get_db),
+):
     """查询 TestRun 级 event_log。"""
-    events = list_events(db, test_run_id=test_run_id, limit=limit)
-    return {"test_run_id": test_run_id, "count": len(events), "events": events}
+    events = list_events(
+        db,
+        test_run_id=test_run_id,
+        limit=limit,
+        since_id=max(0, int(since_id)),
+    )
+    return {
+        "test_run_id": test_run_id,
+        "count": len(events),
+        "since_id": max(0, int(since_id)),
+        "events": events,
+    }
 
 
 @router.get("/runs/resumable")
@@ -733,6 +771,62 @@ def get_lab_run_status(test_run_id: str, db: Session = Depends(get_db)):
         return get_run_status(db, test_run_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/runs/active")
+def get_active_lab_run(db: Session = Depends(get_db)):
+    """返回当前进行中的 lab 批次（active_run.txt + 控制状态）。"""
+    stored = read_active_run()
+    if not stored:
+        return {"active": False, "test_run_id": None}
+    test_run_id = str(stored.get("test_run_id") or "")
+    if not test_run_id:
+        return {"active": False, "test_run_id": None}
+    try:
+        status = get_run_status(db, test_run_id)
+    except ValueError:
+        clear_active_run(test_run_id)
+        return {"active": False, "test_run_id": None}
+    control = lab_run_control.get_control_state(test_run_id)
+    # TestRun.status 可能在进程被关闭后仍保留为 running；只有当前进程仍持有
+    # 未完成的 asyncio batch task 才是真正“正在执行”，否则应视为可续测批次。
+    is_active = bool(control.get("active"))
+    if not is_active:
+        clear_active_run(test_run_id)
+        return {"active": False, "test_run_id": test_run_id, "status": status.get("status")}
+    progress_line = format_run_progress_line(
+        {
+            **status,
+            "paused": control.get("paused"),
+        }
+    )
+    return {
+        "active": True,
+        "test_run_id": test_run_id,
+        "instrument_id": stored.get("instrument_id") or status.get("instrument_id"),
+        "phone_serial": stored.get("phone_serial") or status.get("phone_serial"),
+        "started_at": stored.get("started_at") or status.get("started_at"),
+        "status": status.get("status"),
+        "paused": control.get("paused"),
+        "task_summary": status.get("task_summary"),
+        "incomplete_count": status.get("incomplete_count"),
+        "progress_line": progress_line,
+        "poll_url": f"/api/lab/runs/{test_run_id}/status",
+        "stop_url": f"/api/lab/runs/{test_run_id}/stop",
+    }
+
+
+@router.post("/shutdown-flush")
+def shutdown_flush_lab_exports(db: Session = Depends(get_db)):
+    """进程退出前：将进行中批次当前数据快照保存为 Excel（不停止测试）。"""
+    run_ids = collect_flush_run_ids()
+    saved_paths = flush_active_runs_to_excel(db)
+    return {
+        "ok": True,
+        "run_ids": run_ids,
+        "saved_paths": saved_paths,
+        "saved_count": len(saved_paths),
+    }
 
 
 @router.get("/runs/{test_run_id}/control")
@@ -837,9 +931,16 @@ async def resume_lab_run(test_run_id: str, req: LabResumeRequest | None = None):
         run.last_resume_at = now_utc()
         db.commit()
         instrument_id = run.callbox_name
+        phone_serial = run.phone_serial or ""
     finally:
         db.close()
 
+    set_active_run(
+        test_run_id,
+        instrument_id=instrument_id or "",
+        phone_serial=phone_serial,
+        source="resume",
+    )
     asyncio.create_task(
         _resume_lab_run_bg(
             test_run_id,
@@ -1261,6 +1362,9 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
             scenario_phone_states={
                 scenario.name: dict(scenario.phone_state) for scenario in req.scenarios
             },
+            cooldown_enabled=bool(req.cooldown_enabled),
+            cooldown_every_channels=int(req.cooldown_every_channels),
+            cooldown_rest_minutes=float(req.cooldown_rest_minutes),
             test_run_id=test_run_id,
             finalize_run=False,
             run_notes=notes,
@@ -1277,6 +1381,9 @@ async def start_matrix_channel_batch(name: str, req: MatrixChannelBatchRequest):
                 "bands": [str(b).upper() for b in req.bands],
                 "task_count": len(matrix_tasks),
                 "scenarios": [scenario.model_dump() for scenario in req.scenarios],
+                "cooldown_enabled": bool(req.cooldown_enabled),
+                "cooldown_every_channels": int(req.cooldown_every_channels),
+                "cooldown_rest_minutes": float(req.cooldown_rest_minutes),
                 "preview": matrix_tasks[:8],
             },
         )
@@ -2838,6 +2945,7 @@ async def _resume_lab_run_bg(
         )
     finally:
         db.close()
+    clear_active_run(test_run_id)
 
 
 async def _apply_user_stop_cleanup(
@@ -2891,8 +2999,14 @@ async def _finalize_lab_batch_run(
                 phone_serial,
                 output_level_dbm,
             )
-            task_count = sum(1 for item in results if item.get("task_record_id") is not None)
-            if task_count:
+            has_tasks = (
+                db.query(TestRun)
+                .filter_by(id=test_run_id)
+                .first()
+                is not None
+                and db.query(TaskRecord).filter_by(test_run_id=test_run_id).count() > 0
+            )
+            if has_tasks:
                 finalize_lab_run(db, test_run_id)
             run = db.query(TestRun).filter_by(id=test_run_id).first()
             if run:
@@ -3592,6 +3706,109 @@ def _matrix_search_bump_count(steps: list[dict] | None) -> int:
     return mx
 
 
+async def _matrix_phone_cooldown_rest(
+    *,
+    phone_serial: str,
+    rest_minutes: float,
+    test_run_id: str,
+    completed_channels: int,
+    next_band: str,
+    next_dl: int,
+    next_ul: int,
+) -> None:
+    """每 N 信道完成后：停止 APK 场景、灭屏休息，再进入下一信道探底。"""
+    rest_s = max(60.0, float(rest_minutes) * 60.0)
+    serial = str(phone_serial or "").strip()
+    if serial:
+        try:
+            phone = PhoneController(serial)
+            await phone.stop_all_scenarios()
+            await phone.screen_off()
+        except Exception as exc:
+            db = SessionLocal()
+            try:
+                log_run_event(
+                    db,
+                    test_run_id,
+                    "system",
+                    "matrix_cooldown_phone_error",
+                    level="warning",
+                    payload={"error": str(exc)},
+                    force=True,
+                )
+            finally:
+                db.close()
+
+    db = SessionLocal()
+    try:
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "matrix_cooldown_started",
+            payload={
+                "completed_channels": completed_channels,
+                "rest_minutes": float(rest_minutes),
+                "rest_seconds": int(rest_s),
+                "next_band": next_band,
+                "next_dl_channel": next_dl,
+                "next_ul_channel": next_ul,
+            },
+            force=True,
+        )
+    finally:
+        db.close()
+
+    import time
+
+    deadline = time.monotonic() + rest_s
+    last_logged_min = -1
+    while True:
+        await lab_run_control.checkpoint(test_run_id)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        await asyncio.sleep(min(5.0, remaining))
+        elapsed_s = rest_s - max(0.0, remaining)
+        elapsed_min = int(elapsed_s // 60)
+        if elapsed_min > last_logged_min:
+            last_logged_min = elapsed_min
+            db = SessionLocal()
+            try:
+                log_run_event(
+                    db,
+                    test_run_id,
+                    "system",
+                    "matrix_cooldown_progress",
+                    payload={
+                        "elapsed_minutes": elapsed_min,
+                        "remaining_seconds": int(max(0.0, remaining)),
+                    },
+                    force=True,
+                )
+            finally:
+                db.close()
+
+    db = SessionLocal()
+    try:
+        log_run_event(
+            db,
+            test_run_id,
+            "system",
+            "matrix_cooldown_done",
+            payload={
+                "completed_channels": completed_channels,
+                "rest_minutes": float(rest_minutes),
+                "next_band": next_band,
+                "next_dl_channel": next_dl,
+                "next_ul_channel": next_ul,
+            },
+            force=True,
+        )
+    finally:
+        db.close()
+
+
 async def _run_matrix_channel_batch_bg(
     name: str,
     req: MatrixChannelBatchRequest,
@@ -3633,6 +3850,7 @@ async def _run_matrix_channel_batch_bg(
         wifi_force_full_setup = False
         wifi_channels_blocked: set[tuple[str, int, int]] = set()
         wifi_channel_sweep_ok: set[tuple[str, int, int]] = set()
+        completed_channels = 0
         tech = str(req.technology or "LTE").strip().upper()
         for task in matrix_tasks:
             await lab_run_control.checkpoint(test_run_id)
@@ -3641,6 +3859,25 @@ async def _run_matrix_channel_batch_bg(
                 int(task["dl_channel"]),
                 int(task["ul_channel"]),
             )
+            if current_key is not None and channel_key != current_key:
+                completed_channels += 1
+                every_n = max(1, int(req.cooldown_every_channels))
+                if (
+                    req.cooldown_enabled
+                    and completed_channels > 0
+                    and completed_channels % every_n == 0
+                ):
+                    await _matrix_phone_cooldown_rest(
+                        phone_serial=phone_serial,
+                        rest_minutes=float(req.cooldown_rest_minutes),
+                        test_run_id=test_run_id,
+                        completed_channels=completed_channels,
+                        next_band=str(task["band"]),
+                        next_dl=int(task["dl_channel"]),
+                        next_ul=int(task["ul_channel"]),
+                    )
+                    force_reconnect = True
+                    wifi_force_full_setup = True
             if tech == "WIFI" and channel_key in wifi_channels_blocked:
                 db = SessionLocal()
                 try:

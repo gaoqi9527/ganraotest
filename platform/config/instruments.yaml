@@ -437,7 +437,7 @@ instruments:
     instrument_type: cmw500
     transport:
       type: tcpip_raw
-      host: "192.168.1.100"
+      host: "169.254.8.134"
       port: 5025
       timeout: 10.0
       read_timeout_s: 10.0
@@ -493,6 +493,9 @@ instruments:
       expected_pep_verify_legacy:
         - "CONFigure:WLAN:SIGN:RFSettings:EPEPower?"
       expected_pep_dbm: 30
+      # CMW 4.x: WLAN Signaling 重新启用后 PG 会被复位为 OFF。
+      # 驱动会读取每组现有参数，只将 PG1/PG2/PG3 的 state 恢复为 ON。
+      packet_generator_indexes: [1, 2, 3]
       wifi_ap_ssid: "CMW-AP"
       wifi_ap_security: open
       wifi_ap_password: ""

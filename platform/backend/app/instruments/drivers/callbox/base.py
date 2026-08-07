@@ -64,5 +64,7 @@ class BaseCallBox(BaseInstrument, ABC):
         debounce_repeat_count: int = 3,
         progress_callback=None,
         on_point_recorded=None,
+        before_step=None,
+        skip_fine_on_first_fail_no_pass: bool = False,
     ) -> SensitivityResult:
         """Perform BLER sweep to find receiver sensitivity at target BLER."""

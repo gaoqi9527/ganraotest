@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from io import BytesIO, StringIO
 from pathlib import Path
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -64,6 +65,33 @@ class ExportService:
     @staticmethod
     def default_export_dir() -> Path:
         return get_export_dir()
+
+    def _run_has_exportable_data(
+        self,
+        db: Session,
+        run_id: str,
+        tasks: list[TaskRecord],
+    ) -> bool:
+        """有最终灵敏度、探底过程点或系统事件之一即可导出。"""
+        if any(self._final_power_dbm(db, task) is not None for task in tasks):
+            return True
+        task_ids = [int(task.id) for task in tasks]
+        if task_ids:
+            search_count = (
+                db.query(func.count(SearchLog.id))
+                .filter(SearchLog.task_record_id.in_(task_ids))
+                .scalar()
+                or 0
+            )
+            if search_count > 0:
+                return True
+        event_count = (
+            db.query(func.count(EventLog.id))
+            .filter_by(test_run_id=run_id)
+            .scalar()
+            or 0
+        )
+        return event_count > 0
 
     @staticmethod
     def _final_power_dbm(db: Session, task: TaskRecord) -> float | None:
@@ -151,8 +179,9 @@ class ExportService:
         db: Session,
         run_id: str,
         output_dir: Path | None = None,
+        filename_suffix: str = "",
     ) -> Path | None:
-        """将灵敏度 Excel 保存到 data/exports；无可导出结果时返回 None。"""
+        """将灵敏度 Excel 保存到用户配置的导出目录；无可导出结果时返回 None。"""
         run = db.query(TestRun).filter_by(id=run_id).first()
         if not run:
             return None
@@ -162,13 +191,14 @@ class ExportService:
             .order_by(TaskRecord.id)
             .all()
         )
-        if not any(self._final_power_dbm(db, task) is not None for task in tasks):
+        if not self._run_has_exportable_data(db, run_id, tasks):
             return None
 
         target_dir = output_dir or self.default_export_dir()
         target_dir.mkdir(parents=True, exist_ok=True)
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        path = target_dir / f"sensitivity_{run_id[:8]}_{ts}.xlsx"
+        suffix = f"_{filename_suffix.strip('_')}" if filename_suffix.strip("_") else ""
+        path = target_dir / f"sensitivity_{run_id[:8]}_{ts}{suffix}.xlsx"
         path.write_bytes(self.export_sensitivity_workbook(db, run_id))
         return path
 

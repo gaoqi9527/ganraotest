@@ -559,6 +559,47 @@ class CMW500(BaseCallBox):
     async def stop_cell(self) -> None:
         await self._write_profile("stop_cell")
 
+    async def enable_wifi_packet_generators(self) -> None:
+        """恢复 WLAN Packet Generator PG1~PG3 的 On 状态，保留仪表已有参数。"""
+        if not self.is_wifi_profile():
+            return
+        indexes = self._profile.get("packet_generator_indexes") or []
+        for raw_index in indexes:
+            index = int(raw_index)
+            command_base = f"CONFigure:WLAN:SIGN:PGEN{index}:CONFig"
+            try:
+                current = (await self.scpi_query(f"{command_base}?") or "").strip()
+            except Exception as exc:
+                raise RuntimeError(f"读取 Packet Generator PG{index} 配置失败: {exc}") from exc
+
+            parts = [part.strip() for part in current.split(",")]
+            if len(parts) < 2:
+                raise RuntimeError(
+                    f"Packet Generator PG{index} 配置格式无效: {current!r}"
+                )
+            if parts[0].upper() == "ON":
+                logger.info("CMW500 Packet Generator PG%s 已开启: %s", index, current)
+                continue
+
+            # CMW 4.x 返回格式：OFF,interval,payload_size,payload_type,TID。
+            # 只替换首字段为 ON，保留用户在仪表 GUI 中配置的其余参数。
+            enable_command = f"{command_base} ON,{','.join(parts[1:])}"
+            try:
+                # WLAN Signaling 刚启动时，CMW 4.x 可能暂不响应 SYST:ERR?；
+                # 直接回读 PGEN 配置确认，比 _write_checked 的错误队列查询更可靠。
+                await self.scpi_write(enable_command)
+                await asyncio.sleep(0.1)
+                verified = (await self.scpi_query(f"{command_base}?") or "").strip()
+            except Exception as exc:
+                raise RuntimeError(
+                    f"开启 Packet Generator PG{index} 失败: {exc}"
+                ) from exc
+            if not verified.upper().startswith("ON,"):
+                raise RuntimeError(
+                    f"Packet Generator PG{index} 未能开启，回读: {verified!r}"
+                )
+            logger.info("CMW500 Packet Generator PG%s 已恢复开启: %s", index, enable_command)
+
     async def set_wifi_ap_ssid(self, ssid: str) -> tuple[bool, str | None]:
         token = str(ssid or self._profile.get("wifi_ap_ssid") or "CMW-AP").strip()
         await self._clear_scpi_errors()
@@ -604,6 +645,9 @@ class CMW500(BaseCallBox):
         if setup.output_level_dbm is not None:
             await self.set_cell_power(float(setup.output_level_dbm))
         await self.set_wifi_ap_ssid(str(self._profile.get("wifi_ap_ssid") or "CMW-AP"))
+        # Packet Generator 必须在 WLAN Signaling 尚未启动时配置；启用后 CMW 4.x
+        # 可能拒绝 PGEN 配置写入。这里位于线损、标准、信道和 SSID 配置之后。
+        await self.enable_wifi_packet_generators()
         await self.start_cell()
 
     async def wait_for_connection(self, timeout: float = 30.0) -> bool:
@@ -747,6 +791,7 @@ class CMW500(BaseCallBox):
         progress_callback=None,
         on_point_recorded=None,
         before_step=None,
+        skip_fine_on_first_fail_no_pass: bool = False,
     ) -> SensitivityResult:
         if not self.is_wifi_profile():
             return await self._measure_sensitivity_lte_legacy(
@@ -813,6 +858,7 @@ class CMW500(BaseCallBox):
                 spike_fail_min=float(self._profile.get("spike_fail_min", 0.35)),
                 spike_jump_min=float(self._profile.get("spike_jump_min", 0.30)),
                 spike_same_power_retries=int(self._profile.get("spike_same_power_retries", 2)),
+                skip_fine_on_first_fail_no_pass=skip_fine_on_first_fail_no_pass,
             ),
             progress_callback=progress_callback,
             on_point_recorded=on_point_recorded,

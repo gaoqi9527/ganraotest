@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import multiprocessing
 import os
+import signal
 import socket
 import sys
 import threading
@@ -17,6 +19,8 @@ import webbrowser
 from pathlib import Path
 
 _server_error: BaseException | None = None
+_shutdown_lock = threading.Lock()
+_shutdown_done = False
 
 
 def _resolve_app_root() -> Path:
@@ -38,14 +42,22 @@ from app.runtime_paths import (  # noqa: E402
     is_frozen,
     user_data_dir,
 )
+from app.services.app_settings import (  # noqa: E402
+    active_run_file_path,
+    database_file_path,
+    launcher_log_path,
+    migrate_legacy_database,
+    runtime_files_dir,
+)
 
 HOST = "127.0.0.1"
 PORT = 8000
 APP_TITLE = "Desense 自动化测试平台"
+PROGRESS_POLL_S = 30.0
 
 
 def _log_path() -> Path:
-    return user_data_dir() / "launcher.log"
+    return launcher_log_path()
 
 
 def _log(message: str) -> None:
@@ -75,9 +87,10 @@ def setup_environment() -> None:
     """Configure bundled resource paths and user-writable data directory."""
     data_dir = user_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
-    (data_dir / "lab_sessions").mkdir(parents=True, exist_ok=True)
 
-    db_path = data_dir / "desense_test.db"
+    db_path = database_file_path()
+    migrate_legacy_database(db_path)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("DESENSE_USER_DATA_DIR", str(data_dir))
     os.environ.setdefault("DESENSE_DATABASE_URL", f"sqlite:///{db_path.as_posix()}")
 
@@ -129,6 +142,101 @@ def wait_for_server(url: str, server_thread: threading.Thread, timeout_s: float 
     return False
 
 
+def _fetch_json(path: str) -> dict | None:
+    try:
+        with urllib.request.urlopen(f"http://{HOST}:{PORT}{path}", timeout=5) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except Exception:
+        return None
+
+
+def _post_json(path: str, payload: dict | None = None, timeout_s: float = 20.0) -> dict | None:
+    body = json.dumps(payload or {}).encode("utf-8")
+    request = urllib.request.Request(
+        f"http://{HOST}:{PORT}{path}",
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except Exception as exc:
+        _log(f"POST {path} failed: {exc}")
+        return None
+
+
+def graceful_shutdown(reason: str) -> None:
+    global _shutdown_done
+    with _shutdown_lock:
+        if _shutdown_done:
+            return
+        _shutdown_done = True
+    _log(f"graceful shutdown: {reason}")
+    print("[收尾] 正在保存 Excel 快照…", flush=True)
+    result = _post_json("/api/lab/shutdown-flush", timeout_s=4.0)
+    if result and result.get("saved_count", 0) > 0:
+        for path in result.get("saved_paths") or []:
+            print(f"[收尾] 已保存: {path}", flush=True)
+    elif result and result.get("run_ids"):
+        print("[收尾] 有进行中批次，但暂无可导出数据", flush=True)
+    else:
+        print("[收尾] 无进行中批次或保存跳过", flush=True)
+
+
+def _register_shutdown_handlers(progress_stop: threading.Event | None = None) -> None:
+    def _handle_signal(signum: int, _frame) -> None:
+        if progress_stop is not None:
+            progress_stop.set()
+        graceful_shutdown(f"signal {signum}")
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGINT, _handle_signal)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _handle_signal)
+
+    if sys.platform == "win32":
+        import ctypes
+
+        handler_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_uint)
+
+        @handler_type
+        def _console_ctrl_handler(ctrl_type: int) -> bool:
+            if ctrl_type not in (0, 2):  # CTRL_C_EVENT, CTRL_CLOSE_EVENT
+                return False
+
+            def _shutdown_from_console() -> None:
+                if progress_stop is not None:
+                    progress_stop.set()
+                graceful_shutdown(f"console ctrl {ctrl_type}")
+                os._exit(0)
+
+            threading.Thread(
+                target=_shutdown_from_console,
+                name="desense-shutdown",
+                daemon=True,
+            ).start()
+            return True
+
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(_console_ctrl_handler, True)
+
+
+def _headless_progress_loop(stop_event: threading.Event) -> None:
+    """Every 30s print active batch progress to console."""
+    while not stop_event.wait(PROGRESS_POLL_S):
+        payload = _fetch_json("/api/lab/runs/active")
+        if not payload or not payload.get("active"):
+            print("[进度] 当前无进行中的测试批次", flush=True)
+            continue
+        line = payload.get("progress_line")
+        if line:
+            print(line, flush=True)
+            continue
+        run_id = str(payload.get("test_run_id") or "")[:8]
+        status = payload.get("status") or "running"
+        print(f"[进度] 批次 {run_id} | 状态 {status}", flush=True)
+
+
 def run_server() -> None:
     global _server_error
     try:
@@ -165,7 +273,23 @@ def open_embedded_window(url: str) -> None:
     webview.start()
 
 
+def _parse_launch_mode(argv: list[str]) -> tuple[bool, bool]:
+    """返回 (headless, open_browser)。V2 默认 headless + 自动开浏览器。"""
+    embedded = "--embedded" in argv or "--webview" in argv
+    headless = not embedded
+    if "--headless" in argv or "-H" in argv:
+        headless = True
+    if embedded:
+        headless = False
+    no_browser = "--no-browser" in argv
+    open_browser = headless and not no_browser
+    if headless and "--open-browser" in argv:
+        open_browser = True
+    return headless, open_browser
+
+
 def main() -> None:
+    headless, open_browser = _parse_launch_mode(sys.argv[1:])
     setup_environment()
     work_dir = _working_dir()
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -199,12 +323,46 @@ def main() -> None:
         )
         raise SystemExit(1)
 
-    _log("backend ready, opening webview")
+    _log(f"backend ready, headless={headless}, open_browser={open_browser}")
+    if headless:
+        progress_stop = threading.Event()
+        progress_thread = threading.Thread(
+            target=_headless_progress_loop,
+            args=(progress_stop,),
+            daemon=True,
+            name="desense-progress",
+        )
+        progress_thread.start()
+        _register_shutdown_handlers(progress_stop)
+        if open_browser:
+            webbrowser.open(url)
+        active_path = active_run_file_path()
+        export_dir = runtime_files_dir()
+        db_path = database_file_path()
+        print(f"{APP_TITLE} 已在后台运行：{url}", flush=True)
+        print("关闭本窗口或 Ctrl+C 会先保存 Excel 快照，再停止服务。", flush=True)
+        print(f"数据目录（Excel / SQLite / active_run / launcher.log）：{export_dir}", flush=True)
+        print(f"SQLite：{db_path}", flush=True)
+        print(f"活动批次文件：{active_path}", flush=True)
+        print(f"日志：{_log_path()}", flush=True)
+        try:
+            server_thread.join()
+        except KeyboardInterrupt:
+            progress_stop.set()
+            graceful_shutdown("keyboard interrupt")
+        finally:
+            progress_stop.set()
+        return
+
+    _register_shutdown_handlers()
     try:
         open_embedded_window(url)
     except Exception as exc:
         _log(f"webview fallback: {exc}")
         webbrowser.open(url)
+        server_thread.join()
+    else:
+        graceful_shutdown("embedded window closed")
         server_thread.join()
 
 

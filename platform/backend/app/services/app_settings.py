@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -80,12 +81,76 @@ def get_export_dir_setting() -> str:
 
 
 def set_export_dir(path_text: str) -> str:
+    old_dir = get_export_dir()
     path = normalize_export_dir(path_text)
     validate_export_dir(path)
     data = load_settings()
     data["export_dir"] = str(path)
     save_settings(data)
+    old_db = old_dir / "desense_test.db"
+    new_db = path / "desense_test.db"
+    if old_db.is_file() and not new_db.is_file() and old_dir.resolve() != path.resolve():
+        try:
+            _copy_sqlite_bundle(old_db, new_db)
+        except OSError:
+            pass
     return str(path)
+
+
+def runtime_files_dir() -> Path:
+    """User-facing export folder: Excel、active_run.txt、launcher.log 共用。"""
+    path = get_export_dir()
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def active_run_file_path() -> Path:
+    return runtime_files_dir() / "active_run.txt"
+
+
+def launcher_log_path() -> Path:
+    path = runtime_files_dir() / "launcher.log"
+    legacy = user_data_dir() / "launcher.log"
+    if not path.is_file() and legacy.is_file():
+        try:
+            path.write_text(legacy.read_text(encoding="utf-8"), encoding="utf-8")
+        except OSError:
+            pass
+    return path
+
+
+def database_file_path() -> Path:
+    return runtime_files_dir() / "desense_test.db"
+
+
+def _copy_sqlite_bundle(source: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(f"{source}{suffix}")
+        if sidecar.is_file():
+            shutil.copy2(sidecar, Path(f"{target}{suffix}"))
+
+
+def migrate_legacy_database(target: Path) -> None:
+    """首次启动：从 %APPDATA% 或 dev 目录迁移 SQLite 到导出文件夹。"""
+    if target.is_file():
+        return
+    candidates = [
+        user_data_dir() / "desense_test.db",
+        user_data_dir() / "exports" / "desense_test.db",
+    ]
+    backend_root = Path(__file__).resolve().parent.parent
+    candidates.append(backend_root / "desense_test.db")
+    repo_backend = backend_root.parent.parent / "desense_test.db"
+    candidates.append(repo_backend)
+    for legacy in candidates:
+        if legacy.is_file():
+            try:
+                _copy_sqlite_bundle(legacy, target)
+            except OSError:
+                continue
+            return
 
 
 def pick_export_dir_dialog(initial_dir: str | None = None) -> str | None:

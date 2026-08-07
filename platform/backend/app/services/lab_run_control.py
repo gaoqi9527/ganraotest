@@ -6,6 +6,8 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 
+from app.services.active_run_store import clear_active_run, set_active_run
+
 logger = logging.getLogger(__name__)
 
 
@@ -53,6 +55,12 @@ class LabRunControl:
         session.mark_running()
         self._sessions[test_run_id] = session
         self._stop_modes.discard(test_run_id)
+        set_active_run(
+            test_run_id,
+            instrument_id=instrument_name,
+            phone_serial=phone_serial,
+            source="matrix",
+        )
 
     def request_pause(self, test_run_id: str) -> bool:
         session = self._sessions.get(test_run_id)
@@ -120,11 +128,20 @@ class LabRunControl:
 
     def unregister(self, test_run_id: str) -> LabRunSession | None:
         self._stop_modes.discard(test_run_id)
-        return self._sessions.pop(test_run_id, None)
+        session = self._sessions.pop(test_run_id, None)
+        clear_active_run(test_run_id)
+        return session
 
     def is_active(self, test_run_id: str) -> bool:
         session = self._sessions.get(test_run_id)
         return session is not None and not session.task.done()
+
+    def list_active_run_ids(self) -> list[str]:
+        return [
+            test_run_id
+            for test_run_id, session in self._sessions.items()
+            if not session.task.done()
+        ]
 
     def get_control_state(self, test_run_id: str) -> dict[str, bool]:
         session = self._sessions.get(test_run_id)

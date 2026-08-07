@@ -6,6 +6,11 @@ import { downloadSensitivityExport } from '../lib/downloadSensitivityExport';
 import { formatPlatformLocalTime } from '../lib/formatPlatformTime';
 import { differenceBaselineScenario, differenceColumnTitle } from '../lib/scenarioDifference';
 import ExportPathPicker from '../components/ExportPathPicker';
+import {
+  clearActiveLabRunId,
+  readActiveLabRunId,
+  saveActiveLabRunId,
+} from '../lib/activeLabRun';
 import { useConfigTestPageLock } from '../hooks/useConfigTestPageLock';
 import {
   WIFI_STANDARDS,
@@ -273,6 +278,7 @@ export default function TestConfigCmw500() {
   const [labPreviewLoading, setLabPreviewLoading] = useState(false);
   const scenarioPollTimer = useRef<number>();
   const autoExportedRunRef = useRef<string | null>(null);
+  const reconnectAttemptedRef = useRef(false);
   const liveLogContainer = useRef<HTMLDivElement>(null);
   const [form] = Form.useForm();
   const testRunning = scenarioRunStatus === 'running';
@@ -659,6 +665,9 @@ export default function TestConfigCmw500() {
         sweep_step_db: values.power_step,
         inter_scenario_start_offset_db: values.inter_scenario_start_offset_db ?? 10,
         inter_scenario_start_bump_max: values.inter_scenario_start_bump_max ?? 3,
+        cooldown_enabled: Boolean(values.cooldown_enabled),
+        cooldown_every_channels: values.cooldown_every_channels ?? 10,
+        cooldown_rest_minutes: values.cooldown_rest_minutes ?? 5,
         measurements_per_step: wifiPacketCount(values),
         debounce_repeat_count: wifiDebounceCount(values),
         wait_registration_s: 60,
@@ -668,13 +677,18 @@ export default function TestConfigCmw500() {
         scenarios,
       });
       setScenarioRunId(res.data.test_run_id);
+      saveActiveLabRunId(res.data.test_run_id);
       setScenarioRunStatus('running');
       setRunPaused(false);
       setLiveLogRows([]);
       setLiveSensitivityRows([]);
       setLiveSensitivityScenarios([]);
       message.success(
-        `WiFi 矩阵批次已启动：${res.data.test_run_id.slice(0, 8)}（${res.data.task_count} 个任务）`,
+        `WiFi 矩阵批次已启动：${res.data.test_run_id.slice(0, 8)}（${res.data.task_count} 个任务）${
+          values.cooldown_enabled
+            ? ` · 降温：每 ${values.cooldown_every_channels ?? 10} 信道休息 ${values.cooldown_rest_minutes ?? 5} 分钟`
+            : ''
+        }`,
       );
       pollScenarioRun(res.data.test_run_id);
     } catch (e: any) {
@@ -843,6 +857,7 @@ export default function TestConfigCmw500() {
         setLiveSensitivityRows(summaryRows);
         setScenarioRunStatus(status);
         if (status !== 'running') {
+          clearActiveLabRunId();
           setRunPaused(false);
           if (scenarioPollTimer.current !== undefined) {
             window.clearInterval(scenarioPollTimer.current);
@@ -882,6 +897,53 @@ export default function TestConfigCmw500() {
     void refresh();
     scenarioPollTimer.current = window.setInterval(() => { void refresh(); }, 1500);
   };
+
+  const reconnectActiveRun = useCallback(async () => {
+    if (reconnectAttemptedRef.current) {
+      return;
+    }
+    reconnectAttemptedRef.current = true;
+    try {
+      const activeRes = await api.get('/lab/runs/active');
+      const active = activeRes.data;
+      if (active?.active && active.test_run_id) {
+        const runId = String(active.test_run_id);
+        saveActiveLabRunId(runId);
+        setScenarioRunId(runId);
+        setScenarioRunStatus(String(active.status || 'running'));
+        setRunPaused(Boolean(active.paused));
+        message.info(`已恢复连接进行中的批次 ${runId.slice(0, 8)}…`);
+        pollScenarioRun(runId);
+        return;
+      }
+
+      const storedRunId = readActiveLabRunId();
+      if (!storedRunId) {
+        return;
+      }
+      const [statusRes, controlRes] = await Promise.all([
+        api.get(`/lab/runs/${storedRunId}/status`),
+        api.get(`/lab/runs/${storedRunId}/control`),
+      ]);
+      const status = String(statusRes.data.status || '');
+      // 强制退出后 SQLite 可遗留 status=running；仅真实后台 task 存在时恢复锁定状态。
+      if (!controlRes.data.active) {
+        clearActiveLabRunId();
+        return;
+      }
+      setScenarioRunId(storedRunId);
+      setScenarioRunStatus(status || 'running');
+      setRunPaused(Boolean(controlRes.data.paused));
+      message.info(`已恢复连接进行中的批次 ${storedRunId.slice(0, 8)}…`);
+      pollScenarioRun(storedRunId);
+    } catch {
+      // 后端尚未就绪或没有活动批次时无需提示。
+    }
+  }, []);
+
+  useEffect(() => {
+    void reconnectActiveRun();
+  }, [reconnectActiveRun]);
 
   const exportScenarioRun = () => {
     if (!scenarioRunId) {
@@ -935,6 +997,7 @@ export default function TestConfigCmw500() {
       const rows = await refreshLiveLogsForRun(scenarioRunId);
       setLiveLogRows(rows);
       message.success(`已停止测试：当前 log 已保存（${rows.length} 条）`);
+      clearActiveLabRunId();
       setRunPaused(false);
       setScenarioRunStatus('cancelled');
     } catch (e: any) {
@@ -1095,6 +1158,9 @@ export default function TestConfigCmw500() {
         power_start: -50, power_stop: -110, power_step: 1,
         inter_scenario_start_offset_db: 10,
         inter_scenario_start_bump_max: 3,
+        cooldown_enabled: false,
+        cooldown_every_channels: 10,
+        cooldown_rest_minutes: 5,
         subframes: 200, debounce_repeat_count: 1,
         wcdma_target_ber: 0.001,
         wcdma_ber_sample: 10000,
@@ -1392,6 +1458,78 @@ export default function TestConfigCmw500() {
                     />
                   </Form.Item>
                 </Col>
+              </Row>
+              <Row gutter={8} style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid #f0f0f0' }}>
+                <Col span={24}>
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>手机降温休息（可选，默认关闭）</div>
+                  <div style={{ color: '#666', fontSize: 12, marginBottom: 8 }}>
+                    不勾选则全程连续测试；勾选后，每完成 N 个 WiFi 信道的全部场景，进入下一信道前灭屏休息。
+                  </div>
+                </Col>
+                <Col span={24}>
+                  <Form.Item
+                    name="cooldown_enabled"
+                    valuePropName="checked"
+                    style={{ marginBottom: 8 }}
+                  >
+                    <Checkbox>启用信道间降温休息</Checkbox>
+                  </Form.Item>
+                </Col>
+                <Form.Item noStyle shouldUpdate={(prev, cur) => (
+                  prev.cooldown_enabled !== cur.cooldown_enabled
+                  || prev.cooldown_every_channels !== cur.cooldown_every_channels
+                  || prev.cooldown_rest_minutes !== cur.cooldown_rest_minutes
+                )}>
+                  {({ getFieldValue }) => (
+                    getFieldValue('cooldown_enabled') ? (
+                      <>
+                        <Col xs={24} sm={12}>
+                          <Form.Item
+                            name="cooldown_every_channels"
+                            label="休息间隔"
+                            tooltip="完成该数量的 WiFi 信道（含全部场景）后，在开始下一信道前休息"
+                          >
+                            <InputNumber min={1} max={200} step={1} addonAfter="个信道" style={{ width: '100%' }} />
+                          </Form.Item>
+                          <Space size={6} wrap style={{ marginTop: -8, marginBottom: 12 }}>
+                            <span style={{ color: '#888', fontSize: 12 }}>快捷：</span>
+                            {[8, 10, 12, 15, 20].map((n) => (
+                              <Button
+                                key={n}
+                                size="small"
+                                type={getFieldValue('cooldown_every_channels') === n ? 'primary' : 'default'}
+                                onClick={() => form.setFieldsValue({ cooldown_every_channels: n })}
+                              >
+                                每 {n} 个
+                              </Button>
+                            ))}
+                          </Space>
+                        </Col>
+                        <Col xs={12} sm={6}>
+                          <Form.Item
+                            name="cooldown_rest_minutes"
+                            label="休息时长"
+                            tooltip="灭屏等待，便于手机降温"
+                          >
+                            <InputNumber min={1} max={120} step={1} addonAfter="分钟" style={{ width: '100%' }} />
+                          </Form.Item>
+                        </Col>
+                        <Col span={24}>
+                          <div style={{ color: '#1677ff', fontSize: 12, marginBottom: 8 }}>
+                            当前：每完成 {getFieldValue('cooldown_every_channels') ?? 10} 个信道的全部场景后，
+                            下一信道开始前灭屏休息 {getFieldValue('cooldown_rest_minutes') ?? 5} 分钟
+                          </div>
+                        </Col>
+                      </>
+                    ) : (
+                      <Col span={24}>
+                        <div style={{ color: '#999', fontSize: 12, marginBottom: 8 }}>
+                          未启用：WiFi 矩阵测试将不在信道之间插入休息。
+                        </div>
+                      </Col>
+                    )
+                  )}
+                </Form.Item>
               </Row>
             </Card>
           </Col>

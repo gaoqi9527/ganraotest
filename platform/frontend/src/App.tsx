@@ -9,6 +9,7 @@ import LabWorkbench from './pages/LabWorkbench';
 import LabInstrumentStatus from './pages/LabInstrumentStatus';
 import SensitivityWorkbench from './pages/SensitivityWorkbench';
 import { ConfigTestLockProvider } from './context/ConfigTestLockContext';
+import { hideCmw500Config } from './lib/featureFlags';
 
 export default function App() {
   return (
@@ -17,7 +18,12 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route path="/" element={<Navigate to="/config" replace />} />
         <Route path="/config" element={<TestConfig />} />
-        <Route path="/config-cmw500" element={<TestConfigCmw500 />} />
+        {!hideCmw500Config && (
+          <Route path="/config-cmw500" element={<TestConfigCmw500 />} />
+        )}
+        {hideCmw500Config && (
+          <Route path="/config-cmw500" element={<Navigate to="/config" replace />} />
+        )}
         <Route path="/monitor/:runId" element={<LiveMonitor />} />
         <Route path="/results/:runId" element={<ResultsViewer />} />
         <Route path="/compare" element={<Compare />} />
